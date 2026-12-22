@@ -3,7 +3,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Compile the unsigned 2.0.0 Inno Setup installer with a checked ISCC.
 
-Inno Setup 7.2.0.0 is the release toolchain baseline (A35 non-Store lane is
+Inno Setup 7.1.1 is the release toolchain baseline (A35 non-Store lane is
 unsigned). The script locates ISCC, verifies its version, validates the
 frozen bundle/legal payload and invokes ISCC with the version from VERSION.
 """
@@ -30,8 +30,8 @@ from tools.packaging_common import (  # noqa: E402
     validate_legal_payload,
 )
 
-INNO_SETUP_VERSION = "7.2.0.0"
-MIN_INNO_SETUP_TUPLE = (7, 2, 0, 0)
+INNO_SETUP_VERSION = "7.1.1"
+MIN_INNO_SETUP_TUPLE = (7, 1, 1, 0)
 CommandRunner = Callable[..., subprocess.CompletedProcess[str]]
 _VERSION_RE = re.compile(r"\b(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?\b")
 
@@ -59,7 +59,7 @@ def parse_iscc_version(output: str) -> tuple[int, int, int, int] | None:
     )
     if match:
         return normalize_version(match.group(1))
-    # Some ISCC builds print only "ISCC 7.2.0.0" / banner without full label.
+    # Some ISCC builds print only "ISCC 7.1.1" / banner without full label.
     for line in output.splitlines():
         lowered = line.lower()
         if "usage" in lowered or "options" in lowered or "myprogram" in lowered:

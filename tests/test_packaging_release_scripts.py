@@ -426,9 +426,9 @@ def test_packaging_release_inno_version_check_and_compile_invocation(tmp_path: P
         "packaging/desktop/windows/build_inno.py",
     )
     assert build_inno.parse_iscc_version(
-        "Inno Setup Command-Line Compiler 7.2.0.0 (7.2.0.0)"
-    ) == (7, 2, 0, 0)
-    assert build_inno.parse_iscc_version("7.2.0.0\n") == (7, 2, 0, 0)
+        "Inno Setup Command-Line Compiler 7.1.1 (7.1.1)"
+    ) == (7, 1, 1, 0)
+    assert build_inno.parse_iscc_version("7.1.1\n") == (7, 1, 1, 0)
     assert build_inno.parse_iscc_version("Inno Setup 6.7.4") == (6, 7, 4, 0)
     assert build_inno.parse_iscc_version("7.2.0-preview-1\n") == (7, 2, 0, 0)
     assert build_inno.parse_iscc_version(
@@ -450,10 +450,10 @@ def test_packaging_release_inno_version_check_and_compile_invocation(tmp_path: P
 
     version_runner = Runner(
         lambda command, kwargs: subprocess.CompletedProcess(
-            command, 0, "Inno Setup Command-Line Compiler 7.2.0.0\n", ""
+            command, 0, "Inno Setup Command-Line Compiler 7.1.1\n", ""
         )
     )
-    assert build_inno.verify_iscc_version(iscc, runner=version_runner) == (7, 2, 0, 0)
+    assert build_inno.verify_iscc_version(iscc, runner=version_runner) == (7, 1, 1, 0)
     preview_runner = Runner(
         lambda command, kwargs: subprocess.CompletedProcess(
             command, 0, "7.2.0-preview-1\n", ""
@@ -465,12 +465,12 @@ def test_packaging_release_inno_version_check_and_compile_invocation(tmp_path: P
             command, 0, "Inno Setup Command-Line Compiler 6.7.4.0\n", ""
         )
     )
-    with pytest.raises(PackagingError, match="older than required 7.2.0.0"):
+    with pytest.raises(PackagingError, match="older than required 7.1.1"):
         build_inno.verify_iscc_version(iscc, runner=old_runner)
 
     def compile_handler(command: list[str], kwargs: dict[str, Any]) -> Any:
         if "--version" in command or "/?" in command or len(command) == 1:
-            return subprocess.CompletedProcess(command, 0, "7.2.0.0\n", "")
+            return subprocess.CompletedProcess(command, 0, "7.1.1\n", "")
         output = dist / f"SolidWriting-Setup-{VERSION}.exe"
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(b"MZ" + b"\0" * 16)
