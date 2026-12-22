@@ -59,6 +59,32 @@ def _render_png(source: Image.Image, size: tuple[int, int]) -> bytes:
     return buffer.getvalue()
 
 
+def _image_content_matches(expected: bytes, actual: bytes) -> bool:
+    """Compare decoded RGBA pixels so encoder differences do not fail the check."""
+    try:
+        with Image.open(io.BytesIO(expected)) as expected_image:
+            expected_rgba = expected_image.convert("RGBA")
+            with Image.open(io.BytesIO(actual)) as actual_image:
+                actual_rgba = actual_image.convert("RGBA")
+                return (
+                    expected_rgba.size == actual_rgba.size
+                    and expected_rgba.tobytes() == actual_rgba.tobytes()
+                )
+    except (OSError, ValueError):
+        return False
+
+
+def _path_matches(path: Path, expected: bytes) -> bool:
+    """Check a committed asset by pixels for images and by bytes otherwise."""
+    try:
+        actual = path.read_bytes()
+    except OSError:
+        return False
+    if path.suffix.lower() in {".png", ".icns"}:
+        return _image_content_matches(expected, actual)
+    return actual == expected
+
+
 def build_assets() -> dict[Path, bytes]:
     if not SOURCE_PNG.is_file():
         raise RuntimeError(f"missing source icon: {SOURCE_PNG}")
@@ -91,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     for path, data in sorted(outputs.items()):
         relative = path.relative_to(REPO_ROOT)
         if args.check:
-            if not path.is_file() or path.read_bytes() != data:
+            if not _path_matches(path, data):
                 print(f"out of date: {relative}", file=sys.stderr)
                 status = 1
         else:
