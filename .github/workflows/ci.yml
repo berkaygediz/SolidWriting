@@ -56,11 +56,10 @@ jobs:
       - name: Version and packaging contract checks
         run: |
           python tools/check_version.py --check
-          python -m pytest \
-            tests/test_version_sync.py tests/test_packaging_release_contract.py \
-            tests/test_packaging_specs.py tests/test_native_package_audit.py \
-            tests/test_legal_notices.py tests/test_packaging_release_scripts.py \
-            tests/test_web_wasm_bridge.py
+          python -m pytest tests/test_version_sync.py tests/test_packaging_release_contract.py
+          python -m pytest tests/test_packaging_specs.py tests/test_native_package_audit.py
+          python -m pytest tests/test_legal_notices.py tests/test_packaging_release_scripts.py
+          python -m pytest tests/test_web_wasm_bridge.py
 
       - name: Repository quality gates
         run: |
