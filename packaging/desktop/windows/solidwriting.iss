@@ -1,5 +1,5 @@
-; SolidWriting Windows Installer (Inno Setup 7.2.0.0) - canonical non-Store lane
-; Requires ISCC 7.2.0.0 or newer; build/version checks live in build_inno.py.
+; SolidWriting Windows Installer (Inno Setup 7.1.1) - canonical non-Store lane
+; Requires ISCC 7.1.1 or newer; build/version checks live in build_inno.py.
 ; Build the PyInstaller one-folder bundle first via:
 ;   pyinstaller --noconfirm --clean packaging/desktop/windows/solidwriting.spec
 ;
