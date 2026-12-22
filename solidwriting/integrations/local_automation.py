@@ -9,7 +9,7 @@ import struct
 import sys
 from concurrent.futures import Future
 from threading import Thread
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, cast
 from uuid import uuid4
 
 from solidwriting.integrations.ipc_security import (
@@ -93,7 +93,7 @@ def request_automation(
                     connection.settimeout(timeout)
                     connection.connect(AUTOMATION_ENDPOINT)
                     with connection.makefile("rwb") as stream:
-                        response = _exchange(stream, request)
+                        response = _exchange(cast(BinaryIO, stream), request)
             if response.get("id") != envelope.id or response.get("v") != envelope.v:
                 raise ValueError("The editor returned a mismatched automation response.")
             result.set_result(response)

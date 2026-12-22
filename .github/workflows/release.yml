@@ -64,7 +64,8 @@ jobs:
         env:
           REQUIRE_SIGNED_TAG: ${{ vars.REQUIRE_SIGNED_TAG }}
         run: |
-          test "$(git cat-file -t "${GITHUB_REF}")" = "tag"
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          test "$(git cat-file -t "refs/tags/${GITHUB_REF_NAME}")" = "tag"
           if [[ "${REQUIRE_SIGNED_TAG}" == "true" ]]; then
             git tag -v "${GITHUB_REF_NAME}"
           fi
