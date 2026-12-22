@@ -392,9 +392,9 @@ def _load_dpapi_api() -> tuple[Callable[[bytes], bytes], Callable[[bytes], bytes
             ctypes.byref(output_blob),
         )
         if not ok:
-            error = ctypes.get_last_error()
+            error = _windows_last_error()
             raise RecoveryCryptoError(
-                f"Windows DPAPI encryption failed: {ctypes.FormatError(error)}"
+                f"Windows DPAPI encryption failed: {_windows_error_text(error)}"
             )
         try:
             assert output_blob.cbData == 0 or output_blob.pbData
@@ -418,10 +418,10 @@ def _load_dpapi_api() -> tuple[Callable[[bytes], bytes], Callable[[bytes], bytes
             ctypes.byref(output_blob),
         )
         if not ok:
-            error = ctypes.get_last_error()
+            error = _windows_last_error()
             raise RecoveryIntegrityError(
                 "Windows DPAPI could not decrypt the recovery draft: "
-                f"{ctypes.FormatError(error)}"
+                f"{_windows_error_text(error)}"
             )
         try:
             assert output_blob.cbData == 0 or output_blob.pbData
@@ -787,3 +787,11 @@ def create_recovery_cipher(
         )
     except RecoveryBackendUnavailable as exc:
         return _key_file_fallback(directory, chosen, str(exc))
+
+def _windows_last_error() -> int:
+    return int(getattr(ctypes, "get_last_error", lambda: 0)())
+
+
+def _windows_error_text(code: int) -> str:
+    formatter = getattr(ctypes, "FormatError", None)
+    return str(formatter(code)) if formatter is not None else f"Windows error {code}"

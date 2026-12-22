@@ -11,7 +11,7 @@ import struct
 import sys
 from dataclasses import replace
 from time import monotonic
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from solidwriting.integrations.ipc_security import (
@@ -193,7 +193,11 @@ def _roundtrip_win32_pipe(endpoint: str, framed: bytes, *, timeout: float) -> by
     import ctypes
     from ctypes import wintypes
 
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    def _last_error() -> int:
+        return int(getattr(ctypes, "get_last_error", lambda: 0)())
+
+    win_dll = cast(Any, ctypes).WinDLL
+    k32 = win_dll("kernel32", use_last_error=True)
     k32.WaitNamedPipeW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD]
     k32.WaitNamedPipeW.restype = wintypes.BOOL
     k32.CreateFileW.argtypes = [
@@ -230,7 +234,7 @@ def _roundtrip_win32_pipe(endpoint: str, framed: bytes, *, timeout: float) -> by
     handle = k32.CreateFileW(endpoint, generic_rw, 0, None, open_existing, 0, None)
     if handle == invalid_handle or handle is None:
         raise OSError(
-            f"Could not connect to named pipe {endpoint!r} (err={ctypes.get_last_error()})"
+            f"Could not connect to named pipe {endpoint!r} (err={_last_error()})"
         )
     deadline = monotonic() + max(0.1, timeout)
     try:
@@ -240,7 +244,7 @@ def _roundtrip_win32_pipe(endpoint: str, framed: bytes, *, timeout: float) -> by
             buf = ctypes.create_string_buffer(chunk, len(chunk))
             written = wintypes.DWORD(0)
             if not k32.WriteFile(handle, buf, len(chunk), ctypes.byref(written), None):
-                raise OSError(f"WriteFile failed on {endpoint!r} (err={ctypes.get_last_error()})")
+                raise OSError(f"WriteFile failed on {endpoint!r} (err={_last_error()})")
             if written.value == 0:
                 raise OSError(f"WriteFile wrote zero bytes on {endpoint!r}")
             offset += int(written.value)
