@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="SolidWriting">
+  <defs>
+    <linearGradient id="sw-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4e7af8"/>
+      <stop offset="48%" stop-color="#2142a8"/>
+      <stop offset="100%" stop-color="#031138"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="136" ry="136" fill="url(#sw-bg)"/>
+  <text
+    x="256"
+    y="264"
+    text-anchor="middle"
+    dominant-baseline="central"
+    fill="#ffffff"
+    font-family="Segoe UI, Inter, Arial, Helvetica, sans-serif"
+    font-size="250"
+    font-weight="700"
+    letter-spacing="-6"
+  >SW</text>
+</svg>

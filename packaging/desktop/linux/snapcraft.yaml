@@ -1,0 +1,35 @@
+# Payload staged by packaging/desktop/linux/build_snap.py includes
+# opt/solidwriting with LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, COPYING,
+# COPYING.LESSER, LICENSE.PYTHON, VERSION, QT_LGPL_SOURCE_OFFER.md, the 29
+# bundled TTFs / 11 font license files, desktop/MIME metainfo and RGBA icons
+# installed from branding/icon.svg and branding/icon.png.
+name: solidwriting
+base: core24
+version: "2.0.0"
+summary: Local-first cross-platform word processor
+description: |
+  SolidWriting is a native Qt word processor that opens .docx, .doc, .docm, .odt, .ott
+  and .fodt, .rtf, .md and .html documents and exports DOCX, DOCM, ODT/OTT/FODT, RTF,
+  Markdown, HTML and PDF locally with no telemetry or automatic network requests.
+
+grade: stable
+confinement: strict
+architectures:
+  - build-on: amd64
+    build-for: amd64
+
+apps:
+  solidwriting:
+    command: bin/solidwriting
+    desktop: usr/share/applications/io.github.berkaygediz.solidwriting.desktop
+    plugs:
+      - desktop
+      - home
+      - removable-media
+
+parts:
+  solidwriting:
+    plugin: dump
+    source: payload
+    organize:
+      "*": /

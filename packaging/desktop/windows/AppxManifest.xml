@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SolidWriting MSIX manifest template.
+  Committed identity values are placeholders only. Release builds inject the
+  real Store identity from SOLIDWRITING_STORE_* environment variables at
+  staging time and never write those values back into the repository.
+  File associations cover every format that passes the round-trip tests.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap10 rescap">
+  <Identity
+    Name="YourPublisher.YourApp"
+    Publisher="CN=YOUR-PUBLISHER-ID"
+    Version="2.0.0.0"
+    ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>SolidWriting</DisplayName>
+    <PublisherDisplayName>Your Publisher</PublisherDisplayName>
+    <Description>Local-first word processor: DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown, HTML, PDF.</Description>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="tr-TR" />
+  </Resources>
+  <Applications>
+    <Application
+      Id="SolidWriting"
+      Executable="SolidWriting.exe"
+      uap10:TrustLevel="mediumIL"
+      uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements
+        DisplayName="SolidWriting"
+        Description="Local-first word processor for DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown, HTML and PDF."
+        BackgroundColor="#1E3A5F"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile
+          Wide310x150Logo="Assets\Wide310x150Logo.png"
+          Square310x310Logo="Assets\Square310x310Logo.png"
+          ShortName="SolidWriting" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="solidwriting-documents">
+            <uap:DisplayName>SolidWriting Document</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.docx</uap:FileType>
+              <uap:FileType>.doc</uap:FileType>
+              <uap:FileType>.docm</uap:FileType>
+              <uap:FileType>.odt</uap:FileType>
+              <uap:FileType>.ott</uap:FileType>
+              <uap:FileType>.fodt</uap:FileType>
+            <uap:FileType>.rtf</uap:FileType>
+            <uap:FileType>.md</uap:FileType>
+            <uap:FileType>.html</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="meshranium">
+            <uap:DisplayName>Meshranium Protocol</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

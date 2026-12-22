@@ -1,0 +1,514 @@
+name: Release
+
+# Release flow:
+# - Tags must be signed annotated vX.Y.Z tags (owner creates the tag; CI checks
+#   the annotated-tag object and requires vars.REQUIRE_SIGNED_TAG == 'true'
+#   before forcing signature verification).
+# - Version comes from root VERSION and must equal vX.Y.Z.
+# - Publication/store uploads only run behind GitHub Environment protection
+#   (manual approval). No real secrets are committed; missing secrets stop
+#   publishing or take the documented dry guard.
+# - Windows non-Store artifacts are unsigned.
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Expected release tag vX.Y.Z (dry run uses current VERSION)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  PYTHONIOENCODING: utf-8
+  QT_QPA_PLATFORM: offscreen
+
+jobs:
+  verify:
+    name: Verify tag and version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Check out source and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.14.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+
+      - name: Resolve release tag and version
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=$(tr -d '\r\n' < VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Verify annotated release tag assumption
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          REQUIRE_SIGNED_TAG: ${{ vars.REQUIRE_SIGNED_TAG }}
+        run: |
+          test "$(git cat-file -t "${GITHUB_REF}")" = "tag"
+          if [[ "${REQUIRE_SIGNED_TAG}" == "true" ]]; then
+            git tag -v "${GITHUB_REF_NAME}"
+          fi
+
+      - name: Check VERSION against tag and packaging manifests
+        run: python tools/check_version.py --check --tag "${{ steps.version.outputs.tag }}"
+
+      - name: Install local unified-libs
+        run: |
+          git clone --depth 1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install -e ../unified-libs
+      - name: Install package and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,gui,pdf]"
+
+      - name: Run release contract tests
+        run: >-
+          python -m pytest
+          tests/test_version_sync.py tests/test_packaging_release_contract.py
+          tests/test_packaging_specs.py tests/test_native_package_audit.py
+          tests/test_legal_notices.py tests/test_packaging_release_scripts.py
+          tests/test_web_wasm_bridge.py
+
+  build-windows-unsigned:
+    name: Build unsigned Windows portable artifact
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+
+      - name: Install local unified-libs
+        run: |
+          git clone --depth 1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install -e ../unified-libs
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[gui,pdf]" "pyinstaller==6.22.3"
+
+      - name: Install Inno Setup 7.2.0.0
+        shell: pwsh
+        run: choco install innosetup --version=7.2.0.0 --no-progress -y
+
+      - name: Build unsigned Windows artifacts
+        shell: pwsh
+        env:
+          SOLIDWRITING_STORE_IDENTITY_NAME: ${{ secrets.SOLIDWRITING_STORE_IDENTITY_NAME }}
+          SOLIDWRITING_STORE_PUBLISHER: ${{ secrets.SOLIDWRITING_STORE_PUBLISHER }}
+          SOLIDWRITING_STORE_PUBLISHER_DISPLAY_NAME: ${{ secrets.SOLIDWRITING_STORE_PUBLISHER_DISPLAY_NAME }}
+          SOLIDWRITING_STORE_PFN: ${{ secrets.SOLIDWRITING_STORE_PFN }}
+          SOLIDWRITING_STORE_ID: ${{ secrets.SOLIDWRITING_STORE_ID }}
+        run: |
+          pyinstaller --noconfirm --clean packaging/desktop/windows/solidwriting.spec
+          python packaging/desktop/windows/build_portable_zip.py --bundle dist/SolidWriting
+          python packaging/desktop/windows/build_inno.py --bundle dist/SolidWriting
+          python packaging/desktop/windows/build_msix.py --bundle dist/SolidWriting
+          $version = (Get-Content VERSION -Raw).Trim()
+          $files = @(
+            "dist/SolidWriting-$version-windows-x64-portable.zip",
+            "dist/SolidWriting-Setup-$version.exe",
+            "dist/SolidWriting-$version-windows-x64.msix"
+          )
+          $lines = foreach ($f in $files) {
+            if (-not (Test-Path $f)) { throw "Missing Windows artifact: $f" }
+            $hash = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+            "$hash  $(Split-Path $f -Leaf)"
+          }
+          $lines | Set-Content dist/SHA256SUMS-windows.txt
+
+      - name: Upload unsigned Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unsigned
+          path: |
+            dist/SolidWriting-*-windows-x64-portable.zip
+            dist/SolidWriting-Setup-*.exe
+            dist/SolidWriting-*-windows-x64.msix
+            dist/*.sha256
+            dist/SHA256SUMS-windows.txt
+
+  build-linux:
+    name: Build Linux packages (guarded)
+    needs: verify
+    if: ${{ vars.ENABLE_LINUX_RELEASE == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+
+      - name: Install local unified-libs
+        run: |
+          git clone --depth 1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install -e ../unified-libs
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libfontconfig1 libdbus-1-3 \
+            rpm dpkg-dev flatpak flatpak-builder
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[gui,pdf]" "pyinstaller==6.22.3" appimage-builder
+          sudo snap install snapcraft --classic
+          flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.kde.Platform//6.8 org.kde.Sdk//6.8
+
+      - name: Build canonical Linux packages
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --clean --onedir --name SolidWriting \
+            --add-data "solidwriting/assets/fonts:solidwriting/assets/fonts" \
+            --add-data "solidwriting/assets/icon.png:solidwriting/assets" \
+            --add-data "branding/icon.png:branding" \
+            --add-data "LICENSE:." --add-data "NOTICE:." --add-data "THIRD_PARTY_NOTICES.md:." \
+            --add-data "COPYING:." --add-data "COPYING.LESSER:." --add-data "LICENSE.PYTHON:." \
+            --add-data "QT_LGPL_SOURCE_OFFER.md:." --add-data "VERSION:." run_solidwriting.py
+          bash packaging/desktop/linux/build_linux_packages.sh
+          test -f dist/solidwriting_*_amd64.deb
+          ls -l dist/*.deb dist/*.rpm dist/*.AppImage dist/*.snap dist/*.flatpak dist/*.tar.gz
+          sha256sum \
+            dist/*.deb dist/*.rpm dist/*.AppImage dist/*.snap dist/*.flatpak dist/*.tar.gz \
+            > dist/SHA256SUMS-linux.txt
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.AppImage
+            dist/*.snap
+            dist/*.flatpak
+            dist/*.tar.gz
+            dist/*.sha256
+            dist/SHA256SUMS-linux.txt
+
+  build-macos:
+    name: Build macOS DMG (guarded)
+    needs: verify
+    if: ${{ vars.ENABLE_MACOS_RELEASE == 'true' }}
+    runs-on: macos-latest
+    env:
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+      MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+      MACOS_NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_PASSWORD }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+
+      - name: Install local unified-libs
+        run: |
+          git clone --depth 1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install -e ../unified-libs
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[gui,pdf]" "pyinstaller==6.22.3"
+
+      - name: Build universal DMG (signs/notarizes when gate secrets are present)
+        run: |
+          bash packaging/desktop/macos/build_macos_dmg.sh
+          shasum -a 256 dist/SolidWriting-*-macOS-universal.dmg > dist/SHA256SUMS-macos.txt
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: |
+            dist/SolidWriting-*-macOS-universal.dmg
+            dist/SHA256SUMS-macos.txt
+
+  build-android:
+    name: Android release build (guarded)
+    needs: verify
+    if: ${{ vars.ENABLE_ANDROID_RELEASE == 'true' }}
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 9.9.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.4"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        shell: pwsh
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;37.0.0" "ndk;30.0.16248370" "cmake;4.1.2"
+          gradle --version
+
+      - name: Install local unified-libs
+        run: |
+          git clone --depth 1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install -e ../unified-libs
+      - name: Install pinned PDF host packages
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install `
+            "Pillow==13.0.0" `
+            "uharfbuzz==0.57.0" `
+            "reportlab==5.1.3" `
+            "charset-normalizer==3.5.3" `
+            "fontTools==4.69.1"
+
+      - name: Build native Android PDF runtime
+        shell: pwsh
+        run: |
+          python packaging/android/pdf_native/build_pdf_native_android.py `
+            --abis arm64-v8a,x86_64 `
+            --out dist/android-pdf-native `
+            --cache-dir dist/android-native-cache `
+            --jobs 4 `
+            --clean
+
+      - name: Decode Android upload keystore
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if (-not $env:ANDROID_KEYSTORE_BASE64) { throw "ANDROID_KEYSTORE_BASE64 secret is not configured" }
+          $keystore = Join-Path $env:RUNNER_TEMP "solidwriting-upload.keystore"
+          [IO.File]::WriteAllBytes($keystore, [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
+
+      - name: Build signed Android App Bundle
+        shell: pwsh
+        env:
+          SOLIDWRITING_ANDROID_KEYSTORE: ${{ runner.temp }}\solidwriting-upload.keystore
+          SOLIDWRITING_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SOLIDWRITING_ANDROID_KEYSTORE_PASSWORD }}
+          SOLIDWRITING_ANDROID_KEY_ALIAS: ${{ secrets.SOLIDWRITING_ANDROID_KEY_ALIAS }}
+          SOLIDWRITING_ANDROID_KEY_PASSWORD: ${{ secrets.SOLIDWRITING_ANDROID_KEY_PASSWORD }}
+        run: |
+          python packaging/android/windows_native/build_windows_native_apk.py `
+            --release `
+            --pdf-runtime required `
+            --pdf-native-dir dist/android-pdf-native `
+            --abis arm64-v8a,x86_64 `
+            --out dist/SolidWriting-${{ needs.verify.outputs.version }}-android-release.aab
+          $aab = Get-ChildItem dist -Filter "SolidWriting-*-android-release.aab" | Select-Object -First 1
+          if (-not $aab) { throw "Android release AAB was not produced" }
+          $hash = (Get-FileHash $aab.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($aab.Name)" | Set-Content -Path dist/SHA256SUMS-android.txt -Encoding ascii
+          $contract = "Contract: applicationId io.github.berkaygediz.solidwriting; targetSdk 36; "
+          $contract += "minSdk preserved; arm64-v8a/x86_64; PDF runtime required; debug signing rejected."
+          Write-Output $contract
+
+      - name: Upload Android release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-aab
+          path: |
+            dist/SolidWriting-*-android-release.aab
+            dist/SHA256SUMS-android.txt
+
+  build-web-wheel:
+    name: Build deterministic solidwriting-web wheel
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+
+      - name: Clone unified-libs
+        run: git clone --depth 1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+      - name: Build twice and compare
+        run: |
+          python solidwriting-web/build_wheel.py --output-dir dist/web-a
+          python solidwriting-web/build_wheel.py --output-dir dist/web-b
+          sha256sum dist/web-a/*.whl dist/web-b/*.whl
+          cmp dist/web-a/*.whl dist/web-b/*.whl
+
+      - name: Upload web wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-wheel
+          path: dist/web-a/*.whl
+
+  deploy-cloudflare-site:
+    name: Deploy static site to Cloudflare (manual gate)
+    needs: [verify, build-web-wheel]
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+
+      - name: Download web wheel
+        uses: actions/download-artifact@v4
+        with:
+          name: web-wheel
+          path: dist/web-a
+
+      - name: Stage self-hosted site payload (pinned Pyodide, SRI, licenses)
+        shell: bash
+        run: |
+          WHEEL=$(ls dist/web-a/*.whl)
+          python packaging/web/stage_pyodide.py \
+            --site-dir packaging/web/site \
+            --cache-dir packaging/web/.cache \
+            --wheel "$WHEEL"
+
+      - name: Deploy static site with secret gate dry guard
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ -z "${CLOUDFLARE_API_TOKEN}" || -z "${CLOUDFLARE_ACCOUNT_ID}" ]]; then
+            echo "Cloudflare secrets are not configured; skipping deploy (release-gate dry guard)."
+            exit 0
+          fi
+          if [[ ! -f packaging/web/site/vendor/pyodide/pyodide.mjs ]]; then
+            echo "error: self-hosted Pyodide payload is missing; stage it before deploy" >&2
+            exit 1
+          fi
+          echo "Cloudflare secrets present; deploying self-hosted site assets through the owner-approved A42 gate."
+          npx --yes wrangler@4 deploy --config packaging/web/wrangler.toml
+
+  publish-github-release:
+    name: Publish GitHub Release artifacts (manual gate)
+    needs:
+      - verify
+      - build-windows-unsigned
+      - build-linux
+      - build-macos
+      - build-android
+      - build-web-wheel
+    if: ${{ always() && needs.verify.result == 'success' && needs.build-windows-unsigned.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          find release-assets -type f ! -name 'SHA256SUMS*' -print0 \
+            | sort -z \
+            | xargs -0 sha256sum > release-assets/SHA256SUMS.txt
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        shell: bash
+        run: |
+          mapfile -t files < <(find release-assets -type f | sort)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "error: no release artifacts downloaded" >&2
+            exit 1
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${files[@]}" --clobber
+          else
+            gh release create "${TAG}" --title "SolidWriting ${TAG}" --generate-notes "${files[@]}"
+          fi
+
+  store-upload:
+    name: Microsoft Store submission (manual gate)
+    needs: publish-github-release
+    runs-on: ubuntu-latest
+    environment: microsoft-store
+    steps:
+      - name: Store credential dry guard
+        shell: bash
+        env:
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          SOLIDWRITING_STORE_IDENTITY_NAME: ${{ secrets.SOLIDWRITING_STORE_IDENTITY_NAME }}
+          SOLIDWRITING_STORE_PUBLISHER: ${{ secrets.SOLIDWRITING_STORE_PUBLISHER }}
+          SOLIDWRITING_STORE_PUBLISHER_DISPLAY_NAME: ${{ secrets.SOLIDWRITING_STORE_PUBLISHER_DISPLAY_NAME }}
+          SOLIDWRITING_STORE_PFN: ${{ secrets.SOLIDWRITING_STORE_PFN }}
+          SOLIDWRITING_STORE_ID: ${{ secrets.SOLIDWRITING_STORE_ID }}
+        run: |
+          if [[ -z "${MSSTORE_TENANT_ID}" || -z "${MSSTORE_CLIENT_ID}" || -z "${MSSTORE_CLIENT_SECRET}" ]]; then
+            echo "Microsoft Store credentials are not configured; skipping submission (release-gate dry guard)."
+            echo "Store identity values are injected at build from SOLIDWRITING_STORE_* secrets."
+            exit 0
+          fi
+          missing=0
+          for name in SOLIDWRITING_STORE_IDENTITY_NAME SOLIDWRITING_STORE_PUBLISHER \
+            SOLIDWRITING_STORE_PUBLISHER_DISPLAY_NAME SOLIDWRITING_STORE_PFN SOLIDWRITING_STORE_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "Missing Store identity secret: $name" >&2
+              missing=1
+            fi
+          done
+          test "$missing" -eq 0
+          echo "Store credentials present; follow the owner-approved Partner Center" \
+            "checklist before publishing."

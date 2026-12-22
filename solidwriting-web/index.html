@@ -1,0 +1,3097 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-animations="on">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#2b579a" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link
+      rel="stylesheet"
+      href="./src/styles.css"
+      integrity="sha384-0vqT7AmswjzAEG3IPJW9Q5sx9VaLtb1H4YTujElnkMVFrbnYTPHMirBJZGhgBvT1"
+    />
+    <title>SolidWriting Web</title>
+  </head>
+  <body>
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="i-home" viewBox="0 0 24 24">
+        <path d="M3 11.5 12 4l9 7.5" />
+        <path d="M5 10.5V20h14v-9.5" />
+        <path d="M10 20v-6h4v6" />
+      </symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24">
+        <path d="M5 4h11l3 3v13H5z" />
+        <path d="M8 4v5h7V4" />
+        <path d="M8 20v-6h8v6" />
+      </symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24">
+        <path d="M9 7 4 12l5 5" />
+        <path d="M4 12h10a5 5 0 0 1 0 10h-2" />
+      </symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24">
+        <path d="m15 7 5 5-5 5" />
+        <path d="M20 12H10a5 5 0 0 0 0 10h2" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"
+        />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6" />
+        <path d="m15 15 5 5" />
+      </symbol>
+      <symbol id="i-replace" viewBox="0 0 24 24">
+        <path d="M4 8h11l-3-3M20 16H9l3 3" />
+        <path d="M15 8a4 4 0 0 1 4 4M9 16a4 4 0 0 1-4-4" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+      <symbol id="i-new" viewBox="0 0 24 24">
+        <path d="M6 3h8l4 4v14H6z" />
+        <path d="M14 3v4h4" />
+        <path d="M12 11v6M9 14h6" />
+      </symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24">
+        <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      </symbol>
+      <symbol id="i-clipboard" viewBox="0 0 24 24">
+        <rect x="5" y="4" width="14" height="17" rx="2" />
+        <path d="M9 4h6v3H9z" />
+        <path d="M8 12h8M8 16h6" />
+      </symbol>
+      <symbol id="i-cut" viewBox="0 0 24 24">
+        <circle cx="6" cy="6" r="2.5" />
+        <circle cx="6" cy="18" r="2.5" />
+        <path d="M8.2 7.5 20 18M8.2 16.5 20 6" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="11" height="12" rx="2" />
+        <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2" />
+      </symbol>
+      <symbol id="i-brush" viewBox="0 0 24 24">
+        <path d="M4 20c3 0 5-1.5 5-4M14 4l6 6-8 8-4-4z" />
+        <path d="m11 7 6 6" />
+      </symbol>
+      <symbol id="i-highlight" viewBox="0 0 24 24">
+        <path d="m9 15 7-11 4 3-7 11z" />
+        <path d="M7 16h10l1 4H6z" />
+      </symbol>
+      <symbol id="i-bullets" viewBox="0 0 24 24">
+        <circle cx="5" cy="7" r="1.2" class="icon-solid" />
+        <circle cx="5" cy="12" r="1.2" class="icon-solid" />
+        <circle cx="5" cy="17" r="1.2" class="icon-solid" />
+        <path d="M9 7h11M9 12h11M9 17h11" />
+      </symbol>
+      <symbol id="i-numbers" viewBox="0 0 24 24">
+        <path d="M10 7h10M10 12h10M10 17h10" />
+        <path d="M4 6h1v4M4 10h2M4 14.5c0-1 2-1 2 0s-2 1.5-2 3h2" />
+      </symbol>
+      <symbol id="i-indent-inc" viewBox="0 0 24 24">
+        <path d="M11 7h9M11 12h9M11 17h9" />
+        <path d="m3 9 4 3-4 3z" />
+      </symbol>
+      <symbol id="i-indent-dec" viewBox="0 0 24 24">
+        <path d="M11 7h9M11 12h9M11 17h9" />
+        <path d="m7 9-4 3 4 3z" />
+      </symbol>
+      <symbol id="i-align-left" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h9" /></symbol>
+      <symbol id="i-align-center" viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M8 18h8" /></symbol>
+      <symbol id="i-align-right" viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M11 18h9" /></symbol>
+      <symbol id="i-align-justify" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16" /></symbol>
+      <symbol id="i-line-spacing" viewBox="0 0 24 24">
+        <path d="M9 6h11M9 12h11M9 18h11" />
+        <path d="M5 4v16M3 6l2-2 2 2M3 18l2 2 2-2" />
+      </symbol>
+      <symbol id="i-textbox" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M8 9h8M12 9v6" />
+      </symbol>
+      <symbol id="i-page-break" viewBox="0 0 24 24">
+        <path d="M6 3h8l4 4v5H6z" />
+        <path d="M6 16h12v5H6z" />
+        <path d="M3 12h5M16 12h5" />
+      </symbol>
+      <symbol id="i-table" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 10h18M3 15h18M9 5v14M15 5v14" />
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="8.5" cy="9.5" r="1.5" />
+        <path d="m4 18 5-5 4 4 3-3 4 4" />
+      </symbol>
+      <symbol id="i-shapes" viewBox="0 0 24 24">
+        <rect x="3" y="12" width="8" height="8" rx="1" />
+        <circle cx="16.5" cy="15.5" r="4.5" />
+        <path d="m12 3 5 7H7z" />
+      </symbol>
+      <symbol id="i-link" viewBox="0 0 24 24">
+        <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5" />
+        <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" />
+      </symbol>
+      <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 5H7l6 7-6 7h11" /></symbol>
+      <symbol id="i-symbol" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M8 15c1-5 3-7 8-7M8 9h8M12 8v9" />
+      </symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24">
+        <path d="m4 20 4-1 11-11-3-3L5 16z" />
+        <path d="m14 7 3 3" />
+      </symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24">
+        <path d="m4 15 7-9 8 6-7 9H7z" />
+        <path d="M13 21h7M9 11l7 5" />
+      </symbol>
+      <symbol id="i-watermark" viewBox="0 0 24 24">
+        <rect x="4" y="3" width="16" height="18" rx="2" />
+        <path d="m8 15 8-8M8 10l5-5M11 16l5-5" />
+      </symbol>
+      <symbol id="i-columns" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M12 4v16" />
+      </symbol>
+      <symbol id="i-toc" viewBox="0 0 24 24"><path d="M4 6h3M10 6h10M4 12h3M10 12h10M4 18h3M10 18h10" /></symbol>
+      <symbol id="i-footnote" viewBox="0 0 24 24">
+        <path d="M4 6h16M4 10h10" />
+        <path d="M6 18h6M9 15v6" />
+      </symbol>
+      <symbol id="i-field" viewBox="0 0 24 24">
+        <path d="M5 5h6v6H5zM13 13h6v6h-6z" />
+        <path d="M11 8h4a2 2 0 0 1 2 2M13 16h-4a2 2 0 0 1-2-2" />
+      </symbol>
+      <symbol id="i-word-count" viewBox="0 0 24 24">
+        <path d="M5 6h14M5 10h14M5 14h10" />
+        <path d="M5 19h4M11 17v4h2a2 2 0 0 0 0-4z" />
+      </symbol>
+      <symbol id="i-comment" viewBox="0 0 24 24">
+        <path d="M4 5h16v11H9l-5 4z" />
+        <path d="M8 9h8M8 12h5" />
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
+        <circle cx="12" cy="12" r="2.5" />
+      </symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /></symbol>
+      <symbol id="i-status" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 15h18" />
+      </symbol>
+      <symbol id="i-zoom-in" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6" />
+        <path d="m15 15 5 5M8 10.5h5M10.5 8v5" />
+      </symbol>
+      <symbol id="i-zoom-out" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6" />
+        <path d="m15 15 5 5M8 10.5h5" />
+      </symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+        <path d="M8 8h8v8H8z" />
+      </symbol>
+      <symbol id="i-help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.9c-.9.7-1.7 1.2-1.7 2.4" />
+        <circle cx="12" cy="17" r="0.8" class="icon-solid" />
+      </symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24">
+        <rect x="3" y="6" width="18" height="12" rx="2" />
+        <path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10" />
+      </symbol>
+      <symbol id="i-command" viewBox="0 0 24 24">
+        <path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5" />
+        <circle cx="12" cy="8" r="0.8" class="icon-solid" />
+      </symbol>
+      <symbol id="i-license" viewBox="0 0 24 24">
+        <path d="M6 3h9l4 4v14H6z" />
+        <path d="M15 3v4h4M9 11h6M9 15h6" />
+      </symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6" /></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24">
+        <path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2-1-3 1-2 3-2h2a3 3 0 0 0 3-3c0-4-4-8-9-8z" />
+        <circle cx="8" cy="10" r="1" class="icon-solid" />
+        <circle cx="12" cy="7" r="1" class="icon-solid" />
+        <circle cx="16" cy="10" r="1" class="icon-solid" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" />
+        <path d="M10 11v6M14 11v6" />
+      </symbol>
+      <symbol id="i-restore" viewBox="0 0 24 24">
+        <path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5" />
+        <path d="M4 4v4.5h4.5" />
+      </symbol>
+      <symbol id="i-print" viewBox="0 0 24 24">
+        <path d="M7 8V4h10v4" />
+        <rect x="4" y="8" width="16" height="9" rx="2" />
+        <path d="M7 14h10v6H7z" />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M4 20h16" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+      <symbol id="i-warning" viewBox="0 0 24 24">
+        <path d="M12 4 3 20h18z" />
+        <path d="M12 10v4" />
+        <circle cx="12" cy="17" r="0.8" class="icon-solid" />
+      </symbol>
+    </svg>
+
+    <div class="app" id="app" data-runtime="booting">
+      <header class="titlebar" role="banner">
+        <div class="titlebar-left">
+          <button
+            class="app-logo-btn"
+            id="openStartBtn"
+            type="button"
+            data-command="start-screen"
+            aria-label="Open Start Screen and Backstage"
+            title="Start Screen (Backstage)"
+          >
+            <img class="logo-mark" src="./icon.svg" alt="" width="24" height="24" aria-hidden="true" />
+            <span class="app-logo-text">SolidWriting</span>
+          </button>
+          <button
+            class="icon-btn"
+            id="saveBtn"
+            type="button"
+            data-command="save"
+            aria-label="Save document"
+            title="Save (Ctrl+S)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+          </button>
+          <button
+            class="icon-btn hide-sm"
+            id="undoBtn"
+            type="button"
+            data-command="undo"
+            aria-label="Undo"
+            title="Undo (Ctrl+Z)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-undo"></use></svg>
+          </button>
+          <button
+            class="icon-btn hide-sm"
+            id="redoBtn"
+            type="button"
+            data-command="redo"
+            aria-label="Redo"
+            title="Redo (Ctrl+Y)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-redo"></use></svg>
+          </button>
+        </div>
+        <div class="titlebar-center">
+          <label class="sr-only" for="docTitle">Document title</label>
+          <input
+            class="doc-title"
+            id="docTitle"
+            type="text"
+            value="Untitled"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Document title"
+          />
+          <span class="save-state" id="saveState" aria-live="polite">Starting runtime…</span>
+        </div>
+        <div class="titlebar-right">
+          <span class="runtime-pill hide-md" title="Execution environment">
+            <span class="runtime-dot" aria-hidden="true"></span>
+            <span id="capabilityInfo">Pyodide WASM</span>
+          </span>
+          <button
+            class="icon-btn"
+            id="openSettingsBtn"
+            type="button"
+            data-command="open-settings"
+            aria-label="Open options and settings"
+            title="Options and Settings"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="ribbon" role="region" aria-label="Ribbon">
+        <div class="ribbon-top">
+          <button
+            class="file-tab"
+            id="ribbonFileTab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-file"
+            data-tab="file"
+          >
+            File
+          </button>
+          <div class="tab-scroller" role="tablist" aria-label="Ribbon tabs">
+            <button
+              class="ribbon-tab"
+              type="button"
+              role="tab"
+              id="tab-home"
+              aria-controls="panel-home"
+              aria-selected="true"
+              tabindex="0"
+              data-tab="home"
+            >
+              Home
+            </button>
+            <button
+              class="ribbon-tab"
+              type="button"
+              role="tab"
+              id="tab-insert"
+              aria-controls="panel-insert"
+              aria-selected="false"
+              tabindex="-1"
+              data-tab="insert"
+            >
+              Insert
+            </button>
+            <button
+              class="ribbon-tab"
+              type="button"
+              role="tab"
+              id="tab-draw"
+              aria-controls="panel-draw"
+              aria-selected="false"
+              tabindex="-1"
+              data-tab="draw"
+            >
+              Draw
+            </button>
+            <button
+              class="ribbon-tab"
+              type="button"
+              role="tab"
+              id="tab-design"
+              aria-controls="panel-design"
+              aria-selected="false"
+              tabindex="-1"
+              data-tab="design"
+            >
+              Design
+            </button>
+            <button
+              class="ribbon-tab"
+              type="button"
+              role="tab"
+              id="tab-layout"
+              aria-controls="panel-layout"
+              aria-selected="false"
+              tabindex="-1"
+              data-tab="layout"
+            >
+              Layout
+            </button>
+            <button
+              class="ribbon-tab"
+              type="button"
+              role="tab"
+              id="tab-references"
+              aria-controls="panel-references"
+              aria-selected="false"
+              tabindex="-1"
+              data-tab="references"
+            >
+              References
+            </button>
+            <button
+              class="ribbon-tab"
+              type="button"
+              role="tab"
+              id="tab-review"
+              aria-controls="panel-review"
+              aria-selected="false"
+              tabindex="-1"
+              data-tab="review"
+            >
+              Review
+            </button>
+            <button
+              class="ribbon-tab"
+              type="button"
+              role="tab"
+              id="tab-view"
+              aria-controls="panel-view"
+              aria-selected="false"
+              tabindex="-1"
+              data-tab="view"
+            >
+              View
+            </button>
+            <button
+              class="ribbon-tab"
+              type="button"
+              role="tab"
+              id="tab-help"
+              aria-controls="panel-help"
+              aria-selected="false"
+              tabindex="-1"
+              data-tab="help"
+            >
+              Help
+            </button>
+          </div>
+          <div class="ribbon-top-actions">
+            <button class="icon-btn" type="button" data-command="undo" aria-label="Undo" title="Undo (Ctrl+Z)">
+              <svg class="icon" aria-hidden="true"><use href="#i-undo"></use></svg>
+            </button>
+            <button class="icon-btn" type="button" data-command="redo" aria-label="Redo" title="Redo (Ctrl+Y)">
+              <svg class="icon" aria-hidden="true"><use href="#i-redo"></use></svg>
+            </button>
+            <button
+              class="icon-btn"
+              type="button"
+              data-command="find"
+              aria-label="Find in document"
+              title="Find (Ctrl+F)"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="ribbon-panels">
+          <!-- File -->
+          <div
+            class="ribbon-panel"
+            id="panel-file"
+            role="tabpanel"
+            aria-labelledby="ribbonFileTab"
+            data-panel="file"
+            hidden
+          >
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="new"
+                  title="Create a new document (Ctrl+N)"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-new"></use></svg><span>New</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  id="openPickerBtn"
+                  data-command="open"
+                  title="Open a document (Ctrl+O)"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg><span>Open</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="start-screen"
+                  title="Open Start Screen and Backstage"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg><span>Start Screen</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Document</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn primary-btn"
+                  type="button"
+                  data-command="save"
+                  title="Save document (Ctrl+S)"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg><span>Save</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="export-backstage"
+                  title="Save a copy in another format"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Save As</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="print"
+                  disabled
+                  title="Print the current document (Ctrl+P)"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-print"></use></svg><span>Print</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Save</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  id="exportPdfBtn"
+                  data-export="pdf"
+                  disabled
+                  title="PDF export unavailable: initializing Pyodide runtime..."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Export PDF</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="export-backstage"
+                  title="Open all export formats"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-license"></use></svg><span>All Exports</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Export</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="ribbon-stack">
+                  <button class="ribbon-btn" type="button" data-command="undo" title="Undo (Ctrl+Z)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-undo"></use></svg><span>Undo</span>
+                  </button>
+                  <button class="ribbon-btn" type="button" data-command="redo" title="Redo (Ctrl+Y)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-redo"></use></svg><span>Redo</span>
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Undo</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="open-settings"
+                  title="Options and Settings"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg><span>Settings</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Settings</div>
+            </div>
+          </div>
+
+          <!-- Home -->
+          <div class="ribbon-panel" id="panel-home" role="tabpanel" aria-labelledby="tab-home" data-panel="home">
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="paste"
+                  title="Paste from clipboard (Ctrl+V)"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-clipboard"></use></svg><span>Paste</span>
+                </button>
+                <div class="ribbon-stack">
+                  <button class="ribbon-btn" type="button" data-command="cut" title="Cut selection (Ctrl+X)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-cut"></use></svg><span>Cut</span>
+                  </button>
+                  <button class="ribbon-btn" type="button" data-command="copy" title="Copy selection (Ctrl+C)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg><span>Copy</span>
+                  </button>
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    data-command="clear-formatting"
+                    title="Clear direct character formatting"
+                  >
+                    <svg class="icon" aria-hidden="true"><use href="#i-eraser"></use></svg><span>Clear</span>
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Clipboard</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="ribbon-stack">
+                  <div class="ribbon-stack-row">
+                    <label class="sr-only" for="fontFamilySelect">Font family</label>
+                    <select class="ribbon-select font-family-input" id="fontFamilySelect" aria-label="Font family">
+                      <option value="Arimo">Arimo</option>
+                      <option value="Calibri">Calibri</option>
+                      <option value="Carlito">Carlito</option>
+                      <option value="Arial">Arial</option>
+                      <option value="Times New Roman">Times New Roman</option>
+                      <option value="Georgia">Georgia</option>
+                      <option value="Cambria">Cambria</option>
+                      <option value="Courier New">Courier New</option>
+                      <option value="Verdana">Verdana</option>
+                    </select>
+                    <label class="sr-only" for="fontSizeSelect">Font size</label>
+                    <select class="ribbon-select font-size-input" id="fontSizeSelect" aria-label="Font size">
+                      <option value="8">8</option>
+                      <option value="9">9</option>
+                      <option value="10">10</option>
+                      <option value="11">11</option>
+                      <option value="12">12</option>
+                      <option value="14">14</option>
+                      <option value="15" selected>15</option>
+                      <option value="16">16</option>
+                      <option value="18">18</option>
+                      <option value="20">20</option>
+                      <option value="22">22</option>
+                      <option value="24">24</option>
+                      <option value="28">28</option>
+                      <option value="32">32</option>
+                      <option value="36">36</option>
+                      <option value="48">48</option>
+                      <option value="72">72</option>
+                    </select>
+                  </div>
+                  <div class="ribbon-stack-row">
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-bold"
+                      aria-pressed="false"
+                      aria-label="Bold"
+                      title="Bold (Ctrl+B)"
+                    >
+                      <span class="fmt-glyph" aria-hidden="true"><strong>B</strong></span>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-italic"
+                      aria-pressed="false"
+                      aria-label="Italic"
+                      title="Italic (Ctrl+I)"
+                    >
+                      <span class="fmt-glyph" aria-hidden="true"><em>I</em></span>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-underline"
+                      aria-pressed="false"
+                      aria-label="Underline"
+                      title="Underline (Ctrl+U)"
+                    >
+                      <span class="fmt-glyph fmt-underline" aria-hidden="true">U</span>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-strike"
+                      aria-pressed="false"
+                      aria-label="Strikethrough"
+                      title="Strikethrough"
+                    >
+                      <span class="fmt-glyph fmt-strike" aria-hidden="true">S</span>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-subscript"
+                      aria-pressed="false"
+                      aria-label="Subscript"
+                      title="Subscript"
+                    >
+                      <span class="fmt-glyph" aria-hidden="true">x<sub>2</sub></span>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-superscript"
+                      aria-pressed="false"
+                      aria-label="Superscript"
+                      title="Superscript"
+                    >
+                      <span class="fmt-glyph" aria-hidden="true">x<sup>2</sup></span>
+                    </button>
+                    <label class="color-control" title="Text color">
+                      <span class="fmt-glyph" aria-hidden="true">A</span>
+                      <input type="color" id="textColorInput" value="#202124" aria-label="Text color" />
+                    </label>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-highlight"
+                      aria-pressed="false"
+                      aria-label="Highlight"
+                      title="Apply or remove yellow highlight"
+                    >
+                      <span class="icon" aria-hidden="true"
+                        ><svg><use href="#i-highlight"></use></svg
+                      ></span>
+                    </button>
+                    <label class="color-control" title="Highlight color">
+                      <span class="icon" aria-hidden="true"
+                        ><svg><use href="#i-palette"></use></svg
+                      ></span>
+                      <input type="color" id="highlightColorInput" value="#fff59d" aria-label="Highlight color" />
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Font</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="ribbon-stack">
+                  <div class="ribbon-stack-row">
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-bullet-list"
+                      aria-pressed="false"
+                      aria-label="Bulleted list"
+                      title="Bulleted list"
+                    >
+                      <svg class="icon" aria-hidden="true"><use href="#i-bullets"></use></svg>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-numbered-list"
+                      aria-pressed="false"
+                      aria-label="Numbered list"
+                      title="Numbered list"
+                    >
+                      <svg class="icon" aria-hidden="true"><use href="#i-numbers"></use></svg>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="decrease-indent"
+                      aria-label="Decrease indent"
+                      title="Decrease indent"
+                    >
+                      <svg class="icon" aria-hidden="true"><use href="#i-indent-dec"></use></svg>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="increase-indent"
+                      aria-label="Increase indent"
+                      title="Increase indent"
+                    >
+                      <svg class="icon" aria-hidden="true"><use href="#i-indent-inc"></use></svg>
+                    </button>
+                    <label class="sr-only" for="lineSpacingSelect">Line spacing</label>
+                    <select class="ribbon-select line-spacing-select" id="lineSpacingSelect" aria-label="Line spacing">
+                      <option value="1">1.0</option>
+                      <option value="1.15" selected>1.15</option>
+                      <option value="1.5">1.5</option>
+                      <option value="2">2.0</option>
+                    </select>
+                  </div>
+                  <div class="ribbon-stack-row">
+                    <div class="segmented" role="group" aria-label="Paragraph alignment">
+                      <button
+                        class="ribbon-btn"
+                        type="button"
+                        data-command="align-left"
+                        data-align="left"
+                        aria-pressed="true"
+                        aria-label="Align left"
+                        title="Align left"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-align-left"></use></svg>
+                      </button>
+                      <button
+                        class="ribbon-btn"
+                        type="button"
+                        data-command="align-center"
+                        data-align="center"
+                        aria-pressed="false"
+                        aria-label="Align center"
+                        title="Align center"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-align-center"></use></svg>
+                      </button>
+                      <button
+                        class="ribbon-btn"
+                        type="button"
+                        data-command="align-right"
+                        data-align="right"
+                        aria-pressed="false"
+                        aria-label="Align right"
+                        title="Align right"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-align-right"></use></svg>
+                      </button>
+                      <button
+                        class="ribbon-btn"
+                        type="button"
+                        data-command="align-justify"
+                        data-align="justify"
+                        aria-pressed="false"
+                        aria-label="Justify"
+                        title="Justify"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-align-justify"></use></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Paragraph</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="style-cards" role="group" aria-label="Quick styles">
+                  <button
+                    class="style-card"
+                    type="button"
+                    data-pkind="Normal"
+                    aria-pressed="false"
+                    title="Apply Normal style"
+                  >
+                    <span class="style-card-preview">AaBbCc</span><span class="style-card-name">Normal</span>
+                  </button>
+                  <button
+                    class="style-card"
+                    type="button"
+                    data-pkind="Title"
+                    aria-pressed="false"
+                    title="Apply Title style"
+                  >
+                    <span class="style-card-preview">AaBbCc</span><span class="style-card-name">Title</span>
+                  </button>
+                  <button
+                    class="style-card"
+                    type="button"
+                    data-pkind="Heading 1"
+                    aria-pressed="false"
+                    title="Apply Heading 1 style"
+                  >
+                    <span class="style-card-preview">AaBbCc</span><span class="style-card-name">Heading 1</span>
+                  </button>
+                  <button
+                    class="style-card"
+                    type="button"
+                    data-pkind="Heading 2"
+                    aria-pressed="false"
+                    title="Apply Heading 2 style"
+                  >
+                    <span class="style-card-preview">AaBbCc</span><span class="style-card-name">Heading 2</span>
+                  </button>
+                  <button
+                    class="style-card"
+                    type="button"
+                    data-pkind="Subtitle"
+                    aria-pressed="false"
+                    title="Apply Subtitle style"
+                  >
+                    <span class="style-card-preview">AaBbCc</span><span class="style-card-name">Subtitle</span>
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Styles</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="ribbon-stack">
+                  <button class="ribbon-btn" type="button" data-command="find" title="Find (Ctrl+F)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span>Find</span>
+                  </button>
+                  <button class="ribbon-btn" type="button" data-command="replace" title="Replace (Ctrl+H)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-replace"></use></svg><span>Replace</span>
+                  </button>
+                  <button class="ribbon-btn" type="button" data-command="select-all" title="Select all (Ctrl+A)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Select All</span>
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Editing</div>
+            </div>
+          </div>
+
+          <!-- Insert -->
+          <div
+            class="ribbon-panel"
+            id="panel-insert"
+            role="tabpanel"
+            aria-labelledby="tab-insert"
+            data-panel="insert"
+            hidden
+          >
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="insert-page-break"
+                  title="Insert a page break"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-page-break"></use></svg><span>Page Break</span>
+                </button>
+                <div class="ribbon-stack">
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    data-command="insert-text-box"
+                    title="Insert a text box at the caret"
+                  >
+                    <svg class="icon" aria-hidden="true"><use href="#i-textbox"></use></svg><span>Text Box</span>
+                  </button>
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Section breaks are not available in the web edition."
+                  >
+                    Section Break
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Pages</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  id="insertTableBtn"
+                  data-command="open-table-picker"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                  title="Choose table size"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg><span>Table</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Tables</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="insert-picture"
+                  title="Insert an image from this device"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg><span>Pictures</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  id="insertShapeBtn"
+                  data-command="insert-shape"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                  title="Insert a shape"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-shapes"></use></svg><span>Shapes</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Illustrations</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="ribbon-stack">
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    data-command="insert-link"
+                    title="Add or edit a link in the selected text or word"
+                  >
+                    <svg class="icon" aria-hidden="true"><use href="#i-link"></use></svg><span>Link</span>
+                  </button>
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Bookmarks are not available in the web edition."
+                  >
+                    Bookmark
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Links</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="insert-equation"
+                  title="Insert a LaTeX or MathML equation"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-sigma"></use></svg><span>Equation</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="insert-symbol"
+                  title="Insert a symbol"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-symbol"></use></svg><span>Symbol</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Symbols</div>
+            </div>
+          </div>
+
+          <!-- Draw -->
+          <div class="ribbon-panel" id="panel-draw" role="tabpanel" aria-labelledby="tab-draw" data-panel="draw" hidden>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="focus-editor"
+                  title="Return to text editing"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Select</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="toggle-highlight"
+                  title="Apply or remove yellow text highlight"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-highlight"></use></svg><span>Highlighter</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Freehand pen strokes are not available in the web edition."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-pen"></use></svg><span>Pen</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Eraser tool is not available in the web edition."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-eraser"></use></svg><span>Eraser</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="insert-shape"
+                  title="Insert a shape"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-shapes"></use></svg><span>Add Shape</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Drawing Tools</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Drawing canvas tools are not available in the web edition."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-columns"></use></svg><span>Drawing Canvas</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Canvas</div>
+            </div>
+            <p class="ribbon-note">Insert shapes and highlight text. Freehand pen and eraser tools are desktop-only.</p>
+          </div>
+
+          <!-- Design -->
+          <div
+            class="ribbon-panel"
+            id="panel-design"
+            role="tabpanel"
+            aria-labelledby="tab-design"
+            data-panel="design"
+            hidden
+          >
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="theme-swatches" role="group" aria-label="Workspace theme">
+                  <button
+                    class="theme-swatch"
+                    type="button"
+                    data-theme-set="light"
+                    aria-pressed="false"
+                    title="Use Light theme"
+                  >
+                    <span class="theme-swatch-chip" aria-hidden="true"
+                      ><span class="swatch-light-1"></span><span class="swatch-light-2"></span></span
+                    >Light
+                  </button>
+                  <button
+                    class="theme-swatch"
+                    type="button"
+                    data-theme-set="dark"
+                    aria-pressed="false"
+                    title="Use Dark theme"
+                  >
+                    <span class="theme-swatch-chip" aria-hidden="true"
+                      ><span class="swatch-dark-1"></span><span class="swatch-dark-2"></span></span
+                    >Dark
+                  </button>
+                  <button
+                    class="theme-swatch"
+                    type="button"
+                    data-theme-set="warm_paper"
+                    aria-pressed="false"
+                    title="Use Warm Paper theme"
+                  >
+                    <span class="theme-swatch-chip" aria-hidden="true"
+                      ><span class="swatch-warm_paper-1"></span><span class="swatch-warm_paper-2"></span></span
+                    >Warm Paper
+                  </button>
+                  <button
+                    class="theme-swatch"
+                    type="button"
+                    data-theme-set="slate"
+                    aria-pressed="false"
+                    title="Use Slate theme"
+                  >
+                    <span class="theme-swatch-chip" aria-hidden="true"
+                      ><span class="swatch-slate-1"></span><span class="swatch-slate-2"></span></span
+                    >Slate
+                  </button>
+                  <button
+                    class="theme-swatch"
+                    type="button"
+                    data-theme-set="high_contrast"
+                    aria-pressed="false"
+                    title="Use High Contrast theme"
+                  >
+                    <span class="theme-swatch-chip" aria-hidden="true"
+                      ><span class="swatch-high_contrast-1"></span><span class="swatch-high_contrast-2"></span></span
+                    >High Contrast
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Workspace Theme</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Document watermarks are not available in the web edition."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-watermark"></use></svg><span>Watermark</span>
+                </button>
+                <div class="ribbon-stack">
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Page background color is not available in the web edition."
+                  >
+                    Page Color
+                  </button>
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Document theme fonts are not available in the web edition."
+                  >
+                    Theme Fonts
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Page Background</div>
+            </div>
+            <p class="ribbon-note">
+              Workspace themes restyle the SolidWriting shell immediately and persist on this device.
+            </p>
+          </div>
+
+          <!-- Layout -->
+          <div
+            class="ribbon-panel"
+            id="panel-layout"
+            role="tabpanel"
+            aria-labelledby="tab-layout"
+            data-panel="layout"
+            hidden
+          >
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Page setup changes are not available in the web edition."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-columns"></use></svg><span>Page Layout</span>
+                </button>
+                <div class="ribbon-stack">
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Margins are not editable in the web edition."
+                  >
+                    Margins
+                  </button>
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Columns are not editable in the web edition."
+                  >
+                    Columns
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Page Setup</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="ribbon-stack">
+                  <div class="ribbon-stack-row">
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-bullet-list"
+                      aria-label="Bulleted list"
+                      title="Bulleted list"
+                    >
+                      <svg class="icon" aria-hidden="true"><use href="#i-bullets"></use></svg>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="toggle-numbered-list"
+                      aria-label="Numbered list"
+                      title="Numbered list"
+                    >
+                      <svg class="icon" aria-hidden="true"><use href="#i-numbers"></use></svg>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="decrease-indent"
+                      aria-label="Decrease indent"
+                      title="Decrease indent"
+                    >
+                      <svg class="icon" aria-hidden="true"><use href="#i-indent-dec"></use></svg>
+                    </button>
+                    <button
+                      class="ribbon-btn"
+                      type="button"
+                      data-command="increase-indent"
+                      aria-label="Increase indent"
+                      title="Increase indent"
+                    >
+                      <svg class="icon" aria-hidden="true"><use href="#i-indent-inc"></use></svg>
+                    </button>
+                    <label class="sr-only" for="layoutLineSpacingSelect">Line spacing</label>
+                    <select
+                      class="ribbon-select line-spacing-select"
+                      id="layoutLineSpacingSelect"
+                      aria-label="Line spacing"
+                    >
+                      <option value="1">1.0</option>
+                      <option value="1.15" selected>1.15</option>
+                      <option value="1.5">1.5</option>
+                      <option value="2">2.0</option>
+                    </select>
+                  </div>
+                  <div class="ribbon-stack-row">
+                    <div class="segmented" role="group" aria-label="Paragraph alignment">
+                      <button
+                        class="ribbon-btn"
+                        type="button"
+                        data-command="align-left"
+                        data-align="left"
+                        aria-pressed="true"
+                        aria-label="Align left"
+                        title="Align left"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-align-left"></use></svg>
+                      </button>
+                      <button
+                        class="ribbon-btn"
+                        type="button"
+                        data-command="align-center"
+                        data-align="center"
+                        aria-pressed="false"
+                        aria-label="Align center"
+                        title="Align center"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-align-center"></use></svg>
+                      </button>
+                      <button
+                        class="ribbon-btn"
+                        type="button"
+                        data-command="align-right"
+                        data-align="right"
+                        aria-pressed="false"
+                        aria-label="Align right"
+                        title="Align right"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-align-right"></use></svg>
+                      </button>
+                      <button
+                        class="ribbon-btn"
+                        type="button"
+                        data-command="align-justify"
+                        data-align="justify"
+                        aria-pressed="false"
+                        aria-label="Justify"
+                        title="Justify"
+                      >
+                        <svg class="icon" aria-hidden="true"><use href="#i-align-justify"></use></svg>
+                      </button>
+                    </div>
+                    <label class="sr-only" for="paragraphSpacingSelect">Paragraph spacing</label>
+                    <select
+                      class="ribbon-select paragraph-spacing-select"
+                      id="paragraphSpacingSelect"
+                      aria-label="Paragraph spacing"
+                      title="Space before and after paragraphs"
+                    >
+                      <option value="0">0 pt spacing</option>
+                      <option value="6" selected>6 pt spacing</option>
+                      <option value="12">12 pt spacing</option>
+                      <option value="18">18 pt spacing</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Paragraph</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="ribbon-stack">
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Arrange commands are not available in the web edition."
+                  >
+                    Bring Forward
+                  </button>
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Arrange commands are not available in the web edition."
+                  >
+                    Send Backward
+                  </button>
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="The object selection pane is not available in the web edition."
+                  >
+                    Selection Pane
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Arrange</div>
+            </div>
+          </div>
+
+          <!-- References -->
+          <div
+            class="ribbon-panel"
+            id="panel-references"
+            role="tabpanel"
+            aria-labelledby="tab-references"
+            data-panel="references"
+            hidden
+          >
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Table of contents fields are not available in the web edition."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-toc"></use></svg><span>Table of Contents</span>
+                </button>
+                <button
+                  class="ribbon-btn"
+                  type="button"
+                  disabled
+                  title="Table of contents fields are not available in the web edition."
+                >
+                  Update Table
+                </button>
+              </div>
+              <div class="ribbon-group-label">Table of Contents</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Footnotes and endnotes are not available in the web edition."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-footnote"></use></svg><span>Insert Footnote</span>
+                </button>
+                <button
+                  class="ribbon-btn"
+                  type="button"
+                  disabled
+                  title="Footnotes and endnotes are not available in the web edition."
+                >
+                  Insert Endnote
+                </button>
+              </div>
+              <div class="ribbon-group-label">Footnotes</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Document fields are not available in the web edition."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-field"></use></svg><span>Insert Field</span>
+                </button>
+                <div class="ribbon-stack">
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Document fields are not available in the web edition."
+                  >
+                    Edit Field
+                  </button>
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Document fields are not available in the web edition."
+                  >
+                    Update Field
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Fields</div>
+            </div>
+            <p class="ribbon-note">
+              Reference fields are not part of the web editing bridge yet; existing document content still renders.
+            </p>
+          </div>
+
+          <!-- Review -->
+          <div
+            class="ribbon-panel"
+            id="panel-review"
+            role="tabpanel"
+            aria-labelledby="tab-review"
+            data-panel="review"
+            hidden
+          >
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="word-count"
+                  title="Show document word and character counts"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-word-count"></use></svg><span>Word Count</span>
+                </button>
+                <div class="ribbon-stack">
+                  <button class="ribbon-btn" type="button" data-command="find" title="Find (Ctrl+F)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span>Find</span>
+                  </button>
+                  <button class="ribbon-btn" type="button" data-command="replace" title="Replace (Ctrl+H)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-replace"></use></svg><span>Replace</span>
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Proofing</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Track Changes is not available in the web edition."
+                >
+                  <span>Track Changes</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Tracking</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  disabled
+                  title="Comments are not available in the web edition."
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-comment"></use></svg><span>New Comment</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Comments</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <div class="ribbon-stack">
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Track Changes is not available in the web edition."
+                  >
+                    Accept All
+                  </button>
+                  <button
+                    class="ribbon-btn"
+                    type="button"
+                    disabled
+                    title="Track Changes is not available in the web edition."
+                  >
+                    Reject All
+                  </button>
+                </div>
+              </div>
+              <div class="ribbon-group-label">Changes</div>
+            </div>
+          </div>
+
+          <!-- View -->
+          <div class="ribbon-panel" id="panel-view" role="tabpanel" aria-labelledby="tab-view" data-panel="view" hidden>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="toggle-focus"
+                  aria-pressed="false"
+                  title="Hide the ribbon and title bar for focused writing (Esc exits)"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg><span>Focus Mode</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="toggle-fullscreen"
+                  title="Toggle browser fullscreen"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-expand"></use></svg><span>Fullscreen</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Views</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn"
+                  type="button"
+                  data-command="toggle-statusbar"
+                  aria-pressed="true"
+                  title="Show or hide the status bar"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-status"></use></svg><span>Status Bar</span>
+                </button>
+                <button
+                  class="ribbon-btn"
+                  type="button"
+                  data-command="open-settings"
+                  title="Open theme and display options"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg><span>Theme…</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Show</div>
+            </div>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button class="ribbon-btn big-btn" type="button" data-command="zoom-in" title="Zoom in (Ctrl+=)">
+                  <svg class="icon" aria-hidden="true"><use href="#i-zoom-in"></use></svg><span>Zoom In</span>
+                </button>
+                <button class="ribbon-btn big-btn" type="button" data-command="zoom-out" title="Zoom out (Ctrl+-)">
+                  <svg class="icon" aria-hidden="true"><use href="#i-zoom-out"></use></svg><span>Zoom Out</span>
+                </button>
+                <button class="ribbon-btn big-btn" type="button" data-command="zoom-100" title="Zoom to 100% (Ctrl+0)">
+                  <span>100%</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="zoom-fit"
+                  title="Fit the page to the window width"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-fit"></use></svg><span>Fit Width</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Zoom</div>
+            </div>
+          </div>
+
+          <!-- Help -->
+          <div class="ribbon-panel" id="panel-help" role="tabpanel" aria-labelledby="tab-help" data-panel="help" hidden>
+            <div class="ribbon-group">
+              <div class="ribbon-group-items">
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="open-guide"
+                  title="Read the SolidWriting Web user guide"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg><span>User Guide</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="open-shortcuts"
+                  title="View keyboard shortcuts"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-keyboard"></use></svg><span>Shortcuts</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="open-commands"
+                  title="Open the command palette (Ctrl+K)"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-command"></use></svg><span>Commands</span>
+                </button>
+                <button class="ribbon-btn big-btn" type="button" data-command="open-about" title="About SolidWriting">
+                  <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg><span>About</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="open-licenses"
+                  title="Licenses and third-party notices"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-license"></use></svg><span>Licenses</span>
+                </button>
+                <button
+                  class="ribbon-btn big-btn"
+                  type="button"
+                  data-command="open-diagnostics"
+                  title="View runtime diagnostics"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg><span>Diagnostics</span>
+                </button>
+              </div>
+              <div class="ribbon-group-label">Help &amp; Tools</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="find-bar" id="findBar" role="search" aria-label="Find and replace" hidden>
+        <label class="sr-only" for="findInput">Find in document</label>
+        <input id="findInput" type="search" placeholder="Find in document…" autocomplete="off" spellcheck="false" />
+        <label class="sr-only" for="replaceInput">Replace with</label>
+        <input id="replaceInput" type="text" placeholder="Replace with…" autocomplete="off" spellcheck="false" hidden />
+        <label class="find-option" title="Match case">
+          <input id="findCase" type="checkbox" aria-label="Match case" /><span>Match case</span>
+        </label>
+        <label class="find-option" title="Match whole words only">
+          <input id="findWhole" type="checkbox" aria-label="Whole word" /><span>Whole word</span>
+        </label>
+        <label class="find-option" title="Use regular expression">
+          <input id="findRegex" type="checkbox" aria-label="Regular expression" /><span>Regex</span>
+        </label>
+        <span id="findCount" class="find-count" aria-live="polite">0 matches</span>
+        <button
+          class="btn"
+          id="findPrevBtn"
+          type="button"
+          aria-label="Previous match"
+          title="Previous match (Shift+Enter)"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+        </button>
+        <button class="btn" id="findNextBtn" type="button" aria-label="Next match" title="Next match (Enter)">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button class="btn" id="replaceBtn" type="button" hidden>Replace</button>
+        <button class="btn" id="replaceAllBtn" type="button" hidden>Replace All</button>
+        <button
+          class="icon-btn close-btn"
+          id="closeFindBtn"
+          type="button"
+          aria-label="Close find bar"
+          title="Close (Esc)"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+
+      <div class="workspace">
+        <main id="pages" class="pages-viewport" tabindex="0" aria-label="Document pages">
+          <div class="drop-hint" id="dropHint" aria-hidden="true">Drop to open document</div>
+          <div class="pages-stage" id="pagesStage">
+            <div class="pages-host" id="pagesHost">
+              <div class="pages-empty" id="pagesEmpty">
+                <strong>Starting SolidWriting Web…</strong>
+                <span
+                  >The self-hosted Pyodide runtime is loading in a local Web Worker. Your documents stay on this
+                  device.</span
+                >
+              </div>
+            </div>
+            <div class="overlay-layer" id="overlayLayer" aria-hidden="true"></div>
+          </div>
+        </main>
+      </div>
+
+      <footer class="statusbar" id="statusBar" role="contentinfo" aria-label="Document status">
+        <div class="status-group">
+          <span id="pageInfo">Page 1 of 1</span>
+          <span class="status-separator" aria-hidden="true"></span>
+          <span id="wordCountLabel">0 words</span>
+          <span class="status-separator" aria-hidden="true"></span>
+          <span id="charCountLabel">0 characters</span>
+        </div>
+        <span class="status-message" id="status" role="status" aria-live="polite">Starting runtime…</span>
+        <div class="status-group status-zoom">
+          <button
+            class="status-btn hide-sm"
+            id="fitWidthBtn"
+            type="button"
+            data-command="zoom-fit"
+            title="Fit page width"
+          >
+            Fit Width
+          </button>
+          <button
+            class="status-btn"
+            id="zoomOutBtn"
+            type="button"
+            data-command="zoom-out"
+            aria-label="Zoom out"
+            title="Zoom out (Ctrl+-)"
+          >
+            −
+          </button>
+          <label class="sr-only" for="zoomSlider">Zoom level</label>
+          <input
+            id="zoomSlider"
+            class="zoom-slider"
+            type="range"
+            min="25"
+            max="250"
+            step="5"
+            value="100"
+            aria-label="Zoom level"
+          />
+          <button
+            class="status-btn"
+            id="zoomInBtn"
+            type="button"
+            data-command="zoom-in"
+            aria-label="Zoom in"
+            title="Zoom in (Ctrl+=)"
+          >
+            +
+          </button>
+          <span id="zoomLabel" class="zoom-label">100%</span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Context menu -->
+    <div class="ctx-menu" id="ctxMenu" role="menu" aria-label="Editing context menu" hidden>
+      <button type="button" role="menuitem" data-command="cut">
+        <span>Cut</span><span class="shortcut">Ctrl+X</span>
+      </button>
+      <button type="button" role="menuitem" data-command="copy">
+        <span>Copy</span><span class="shortcut">Ctrl+C</span>
+      </button>
+      <button type="button" role="menuitem" data-command="paste">
+        <span>Paste</span><span class="shortcut">Ctrl+V</span>
+      </button>
+      <div class="menu-separator" role="separator"></div>
+      <button type="button" role="menuitem" data-command="toggle-bold">
+        <span>Bold</span><span class="shortcut">Ctrl+B</span>
+      </button>
+      <button type="button" role="menuitem" data-command="toggle-italic">
+        <span>Italic</span><span class="shortcut">Ctrl+I</span>
+      </button>
+      <button type="button" role="menuitem" data-command="toggle-underline">
+        <span>Underline</span><span class="shortcut">Ctrl+U</span>
+      </button>
+      <div class="menu-separator" role="separator"></div>
+      <button type="button" role="menuitem" data-command="select-all">
+        <span>Select All</span><span class="shortcut">Ctrl+A</span>
+      </button>
+      <button type="button" role="menuitem" data-command="find">
+        <span>Find…</span><span class="shortcut">Ctrl+F</span>
+      </button>
+      <button type="button" role="menuitem" data-command="replace">
+        <span>Replace…</span><span class="shortcut">Ctrl+H</span>
+      </button>
+      <div class="menu-separator" role="separator"></div>
+      <button type="button" role="menuitem" data-command="undo">
+        <span>Undo</span><span class="shortcut">Ctrl+Z</span>
+      </button>
+      <button type="button" role="menuitem" data-command="redo">
+        <span>Redo</span><span class="shortcut">Ctrl+Y</span>
+      </button>
+      <button type="button" role="menuitem" data-command="word-count"><span>Word Count</span></button>
+    </div>
+
+    <!-- Start Screen / Backstage -->
+    <div
+      class="backstage"
+      id="startModal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Start Screen and Backstage"
+      hidden
+    >
+      <div class="backstage-shell">
+        <aside class="backstage-rail" aria-label="Backstage navigation">
+          <div class="backstage-brand">
+            <img class="logo-mark logo-mark-lg" src="./icon.svg" alt="" width="30" height="30" aria-hidden="true" />
+            <span class="backstage-brand-name">SolidWriting</span>
+          </div>
+          <button
+            class="backstage-close"
+            id="closeStartBtn"
+            type="button"
+            data-command="close-backstage"
+            title="Back to document (Esc)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg><span>Back</span>
+          </button>
+          <nav class="backstage-nav" aria-label="Backstage sections">
+            <button class="backstage-nav-btn" type="button" data-backstage="home" aria-current="page">
+              <svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg><span>Home</span>
+            </button>
+            <button class="backstage-nav-btn" type="button" data-backstage="new">
+              <svg class="icon" aria-hidden="true"><use href="#i-new"></use></svg><span>New</span>
+            </button>
+            <button class="backstage-nav-btn" type="button" data-backstage="open">
+              <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg><span>Open</span>
+            </button>
+            <button class="backstage-nav-btn" type="button" data-backstage="info">
+              <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg><span>Info</span>
+            </button>
+            <button class="backstage-nav-btn" type="button" data-backstage="export">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Export</span>
+            </button>
+            <button class="backstage-nav-btn" type="button" data-backstage="recover">
+              <svg class="icon" aria-hidden="true"><use href="#i-restore"></use></svg><span>Recover</span>
+            </button>
+          </nav>
+          <div class="backstage-rail-footer">
+            <div class="switch-row">
+              <span>Autosave drafts</span>
+              <label class="switch">
+                <input type="checkbox" id="backstageAutosave" aria-label="Autosave drafts in this browser" />
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              </label>
+            </div>
+            <button class="backstage-nav-btn" type="button" data-backstage="options" id="backstageOptionsBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg><span>Options</span>
+            </button>
+          </div>
+        </aside>
+        <section class="backstage-main" id="backstageMain" aria-label="Backstage content">
+          <div class="backstage-page backstage-home" id="backstage-home" data-backstage-page="home">
+            <div class="home-hero">
+              <div class="home-hero-copy">
+                <h1 class="page-heading" id="backstageGreeting">Start writing</h1>
+                <p class="page-subtitle">Open a document or pick a template. Files stay on this device.</p>
+              </div>
+              <div class="hero-actions">
+                <button class="btn primary" type="button" data-command="open">
+                  <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg><span>Open File…</span>
+                </button>
+                <button class="btn" type="button" data-command="new">New blank</button>
+              </div>
+            </div>
+            <section class="page-section" aria-labelledby="homeTemplatesHeading">
+              <div class="section-heading-row">
+                <h2 class="section-heading" id="homeTemplatesHeading">
+                  Templates <span class="section-count" id="homeTplCount">15 of 30</span>
+                </h2>
+                <button class="btn" type="button" id="allTemplatesBtn">All 30</button>
+              </div>
+              <div class="search-row">
+                <label class="sr-only" for="homeTemplateSearch">Search templates</label>
+                <input
+                  class="search-input"
+                  id="homeTemplateSearch"
+                  type="search"
+                  placeholder="Search templates"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="template-strip" id="homeTemplateStrip" aria-label="Template previews"></div>
+              <p class="empty-note" id="homeTemplateEmpty" hidden>
+                No templates match. Open All 30 to see every template.
+              </p>
+            </section>
+            <div class="home-columns">
+              <section class="page-section" aria-labelledby="homeRecentFilesHeading">
+                <div class="section-heading-row">
+                  <h2 class="section-heading" id="homeRecentFilesHeading">Recent files</h2>
+                  <span class="section-count" id="homeRecentFilesCount"></span>
+                </div>
+                <div class="recent-list" id="homeRecentFilesList"></div>
+                <p class="empty-note" id="homeRecentFilesEmpty">
+                  No files opened yet. Open a file to see it here.
+                </p>
+              </section>
+              <section class="page-section" aria-labelledby="recentHeading">
+                <div class="section-heading-row">
+                  <h2 class="section-heading" id="recentHeading">Autosaved drafts</h2>
+                  <span class="section-count" id="homeDraftCount"></span>
+                </div>
+                <div class="recent-list" id="homeRecentList"></div>
+                <p class="empty-note" id="homeRecentEmpty">
+                  No autosaved drafts yet. With autosave on, edits are copied into this browser's local storage.
+                </p>
+                <button class="text-btn" type="button" data-backstage="recover" aria-label="Open Recover Drafts">
+                  Manage drafts
+                </button>
+              </section>
+            </div>
+          </div>
+
+          <div class="backstage-page" id="backstage-new" data-backstage-page="new" hidden>
+            <div class="page-heading-row">
+              <div>
+                <h1 class="page-heading">All Templates (30)</h1>
+                <p class="page-subtitle">Choose a starting layout.</p>
+              </div>
+              <button class="btn" type="button" data-command="open">
+                <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg><span>Open File…</span>
+              </button>
+            </div>
+            <div class="search-row">
+              <label class="sr-only" for="newTemplateSearch">Filter templates</label>
+              <input
+                class="search-input"
+                id="newTemplateSearch"
+                type="search"
+                placeholder="Filter templates"
+                autocomplete="off"
+              />
+              <span class="section-count" id="newTemplateCount">30 templates</span>
+            </div>
+            <div class="template-grid" id="newTemplateGrid" aria-label="All templates"></div>
+            <div class="template-empty" id="newTemplateEmpty" hidden>
+              <p>No templates match.</p>
+              <button class="btn" type="button" id="clearNewTemplateSearch">Clear search</button>
+            </div>
+          </div>
+
+          <div class="backstage-page" id="backstage-open" data-backstage-page="open" hidden>
+            <div class="page-heading-row">
+              <div>
+                <h1 class="page-heading">Open</h1>
+                <p class="page-subtitle">
+                  Open a file from this device. It is read locally in your browser and never uploaded.
+                </p>
+              </div>
+            </div>
+            <div class="open-drop">
+              <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+              <div>
+                <strong>Open a file or drop it on the page</strong>
+                <p class="page-subtitle">
+                  Opening replaces the document in the editor. Unsaved edits stay in Autosaved drafts when autosave is
+                  on.
+                </p>
+              </div>
+              <button class="btn primary" type="button" data-command="open">Open File…</button>
+              <p class="helper-note" id="openBrowserNote">Files open with your browser's file picker.</p>
+              <ul class="format-list" aria-label="Supported formats">
+                <li class="format-chip">.docx</li>
+                <li class="format-chip">.doc</li>
+                <li class="format-chip">.docm</li>
+                <li class="format-chip">.odt / .ott / .fodt</li>
+                <li class="format-chip">.rtf</li>
+                <li class="format-chip">.md</li>
+                <li class="format-chip">.html</li>
+                <li class="format-chip">.txt</li>
+                <li class="format-chip">.dotx / .json</li>
+              </ul>
+            </div>
+            <section class="page-section" aria-labelledby="openRecentFilesHeading">
+              <div class="section-heading-row">
+                <h2 class="section-heading" id="openRecentFilesHeading">Recent files</h2>
+                <span class="section-count" id="openRecentFilesCount"></span>
+              </div>
+              <p class="section-note">
+                Files you opened here. Removing one from this list does not delete the file from your device.
+              </p>
+              <div class="recent-list" id="openRecentFilesList"></div>
+              <p class="empty-note" id="openRecentFilesEmpty">No files opened yet. Use Open File… above.</p>
+            </section>
+            <section class="page-section" aria-labelledby="openDraftsHeading">
+              <div class="section-heading-row">
+                <h2 class="section-heading" id="openDraftsHeading">Autosaved drafts</h2>
+                <span class="section-count" id="openDraftCount"></span>
+              </div>
+              <p class="section-note">
+                Recovery copies kept in this browser's local storage. Restoring replaces the editor document.
+                Discarding removes only the stored copy, never your file.
+              </p>
+              <div class="recent-list" id="openRecentList"></div>
+              <p class="empty-note" id="openRecentEmpty">No autosaved drafts yet.</p>
+              <p class="storage-note" id="openStorageNote"></p>
+            </section>
+          </div>
+
+          <div class="backstage-page" id="backstage-info" data-backstage-page="info" hidden>
+            <div class="page-heading-row">
+              <div>
+                <h1 class="page-heading">Info</h1>
+                <p class="page-subtitle">SolidWriting Web runs in this browser tab.</p>
+              </div>
+            </div>
+            <div class="info-grid">
+              <div class="info-panel">
+                <h3>SolidWriting 2.0.0</h3>
+                <p>Copyright 2026 Berkay Gediz and SolidWriting contributors.</p>
+                <p>Apache License 2.0.</p>
+                <p>Shares the document model, layout engine and file formats with the desktop app.</p>
+              </div>
+              <div class="info-panel">
+                <h3>Runtime</h3>
+                <p>
+                  Runs in a local Web Worker with self-hosted Pyodide 314.0.8 (CPython 3.14.2). No CDN or server is
+                  used.
+                </p>
+                <p id="infoPdfStatus">PDF export capability: checking runtime…</p>
+                <p id="infoStorageStatus">Local storage: checking…</p>
+              </div>
+              <div class="info-panel">
+                <h3>Your files</h3>
+                <p>Documents stay in this browser. Nothing is uploaded and there is no telemetry or account.</p>
+                <p>
+                  Settings and autosaved drafts are stored in this browser's localStorage. Clear site data to remove
+                  them.
+                </p>
+              </div>
+              <div class="info-panel">
+                <h3>Help</h3>
+                <p>Guide, shortcuts, licenses and diagnostics.</p>
+                <div class="about-link-row">
+                  <button class="btn" type="button" data-command="open-guide">User Guide</button>
+                  <button class="btn" type="button" data-command="open-about">About</button>
+                  <button class="btn" type="button" data-command="open-licenses">Licenses</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="backstage-page" id="backstage-export" data-backstage-page="export" hidden>
+            <div class="page-heading-row">
+              <div>
+                <h1 class="page-heading">Export</h1>
+                <p class="page-subtitle">
+                  Choose a format. The file is created in your browser and saved to your device.
+                </p>
+              </div>
+            </div>
+            <div class="card-grid">
+              <button class="export-card" type="button" data-export="docx">
+                <svg class="icon" aria-hidden="true"><use href="#i-license"></use></svg>
+                <span class="export-card-title">Word Document (.docx)</span>
+                <span class="export-card-desc">Editable Word file with styles, tables and embedded images.</span>
+              </button>
+              <button class="export-card" type="button" data-export="docm">
+                <svg class="icon" aria-hidden="true"><use href="#i-license"></use></svg>
+                <span class="export-card-title">Macro-Enabled Word (.docm)</span>
+                <span class="export-card-desc"
+                  >Macro-enabled package without VBA or macro parts; a warning is recorded.</span
+                >
+              </button>
+              <button class="export-card" type="button" data-export="odt">
+                <svg class="icon" aria-hidden="true"><use href="#i-license"></use></svg>
+                <span class="export-card-title">OpenDocument Text (.odt)</span>
+                <span class="export-card-desc">OpenDocument file with embedded pictures.</span>
+              </button>
+              <button class="export-card" type="button" data-export="rtf">
+                <svg class="icon" aria-hidden="true"><use href="#i-license"></use></svg>
+                <span class="export-card-title">Rich Text Format (.rtf)</span>
+                <span class="export-card-desc">Rich text with formatting and picture groups.</span>
+              </button>
+              <button class="export-card" type="button" data-export="md">
+                <svg class="icon" aria-hidden="true"><use href="#i-license"></use></svg>
+                <span class="export-card-title">Markdown (.md)</span>
+                <span class="export-card-desc">Markdown with data-URL images.</span>
+              </button>
+              <button class="export-card" type="button" data-export="html">
+                <svg class="icon" aria-hidden="true"><use href="#i-license"></use></svg>
+                <span class="export-card-title">HTML (.html)</span>
+                <span class="export-card-desc">Single-file HTML with inline data-URL images.</span>
+              </button>
+              <button class="export-card" type="button" data-export="txt">
+                <svg class="icon" aria-hidden="true"><use href="#i-license"></use></svg>
+                <span class="export-card-title">Plain Text (.txt)</span>
+                <span class="export-card-desc">UTF-8 text with paragraphs and table rows.</span>
+              </button>
+              <button
+                class="export-card"
+                type="button"
+                data-export="pdf"
+                disabled
+                title="PDF export unavailable: initializing Pyodide runtime..."
+              >
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span class="export-card-title">PDF Document (.pdf)</span>
+                <span class="export-card-desc" id="pdfCardDesc"
+                  >PDF export unavailable: initializing Pyodide runtime...</span
+                >
+              </button>
+            </div>
+            <p class="about-text">
+              Plain .doc files are import-only. Opening a .docm file strips macros and never runs them. Exporting .docm
+              writes a macro-enabled package without VBA parts and records a warning. Save uses a browser file picker
+              when available; otherwise the file downloads normally.
+            </p>
+          </div>
+
+          <div class="backstage-page" id="backstage-recover" data-backstage-page="recover" hidden>
+            <div class="page-heading-row">
+              <div>
+                <h1 class="page-heading">Recover Drafts</h1>
+                <p class="page-subtitle">
+                  Autosaved copies stay in this browser's local storage. Restoring replaces the open document.
+                  Discarding removes only the stored copy.
+                </p>
+              </div>
+            </div>
+            <div class="status-banner" id="recoverStatus" role="status">Autosave status: checking…</div>
+            <div class="recover-list" id="recoverList"></div>
+            <p class="empty-note" id="recoverEmpty">
+              No autosaved drafts yet. With autosave on, edits are copied here after a short pause.
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Settings / Options dialog -->
+    <div class="modal-backdrop" id="settingsModal" hidden>
+      <div class="modal modal-settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 class="modal-title" id="settingsTitle">Options</h2>
+          <button
+            class="icon-btn close-btn"
+            type="button"
+            data-close-dialog
+            aria-label="Close options"
+            title="Close (Esc)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <div class="dialog-tabs" role="tablist" aria-label="Options categories">
+          <button
+            class="dialog-tab"
+            type="button"
+            role="tab"
+            id="settingsTab-general"
+            aria-controls="settingsPanel-general"
+            aria-selected="true"
+            data-settings-tab="general"
+          >
+            General
+          </button>
+          <button
+            class="dialog-tab"
+            type="button"
+            role="tab"
+            id="settingsTab-editing"
+            aria-controls="settingsPanel-editing"
+            aria-selected="false"
+            tabindex="-1"
+            data-settings-tab="editing"
+          >
+            Writing
+          </button>
+          <button
+            class="dialog-tab"
+            type="button"
+            role="tab"
+            id="settingsTab-motion"
+            aria-controls="settingsPanel-motion"
+            aria-selected="false"
+            tabindex="-1"
+            data-settings-tab="motion"
+          >
+            Display &amp; Motion
+          </button>
+          <button
+            class="dialog-tab"
+            type="button"
+            role="tab"
+            id="settingsTab-recovery"
+            aria-controls="settingsPanel-recovery"
+            aria-selected="false"
+            tabindex="-1"
+            data-settings-tab="recovery"
+          >
+            Recovery
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="settings-toolbar">
+            <label class="sr-only" for="settingsSearch">Search options</label>
+            <input
+              class="search-input"
+              id="settingsSearch"
+              type="search"
+              placeholder="Search options"
+              autocomplete="off"
+            />
+          </div>
+          <p class="empty-note" id="settingsNoMatches" hidden>No options match your search.</p>
+          <div
+            class="dialog-panel"
+            id="settingsPanel-general"
+            role="tabpanel"
+            aria-labelledby="settingsTab-general"
+            tabindex="0"
+            data-settings-panel="general"
+          >
+            <section class="settings-section">
+              <h3>Theme</h3>
+              <p class="settings-section-desc">Changes the whole workspace and is saved on this device.</p>
+              <div class="theme-picker" role="group" aria-label="Theme">
+                <button class="theme-option" type="button" data-theme-set="light" aria-pressed="false">
+                  <span class="theme-swatch-chip" aria-hidden="true"
+                    ><span class="swatch-light-1"></span><span class="swatch-light-2"></span
+                  ></span>
+                  <span class="theme-option-copy"
+                    ><span class="theme-option-label">Light</span
+                    ><span class="theme-option-desc">White pages on light grey.</span></span
+                  >
+                </button>
+                <button class="theme-option" type="button" data-theme-set="dark" aria-pressed="false">
+                  <span class="theme-swatch-chip" aria-hidden="true"
+                    ><span class="swatch-dark-1"></span><span class="swatch-dark-2"></span
+                  ></span>
+                  <span class="theme-option-copy"
+                    ><span class="theme-option-label">Dark</span
+                    ><span class="theme-option-desc">Dark chrome with white pages.</span></span
+                  >
+                </button>
+                <button class="theme-option" type="button" data-theme-set="warm_paper" aria-pressed="false">
+                  <span class="theme-swatch-chip" aria-hidden="true"
+                    ><span class="swatch-warm_paper-1"></span><span class="swatch-warm_paper-2"></span
+                  ></span>
+                  <span class="theme-option-copy"
+                    ><span class="theme-option-label">Warm Paper</span
+                    ><span class="theme-option-desc">Parchment tones and sepia accents.</span></span
+                  >
+                </button>
+                <button class="theme-option" type="button" data-theme-set="slate" aria-pressed="false">
+                  <span class="theme-swatch-chip" aria-hidden="true"
+                    ><span class="swatch-slate-1"></span><span class="swatch-slate-2"></span
+                  ></span>
+                  <span class="theme-option-copy"
+                    ><span class="theme-option-label">Slate</span
+                    ><span class="theme-option-desc">Blue-slate chrome with white pages.</span></span
+                  >
+                </button>
+                <button class="theme-option" type="button" data-theme-set="high_contrast" aria-pressed="false">
+                  <span class="theme-swatch-chip" aria-hidden="true"
+                    ><span class="swatch-high_contrast-1"></span><span class="swatch-high_contrast-2"></span
+                  ></span>
+                  <span class="theme-option-copy"
+                    ><span class="theme-option-label">High Contrast</span
+                    ><span class="theme-option-desc">Black background with gold accents.</span></span
+                  >
+                </button>
+              </div>
+            </section>
+            <section class="settings-section">
+              <h3>Workspace</h3>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-label">Ribbon density</span>
+                  <span class="setting-desc">Comfortable uses full ribbon cards. Compact tightens spacing.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="segmented" role="group" aria-label="Ribbon density">
+                    <button class="ribbon-btn" type="button" data-density="comfortable" aria-pressed="true">
+                      Comfortable
+                    </button>
+                    <button class="ribbon-btn" type="button" data-density="compact" aria-pressed="false">
+                      Compact
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-label">Show status bar</span>
+                  <span class="setting-desc">Show page, word, character and zoom info at the bottom.</span>
+                </div>
+                <div class="setting-control">
+                  <label class="switch">
+                    <input type="checkbox" id="settingShowStatusBar" aria-label="Show status bar" />
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+              </div>
+            </section>
+          </div>
+          <div
+            class="dialog-panel"
+            id="settingsPanel-editing"
+            role="tabpanel"
+            aria-labelledby="settingsTab-editing"
+            tabindex="0"
+            data-settings-panel="editing"
+            hidden
+          >
+            <section class="settings-section">
+              <h3>Writing</h3>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-label">Caret blink</span>
+                  <span class="setting-desc">Blink while editing. Off keeps the caret solid.</span>
+                </div>
+                <div class="setting-control">
+                  <label class="switch">
+                    <input type="checkbox" id="settingCaretBlink" aria-label="Caret blink" />
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-label">Caret glide</span>
+                  <span class="setting-desc">Animate caret movement. Requires animation effects.</span>
+                </div>
+                <div class="setting-control">
+                  <label class="switch">
+                    <input type="checkbox" id="settingCaretGlide" aria-label="Caret glide" />
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-label">Autosave drafts locally</span>
+                  <span class="setting-desc">
+                    Keep a DOCX recovery copy in this browser's localStorage after edits settle.
+                  </span>
+                </div>
+                <div class="setting-control">
+                  <label class="switch">
+                    <input type="checkbox" id="settingAutosave" aria-label="Autosave drafts locally" />
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-label">Autosave delay</span>
+                  <span class="setting-desc">How long to wait after the last edit before saving a draft.</span>
+                </div>
+                <div class="setting-control">
+                  <label class="sr-only" for="settingAutosaveDelay">Autosave delay</label>
+                  <select class="ribbon-select" id="settingAutosaveDelay" aria-label="Autosave delay">
+                    <option value="500">0.5 seconds</option>
+                    <option value="1100" selected>1 second</option>
+                    <option value="2000">2 seconds</option>
+                    <option value="5000">5 seconds</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+          </div>
+          <div
+            class="dialog-panel"
+            id="settingsPanel-motion"
+            role="tabpanel"
+            aria-labelledby="settingsTab-motion"
+            tabindex="0"
+            data-settings-panel="motion"
+            hidden
+          >
+            <section class="settings-section">
+              <h3>Display &amp; Motion</h3>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-label">Animation effects</span>
+                  <span class="setting-desc">
+                    Master switch for smooth zoom, caret glide and caret blink. Off applies changes instantly.
+                  </span>
+                </div>
+                <div class="setting-control">
+                  <label class="switch">
+                    <input type="checkbox" id="settingAnimations" aria-label="Animation effects" />
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <span class="setting-label">Smooth zoom</span>
+                  <span class="setting-desc">Animate zoom changes before redrawing crisp pages.</span>
+                </div>
+                <div class="setting-control">
+                  <label class="switch">
+                    <input type="checkbox" id="settingSmoothZoom" aria-label="Smooth zoom" />
+                    <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+              </div>
+              <p class="about-text" id="motionNote">
+                Reduced-motion system settings turn animation defaults off. Your saved choice is kept.
+              </p>
+            </section>
+          </div>
+          <div
+            class="dialog-panel"
+            id="settingsPanel-recovery"
+            role="tabpanel"
+            aria-labelledby="settingsTab-recovery"
+            tabindex="0"
+            data-settings-panel="recovery"
+            hidden
+          >
+            <section class="settings-section">
+              <h3>Recovery snapshots</h3>
+              <p class="settings-section-desc">
+                Stored in this browser's localStorage. Restore opens a copy in the editor; Discard removes only the
+                stored copy.
+              </p>
+              <p class="storage-note" id="settingsStorageSummary"></p>
+              <div class="recover-list" id="settingsRecoverList"></div>
+              <p class="empty-note" id="settingsRecoverEmpty">No autosaved drafts yet.</p>
+            </section>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" id="resetSettingsBtn" type="button">Reset defaults</button>
+          <button class="btn" id="settingsShortcutsBtn" type="button">Keyboard shortcuts</button>
+          <button class="btn primary" type="button" data-close-dialog>Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- About / Guide / Shortcuts / Licenses / Diagnostics dialog -->
+    <div class="modal-backdrop" id="aboutModal" hidden>
+      <div class="modal modal-about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" tabindex="-1">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 class="modal-title" id="aboutTitle">About SolidWriting</h2>
+          <button
+            class="icon-btn close-btn"
+            type="button"
+            data-close-dialog
+            aria-label="Close help and about"
+            title="Close (Esc)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <div class="dialog-tabs" role="tablist" aria-label="Help and about sections">
+          <button
+            class="dialog-tab"
+            type="button"
+            role="tab"
+            id="aboutTab-about"
+            aria-controls="aboutPanel-about"
+            aria-selected="true"
+            data-about-tab="about"
+          >
+            About
+          </button>
+          <button
+            class="dialog-tab"
+            type="button"
+            role="tab"
+            id="aboutTab-guide"
+            aria-controls="aboutPanel-guide"
+            aria-selected="false"
+            tabindex="-1"
+            data-about-tab="guide"
+          >
+            User Guide
+          </button>
+          <button
+            class="dialog-tab"
+            type="button"
+            role="tab"
+            id="aboutTab-shortcuts"
+            aria-controls="aboutPanel-shortcuts"
+            aria-selected="false"
+            tabindex="-1"
+            data-about-tab="shortcuts"
+          >
+            Shortcuts
+          </button>
+          <button
+            class="dialog-tab"
+            type="button"
+            role="tab"
+            id="aboutTab-licenses"
+            aria-controls="aboutPanel-licenses"
+            aria-selected="false"
+            tabindex="-1"
+            data-about-tab="licenses"
+          >
+            Licenses
+          </button>
+          <button
+            class="dialog-tab"
+            type="button"
+            role="tab"
+            id="aboutTab-diagnostics"
+            aria-controls="aboutPanel-diagnostics"
+            aria-selected="false"
+            tabindex="-1"
+            data-about-tab="diagnostics"
+          >
+            Diagnostics
+          </button>
+        </div>
+        <div class="modal-body">
+          <div
+            class="dialog-panel"
+            id="aboutPanel-about"
+            role="tabpanel"
+            aria-labelledby="aboutTab-about"
+            tabindex="0"
+            data-about-panel="about"
+          >
+            <h3 class="about-heading">SolidWriting 2.0.0 — Web edition</h3>
+            <p class="about-lead">
+              A word processor that runs the SolidWriting document engine inside this browser tab. Documents stay on
+              this device.
+            </p>
+            <dl class="diag-grid">
+              <dt>Version</dt>
+              <dd>2.0.0 (SolidWriting Web)</dd>
+              <dt>License</dt>
+              <dd>Apache-2.0</dd>
+              <dt>Copyright</dt>
+              <dd>Copyright 2026 Berkay Gediz and SolidWriting contributors</dd>
+              <dt>Runtime</dt>
+              <dd>Pyodide 314.0.8 / CPython 3.14.2 (self-hosted, client-side)</dd>
+              <dt>Network</dt>
+              <dd>No CDN, no server backend, no telemetry, no automatic upload</dd>
+            </dl>
+            <div class="about-link-row">
+              <a
+                class="btn"
+                href="https://github.com/berkaygediz/solidwriting"
+                target="_blank"
+                rel="noopener noreferrer"
+                >SolidWriting repository</a
+              >
+              <a
+                class="btn"
+                href="https://www.apache.org/licenses/LICENSE-2.0"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Apache License 2.0</a
+              >
+              <button class="btn" type="button" data-command="open-licenses">Third-party notices</button>
+            </div>
+          </div>
+          <div
+            class="dialog-panel"
+            id="aboutPanel-guide"
+            role="tabpanel"
+            aria-labelledby="aboutTab-guide"
+            tabindex="0"
+            data-about-panel="guide"
+            hidden
+          >
+            <h3 class="about-heading">User Guide</h3>
+            <p class="about-text">
+              SolidWriting Web runs the desktop document engine in your browser, with a title bar, ribbon, page view
+              and status bar.
+            </p>
+            <ul class="about-list">
+              <li>
+                <strong>Start Screen:</strong> Open it from the SolidWriting logo or the File tab. Pick a template,
+                open a file, export, check Info or restore an autosaved draft.
+              </li>
+              <li>
+                <strong>Editing:</strong> Click a page to place the caret. Type directly; Enter starts a paragraph,
+                Shift+Enter adds a line break, Backspace and Delete remove text, and arrow keys move the caret.
+                Shift with an arrow key selects text. On touch screens, tap a page and drag to select text.
+              </li>
+              <li>
+                <strong>Formatting:</strong> The Home tab covers clipboard, font, size, bold, italic, underline,
+                strikethrough, subscript, superscript, text and highlight color, lists, indentation, line spacing,
+                paragraph spacing, alignment and styles.
+              </li>
+              <li>
+                <strong>Insert:</strong> Add page breaks, text boxes, tables, pictures, shapes, links, equations and
+                symbols. Pictures and tables are limited to the current browser memory.
+              </li>
+              <li>
+                <strong>Find and replace:</strong> Ctrl+F opens Find; Ctrl+H opens Replace. Enter goes to the next match
+                and Shift+Enter to the previous one. Match case, whole word and regex options are in the find bar.
+              </li>
+              <li>
+                <strong>Save, print and export:</strong> Ctrl+S saves a .docx using the browser file picker when
+                available, otherwise it downloads a copy. Print opens the browser print dialog. Export offers DOCX,
+                DOCM, ODT, RTF, Markdown, HTML, TXT and PDF when the PDF runtime is available.
+              </li>
+              <li>
+                <strong>Recovery:</strong> With autosave on, edits are copied into this browser's localStorage after a
+                short pause. Restore or discard copies from File Recover or Options Recovery. Discarding a draft does
+                not touch your original file.
+              </li>
+              <li>
+                <strong>Not in the browser edition:</strong> Page size, margins, columns, headers and footers, table of
+                contents fields, footnotes, comments, track changes and freehand pen tools are desktop-only. Disabled
+                buttons name the reason.
+              </li>
+            </ul>
+            <div class="about-link-row">
+              <button class="btn" type="button" data-command="open-shortcuts">Keyboard shortcuts</button>
+              <button class="btn" type="button" data-command="open-diagnostics">Runtime diagnostics</button>
+            </div>
+          </div>
+          <div
+            class="dialog-panel"
+            id="aboutPanel-shortcuts"
+            role="tabpanel"
+            aria-labelledby="aboutTab-shortcuts"
+            tabindex="0"
+            data-about-panel="shortcuts"
+            hidden
+          >
+            <h3 class="about-heading">Keyboard Shortcuts</h3>
+            <table class="shortcut-table">
+              <thead>
+                <tr>
+                  <th scope="col">Action</th>
+                  <th scope="col">Shortcut</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Undo / Redo</td>
+                  <td><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> or <kbd>Ctrl+Shift+Z</kbd></td>
+                </tr>
+                <tr>
+                  <td>Cut / Copy / Paste</td>
+                  <td><kbd>Ctrl+X</kbd> / <kbd>Ctrl+C</kbd> / <kbd>Ctrl+V</kbd></td>
+                </tr>
+                <tr>
+                  <td>Select all</td>
+                  <td><kbd>Ctrl+A</kbd></td>
+                </tr>
+                <tr>
+                  <td>Bold / Italic / Underline</td>
+                  <td><kbd>Ctrl+B</kbd> / <kbd>Ctrl+I</kbd> / <kbd>Ctrl+U</kbd></td>
+                </tr>
+                <tr>
+                  <td>Find / Replace</td>
+                  <td><kbd>Ctrl+F</kbd> / <kbd>Ctrl+H</kbd></td>
+                </tr>
+                <tr>
+                  <td>Next / previous match</td>
+                  <td>
+                    <kbd>Enter</kbd> / <kbd>Shift+Enter</kbd> (in Find bar) or <kbd>F3</kbd> / <kbd>Shift+F3</kbd>
+                  </td>
+                </tr>
+                <tr>
+                  <td>New paragraph / line break</td>
+                  <td><kbd>Enter</kbd> / <kbd>Shift+Enter</kbd></td>
+                </tr>
+                <tr>
+                  <td>Delete</td>
+                  <td><kbd>Backspace</kbd> / <kbd>Delete</kbd></td>
+                </tr>
+                <tr>
+                  <td>Save / Open / New / Print</td>
+                  <td><kbd>Ctrl+S</kbd> / <kbd>Ctrl+O</kbd> / <kbd>Ctrl+N</kbd> / <kbd>Ctrl+P</kbd></td>
+                </tr>
+                <tr>
+                  <td>Command palette</td>
+                  <td><kbd>Ctrl+K</kbd></td>
+                </tr>
+                <tr>
+                  <td>Move caret</td>
+                  <td>Arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd></td>
+                </tr>
+                <tr>
+                  <td>Extend selection</td>
+                  <td><kbd>Shift</kbd> + arrow / Home / End / Page keys</td>
+                </tr>
+                <tr>
+                  <td>New paragraph / delete</td>
+                  <td><kbd>Enter</kbd> or <kbd>Shift+Enter</kbd> / <kbd>Backspace</kbd>, <kbd>Delete</kbd></td>
+                </tr>
+                <tr>
+                  <td>Zoom in / out / 100% / fit</td>
+                  <td><kbd>Ctrl+=</kbd> / <kbd>Ctrl+-</kbd> / <kbd>Ctrl+0</kbd> / <kbd>Ctrl+Shift+F</kbd></td>
+                </tr>
+                <tr>
+                  <td>Close dialog / find / focus mode</td>
+                  <td><kbd>Esc</kbd></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div
+            class="dialog-panel"
+            id="aboutPanel-licenses"
+            role="tabpanel"
+            aria-labelledby="aboutTab-licenses"
+            tabindex="0"
+            data-about-panel="licenses"
+            hidden
+          >
+            <h3 class="about-heading">Licenses and Notices</h3>
+            <p class="about-text">
+              SolidWriting is licensed under the Apache License, Version 2.0 (Apache-2.0).
+              Copyright 2026 Berkay Gediz and SolidWriting contributors.
+              The desktop distribution and repository ship the full texts in
+              <code>LICENSE</code>, <code>NOTICE</code>, <code>THIRD_PARTY_NOTICES.md</code>, <code>COPYING</code>,
+              <code>COPYING.LESSER</code> and <code>LICENSE.PYTHON</code>.
+            </p>
+            <ul class="about-list">
+              <li>
+                <strong>Pyodide 314.0.8</strong> — Mozilla Public License 2.0, staged under
+                <code>vendor/legal/PYODIDE-LICENSE</code>.
+              </li>
+              <li>
+                <strong>CPython 3.14.2</strong> — PSF License and included licenses, staged under
+                <code>vendor/legal/CPYTHON-LICENSE</code>.
+              </li>
+              <li><strong>micropip 0.11.1</strong> — Mozilla Public License 2.0.</li>
+              <li><strong>packaging 26.1</strong> — Apache-2.0 or BSD-2-Clause.</li>
+              <li><strong>Pillow 12.2.0</strong> (Pyodide wasm build) — HPND license.</li>
+              <li><strong>reportlab 5.1.3</strong> — BSD license.</li>
+              <li><strong>fontTools 4.69.1</strong> — MIT license with external notices.</li>
+              <li><strong>charset-normalizer 3.5.3</strong> — MIT license.</li>
+              <li>
+                <strong>Bundled fonts</strong> — SIL Open Font License 1.1 family licenses ship with the desktop
+                distribution under <code>solidwriting/assets/fonts/</code>.
+              </li>
+            </ul>
+            <p class="about-text">
+              The staged web payload includes complete third-party license files in <code>vendor/legal/</code> with
+              <code>THIRD_PARTY_WEB.md</code>. See the repository <code>NOTICE</code> and
+              <code>THIRD_PARTY_NOTICES.md</code> for full attribution.
+            </p>
+          </div>
+          <div
+            class="dialog-panel"
+            id="aboutPanel-diagnostics"
+            role="tabpanel"
+            aria-labelledby="aboutTab-diagnostics"
+            tabindex="0"
+            data-about-panel="diagnostics"
+            hidden
+          >
+            <h3 class="about-heading">Diagnostics</h3>
+            <p class="about-text">
+              Live runtime details from this browser session. Nothing is uploaded or logged automatically.
+            </p>
+            <dl class="diag-grid">
+              <dt>App</dt>
+              <dd>SolidWriting Web 2.0.0</dd>
+              <dt>Runtime state</dt>
+              <dd id="diagRuntime">Starting…</dd>
+              <dt>Pyodide</dt>
+              <dd id="diagPyodide">Waiting for worker…</dd>
+              <dt>PDF capability</dt>
+              <dd id="diagPdf">Checking…</dd>
+              <dt>Worker capabilities</dt>
+              <dd id="diagCaps">Unknown</dd>
+              <dt>Document</dt>
+              <dd id="diagDocument">Untitled</dd>
+              <dt>Stats</dt>
+              <dd id="diagStats">0 pages, 0 words, 0 characters</dd>
+              <dt>View</dt>
+              <dd id="diagView">100% zoom, light theme</dd>
+              <dt>Theme</dt>
+              <dd id="diagTheme">light</dd>
+              <dt>Autosave</dt>
+              <dd id="diagAutosave">On</dd>
+              <dt>Storage drafts</dt>
+              <dd id="diagDrafts">0 snapshots</dd>
+              <dt>User agent</dt>
+              <dd id="diagUserAgent">Unavailable</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn primary" type="button" data-close-dialog>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Command palette -->
+    <div class="modal-backdrop" id="commandModal" hidden>
+      <div class="modal modal-short" role="dialog" aria-modal="true" aria-labelledby="commandTitle" tabindex="-1">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 class="modal-title" id="commandTitle">Commands</h2>
+          <button
+            class="icon-btn close-btn"
+            type="button"
+            data-close-dialog
+            aria-label="Close command palette"
+            title="Close (Esc)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <label class="sr-only" for="commandSearch">Search commands</label>
+          <input
+            class="command-palette-input"
+            id="commandSearch"
+            type="search"
+            placeholder="Type a command…"
+            autocomplete="off"
+          />
+          <div class="command-list" id="commandList" role="listbox" aria-label="Commands"></div>
+          <p class="empty-note" id="commandEmpty" hidden>No commands match.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Word count dialog -->
+    <div class="modal-backdrop" id="wordCountModal" hidden>
+      <div class="modal modal-short" role="dialog" aria-modal="true" aria-labelledby="wordCountTitle" tabindex="-1">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 class="modal-title" id="wordCountTitle">Word Count</h2>
+          <button
+            class="icon-btn close-btn"
+            type="button"
+            data-close-dialog
+            aria-label="Close word count"
+            title="Close (Esc)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <dl class="word-count-grid">
+            <dt>Pages</dt>
+            <dd id="wcPages">0</dd>
+            <dt>Words</dt>
+            <dd id="wcWords">0</dd>
+            <dt>Characters</dt>
+            <dd id="wcChars">0</dd>
+            <dt>Document</dt>
+            <dd id="wcTitle">Untitled</dd>
+          </dl>
+        </div>
+        <div class="modal-footer">
+          <button class="btn primary" type="button" data-close-dialog>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table size picker popover -->
+    <div class="popover" id="tablePicker" role="dialog" aria-label="Insert table" hidden>
+      <p class="popover-title">Insert table</p>
+      <div class="table-grid-picker" id="tableGrid" role="grid" aria-label="Table size"></div>
+      <p class="table-picker-status" id="tablePickerStatus">1 × 1 table</p>
+    </div>
+
+    <!-- Shape picker popover -->
+    <div class="popover shape-popover" id="shapePicker" role="dialog" aria-label="Insert shape" hidden>
+      <p class="popover-title">Insert shape</p>
+      <div class="shape-grid" id="shapeGrid" role="group" aria-label="Shape presets">
+        <button class="shape-option" type="button" data-shape-preset="rect">Rectangle</button>
+        <button class="shape-option" type="button" data-shape-preset="roundRect">Rounded</button>
+        <button class="shape-option" type="button" data-shape-preset="ellipse">Oval</button>
+        <button class="shape-option" type="button" data-shape-preset="triangle">Triangle</button>
+        <button class="shape-option" type="button" data-shape-preset="diamond">Diamond</button>
+        <button class="shape-option" type="button" data-shape-preset="rightArrow">Arrow</button>
+        <button class="shape-option" type="button" data-shape-preset="leftArrow">Left arrow</button>
+        <button class="shape-option" type="button" data-shape-preset="line">Line</button>
+        <button class="shape-option" type="button" data-shape-preset="pentagon">Pentagon</button>
+        <button class="shape-option" type="button" data-shape-preset="hexagon">Hexagon</button>
+        <button class="shape-option" type="button" data-shape-preset="star5">Star</button>
+        <button class="shape-option" type="button" data-shape-preset="parallelogram">Parallelogram</button>
+      </div>
+    </div>
+
+    <!-- Equation dialog -->
+    <div class="modal-backdrop" id="equationModal" hidden>
+      <div class="modal modal-short" role="dialog" aria-modal="true" aria-labelledby="equationTitle" tabindex="-1">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 class="modal-title" id="equationTitle">Insert Equation</h2>
+          <button
+            class="icon-btn close-btn"
+            type="button"
+            data-close-dialog
+            aria-label="Close equation dialog"
+            title="Close (Esc)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <label class="field-label" for="equationMode">Input format</label>
+          <select class="ribbon-select field-control" id="equationMode">
+            <option value="latex">LaTeX</option>
+            <option value="mathml">MathML</option>
+          </select>
+          <label class="field-label" for="equationInput">Equation</label>
+          <textarea
+            class="field-control equation-input"
+            id="equationInput"
+            rows="4"
+            spellcheck="false"
+            placeholder="e.g. \frac{-b \pm \sqrt{b^2-4ac}}{2a}"
+          ></textarea>
+          <p class="helper-note" id="equationHint">
+            LaTeX: \frac{}{}, ^{}, _{}, \sqrt{}, \sum, \int, \alpha.
+          </p>
+          <p class="field-error" id="equationError" role="alert" hidden></p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" type="button" data-close-dialog>Cancel</button>
+          <button class="btn primary" type="button" id="insertEquationBtn">Insert</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Symbol dialog -->
+    <div class="modal-backdrop" id="symbolModal" hidden>
+      <div class="modal modal-symbols" role="dialog" aria-modal="true" aria-labelledby="symbolTitle" tabindex="-1">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 class="modal-title" id="symbolTitle">Insert Symbol</h2>
+          <button
+            class="icon-btn close-btn"
+            type="button"
+            data-close-dialog
+            aria-label="Close symbol dialog"
+            title="Close (Esc)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <label class="field-label" for="symbolCategory">Category</label>
+          <select class="ribbon-select field-control" id="symbolCategory">
+            <option value="all">All symbols</option>
+            <option value="Math">Math</option>
+            <option value="Greek">Greek</option>
+            <option value="Arrows">Arrows</option>
+            <option value="Currency">Currency</option>
+          </select>
+          <div class="symbol-grid" id="symbolGrid" role="group" aria-label="Symbols"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn primary" type="button" data-close-dialog>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Link dialog -->
+    <div class="modal-backdrop" id="linkModal" hidden>
+      <div class="modal modal-short" role="dialog" aria-modal="true" aria-labelledby="linkTitle" tabindex="-1">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 class="modal-title" id="linkTitle">Link</h2>
+          <button
+            class="icon-btn close-btn"
+            type="button"
+            data-close-dialog
+            aria-label="Close link dialog"
+            title="Close (Esc)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <label class="field-label" for="linkUrlInput">Address</label>
+          <input
+            class="search-input field-control"
+            id="linkUrlInput"
+            type="url"
+            placeholder="https://example.com"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <p class="helper-note">Select text first, or put the caret inside a word. Use #name for a heading anchor.</p>
+          <p class="field-error" id="linkError" role="alert" hidden></p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" type="button" id="removeLinkBtn">Remove link</button>
+          <button class="btn" type="button" data-close-dialog>Cancel</button>
+          <button class="btn primary" type="button" id="applyLinkBtn">Apply</button>
+        </div>
+      </div>
+    </div>
+
+    <input
+      id="fileInput"
+      type="file"
+      accept=".docx,.docm,.doc,.dotx,.odt,.ott,.fodt,.rtf,.md,.markdown,.html,.htm,.txt,.json"
+      hidden
+    />
+    <input
+      id="imageInput"
+      type="file"
+      accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,image/svg+xml"
+      hidden
+    />
+    <label class="sr-only" for="editorInput">Document editing input</label>
+    <textarea
+      id="editorInput"
+      class="editor-input"
+      rows="1"
+      wrap="off"
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
+      spellcheck="false"
+      aria-label="Document editing input"
+    ></textarea>
+
+    <noscript>
+      <div class="status-banner">SolidWriting Web needs JavaScript and WebAssembly enabled in this browser.</div>
+    </noscript>
+
+    <script
+      defer
+      src="./src/templates.js"
+      integrity="sha384-Y3Wiwj5ky+UdgXDGWsEnivsuI7pIThCxQcg/Ga7B75TBcqkjaO+zvoLLmaFw3tDF"
+    ></script>
+    <script
+      defer
+      src="./src/settings.js"
+      integrity="sha384-ej9H2O7u3ZeSWRQlwtippSoGJrpbJaVXpQsyI6WFPL4oB61Bn2XFSd3HER+RUL+Y"
+    ></script>
+    <script
+      defer
+      src="./src/core.js"
+      integrity="sha384-fOKvk5bRr8sa/VXIM5MnXu3L7a6k4vpehIFIYBa3V2Yxp4TeN50HG6XHpSuJ+Jqu"
+    ></script>
+    <script
+      defer
+      src="./src/renderer.js"
+      integrity="sha384-/fCM/3333ZOzCR7ke2/ZvayouRTxQwTqTu2SrmBeOju8Uw/cpBrI0p7QMVqs0Y4U"
+    ></script>
+    <script
+      defer
+      src="./src/app.js"
+      integrity="sha384-+zq905KoDQxUDLleIY/k/lEBPTgv87Q1jAj/SgLk7yhT6j18nw0VuMMq6i1Akb2q"
+    ></script>
+  </body>
+</html>

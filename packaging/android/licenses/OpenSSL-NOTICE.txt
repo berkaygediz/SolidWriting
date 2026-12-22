@@ -1,0 +1,10 @@
+OpenSSL is licensed under the Apache License, Version 2.0.
+
+Copyright The OpenSSL Project Authors and contributors.
+
+Source: https://github.com/openssl/openssl
+
+The complete Apache License, Version 2.0 text is distributed in the package
+legal directory as LICENSE and is also available at
+https://www.apache.org/licenses/LICENSE-2.0 . The OpenSSL project is not
+affiliated with SolidWriting and does not endorse this product.

@@ -1,0 +1,1148 @@
+{
+ "version": 1,
+ "doc": {
+  "section": {
+   "pageWidthPx": 816,
+   "pageHeightPx": 1056,
+   "marginPx": {
+    "top": 96,
+    "right": 96,
+    "bottom": 96,
+    "left": 96
+   }
+  },
+  "blocks": [
+   {
+    "id": "b1",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo charlie delta",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b2",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Numbered top-level item 1 alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b3",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Sub item under 1 delta echo foxtrot golf hotel india juliet kilo lima mike november oscar",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b4",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Deep numbered item hotel india juliet kilo lima mike november oscar",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 2
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b5",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Numbered top-level item 2 bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b6",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Sub item under 2 echo foxtrot golf hotel india juliet kilo lima mike november oscar papa",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b7",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Deep numbered item india juliet kilo lima mike november oscar papa",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 2
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b8",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Numbered top-level item 3 charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b9",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Sub item under 3 foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b10",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Deep numbered item juliet kilo lima mike november oscar papa quebec",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 2
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b11",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Numbered top-level item 4 delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b12",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Sub item under 4 golf hotel india juliet kilo lima mike november oscar papa quebec romeo",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b13",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Deep numbered item kilo lima mike november oscar papa quebec romeo",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 2
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b14",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Numbered top-level item 5 echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b15",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Sub item under 5 hotel india juliet kilo lima mike november oscar papa quebec romeo sierra",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b16",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Deep numbered item lima mike november oscar papa quebec romeo sierra",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 2
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b17",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Numbered top-level item 6 foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b18",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Sub item under 6 india juliet kilo lima mike november oscar papa quebec romeo sierra tango",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b19",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Deep numbered item mike november oscar papa quebec romeo sierra tango",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 2
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b20",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b21",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Bullet item alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "bullets",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b22",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Bullet item charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "bullets",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b23",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Bullet item echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "bullets",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b24",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Bullet item golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "bullets",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b25",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Bullet item india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "bullets",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b26",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Bullet item kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "bullets",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b27",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Bullet item mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "bullets",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b28",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Bullet item oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "bullets",
+      "level": 1
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b29",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Continuing numbered item foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b30",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Continuing numbered item golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b31",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Continuing numbered item hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b32",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Continuing numbered item india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "list": {
+      "listId": "numbers",
+      "level": 0
+     }
+    },
+    "kind": "paragraph"
+   }
+  ],
+  "lists": {
+   "numbers": {
+    "id": "numbers",
+    "levels": [
+     {
+      "format": "decimal",
+      "text": "%1.",
+      "indentLeftPx": 24,
+      "hangingPx": 22,
+      "start": 1
+     },
+     {
+      "format": "lowerLetter",
+      "text": "%2.",
+      "indentLeftPx": 48,
+      "hangingPx": 22,
+      "start": 1
+     },
+     {
+      "format": "lowerRoman",
+      "text": "%3.",
+      "indentLeftPx": 72,
+      "hangingPx": 22,
+      "start": 1
+     },
+     {
+      "format": "decimal",
+      "text": "%4.",
+      "indentLeftPx": 96,
+      "hangingPx": 22,
+      "start": 1
+     },
+     {
+      "format": "lowerLetter",
+      "text": "%5.",
+      "indentLeftPx": 120,
+      "hangingPx": 22,
+      "start": 1
+     },
+     {
+      "format": "lowerRoman",
+      "text": "%6.",
+      "indentLeftPx": 144,
+      "hangingPx": 22,
+      "start": 1
+     },
+     {
+      "format": "decimal",
+      "text": "%7.",
+      "indentLeftPx": 168,
+      "hangingPx": 22,
+      "start": 1
+     },
+     {
+      "format": "lowerLetter",
+      "text": "%8.",
+      "indentLeftPx": 192,
+      "hangingPx": 22,
+      "start": 1
+     },
+     {
+      "format": "lowerRoman",
+      "text": "%9.",
+      "indentLeftPx": 216,
+      "hangingPx": 22,
+      "start": 1
+     }
+    ]
+   },
+   "bullets": {
+    "id": "bullets",
+    "levels": [
+     {
+      "format": "bullet",
+      "text": "",
+      "indentLeftPx": 24,
+      "hangingPx": 18,
+      "start": 1,
+      "bulletChar": "\u2022"
+     },
+     {
+      "format": "bullet",
+      "text": "",
+      "indentLeftPx": 48,
+      "hangingPx": 18,
+      "start": 1,
+      "bulletChar": "\u25e6"
+     },
+     {
+      "format": "bullet",
+      "text": "",
+      "indentLeftPx": 72,
+      "hangingPx": 18,
+      "start": 1,
+      "bulletChar": "\u25aa"
+     },
+     {
+      "format": "bullet",
+      "text": "",
+      "indentLeftPx": 96,
+      "hangingPx": 18,
+      "start": 1,
+      "bulletChar": "\u2022"
+     },
+     {
+      "format": "bullet",
+      "text": "",
+      "indentLeftPx": 120,
+      "hangingPx": 18,
+      "start": 1,
+      "bulletChar": "\u25e6"
+     },
+     {
+      "format": "bullet",
+      "text": "",
+      "indentLeftPx": 144,
+      "hangingPx": 18,
+      "start": 1,
+      "bulletChar": "\u25aa"
+     },
+     {
+      "format": "bullet",
+      "text": "",
+      "indentLeftPx": 168,
+      "hangingPx": 18,
+      "start": 1,
+      "bulletChar": "\u2022"
+     },
+     {
+      "format": "bullet",
+      "text": "",
+      "indentLeftPx": 192,
+      "hangingPx": 18,
+      "start": 1,
+      "bulletChar": "\u25e6"
+     },
+     {
+      "format": "bullet",
+      "text": "",
+      "indentLeftPx": 216,
+      "hangingPx": 18,
+      "start": 1,
+      "bulletChar": "\u25aa"
+     }
+    ]
+   }
+  }
+ }
+}

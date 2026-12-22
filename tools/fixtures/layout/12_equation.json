@@ -1,0 +1,200 @@
+{
+ "version": 1,
+ "doc": {
+  "section": {
+   "pageWidthPx": 816,
+   "pageHeightPx": 1056,
+   "marginPx": {
+    "top": 96,
+    "right": 96,
+    "bottom": 96,
+    "left": 96
+   }
+  },
+  "blocks": [
+   {
+    "id": "b2",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "eq3",
+    "revision": 0,
+    "equation": {
+     "root": {
+      "children": [
+       {
+        "children": [
+         {
+          "text": "x",
+          "type": "ident"
+         },
+         {
+          "text": "+",
+          "type": "op"
+         },
+         {
+          "base": {
+           "text": "y",
+           "type": "ident"
+          },
+          "type": "script",
+          "sup": {
+           "text": "2",
+           "type": "number"
+          }
+         },
+         {
+          "text": "=",
+          "type": "op"
+         },
+         {
+          "text": "z",
+          "type": "ident"
+         }
+        ],
+        "type": "row"
+       }
+      ],
+      "type": "row"
+     },
+     "display": true
+    },
+    "kind": "equation",
+    "align": "center"
+   },
+   {
+    "id": "b1",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Inline math ",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     },
+     {
+      "text": "\ufffc",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000",
+       "equation": {
+        "root": {
+         "children": [
+          {
+           "children": [
+            {
+             "base": {
+              "text": "a",
+              "type": "ident"
+             },
+             "type": "script",
+             "sub": {
+              "text": "n",
+              "type": "ident"
+             }
+            },
+            {
+             "text": "+",
+             "type": "op"
+            },
+            {
+             "text": "1",
+             "type": "number"
+            }
+           ],
+           "type": "row"
+          }
+         ],
+         "type": "row"
+        },
+        "display": false
+       }
+      }
+     },
+     {
+      "text": " continues in the same line.",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b4",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo charlie delta echo foxtrot golf hotel",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   }
+  ]
+ }
+}

@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONIOENCODING: utf-8
+  QT_QPA_PLATFORM: offscreen
+
+jobs:
+  gate:
+    name: Gate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+
+      - name: Install Linux Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libfontconfig1 libdbus-1-3
+
+      - name: Install local unified-libs
+        run: |
+          git clone --depth 1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          python -m pip install -e ../unified-libs
+      - name: Install package and extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,gui,pdf]"
+
+      - name: Version and packaging contract checks
+        run: |
+          python tools/check_version.py --check
+          python -m pytest \
+            tests/test_version_sync.py tests/test_packaging_release_contract.py \
+            tests/test_packaging_specs.py tests/test_native_package_audit.py \
+            tests/test_legal_notices.py tests/test_packaging_release_scripts.py \
+            tests/test_web_wasm_bridge.py
+
+      - name: Repository quality gates
+        run: |
+          python tools/check_docs.py --check
+          python tools/check_hygiene.py --baseline tools/hygiene_baseline.json
+          python tools/check_architecture.py --root .
+          python tools/check_licenses.py
+          python tools/check_security.py --check
+          python tools/verify_package_manifest.py --root .
+          python tools/build_assets.py --check
+
+      - name: Ruff
+        run: python -m ruff check .
+
+      - name: Mypy
+        run: python -m mypy solidwriting
+
+      - name: Pytest
+        run: python -m pytest
+
+  web-wheel:
+    name: Deterministic web wheel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+
+      - name: Clone unified-libs
+        run: git clone --depth 1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+      - name: Build solidwriting-web wheel twice and compare
+        run: |
+          python solidwriting-web/build_wheel.py --output-dir dist/web-a
+          python solidwriting-web/build_wheel.py --output-dir dist/web-b
+          sha256sum dist/web-a/*.whl dist/web-b/*.whl
+          cmp dist/web-a/*.whl dist/web-b/*.whl

@@ -1,0 +1,20 @@
+Qt, PySide6 and Shiboken6
+Copyright (C) 2026 The Qt Company Ltd. and other Qt contributors.
+
+PySide6, PySide6-Essentials and shiboken6 are available under the GNU Lesser
+General Public License version 3 (LGPL-3.0), or alternatively the GNU General
+Public License version 2 or 3, or a commercial license from The Qt Company.
+
+SolidWriting uses Qt with dynamic linking and does not modify Qt. The complete
+GNU GPL v3 and GNU LGPL v3 license texts are distributed as COPYING and
+COPYING.LESSER in this legal directory. The LGPL requires that users can
+relink the application against a compatible modified version of the Qt
+libraries. With dynamic linking, replacing the unmodified Qt shared libraries
+in the APK/install layout with compatible versions satisfies that requirement;
+source offer and build instructions are published with the product at
+https://github.com/berkaygediz/solidwriting and
+https://github.com/berkaygediz/SolidWriting .
+
+This product includes Qt modules Core, Gui, Widgets, Svg, SvgWidgets,
+PrintSupport, Network, OpenGL, OpenGLWidgets and their plugins as staged by the
+Android build. SolidWriting does not include Qt WebEngine.

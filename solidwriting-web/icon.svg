@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3A5F"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="pageGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="48" fill="url(#bgGrad)"/>
+  <path d="M68 48 H152 L192 88 V200 A12 12 0 0 1 180 212 H68 A12 12 0 0 1 56 200 V60 A12 12 0 0 1 68 48 Z" fill="url(#pageGrad)"/>
+  <path d="M152 48 V76 A12 12 0 0 0 164 88 H192 Z" fill="#CBD5E1"/>
+  <rect x="78" y="84" width="56" height="10" rx="5" fill="#2563EB"/>
+  <rect x="78" y="108" width="90" height="8" rx="4" fill="#64748B"/>
+  <rect x="78" y="128" width="90" height="8" rx="4" fill="#64748B"/>
+  <rect x="78" y="148" width="66" height="8" rx="4" fill="#64748B"/>
+  <path d="M140 184 L182 142 L196 156 L154 198 L134 204 Z" fill="#F59E0B"/>
+  <path d="M134 204 L140 184 L154 198 Z" fill="#1E293B"/>
+</svg>

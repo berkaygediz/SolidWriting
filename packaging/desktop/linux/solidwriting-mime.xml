@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <comment>Microsoft Word Open XML Document</comment>
+    <glob pattern="*.docx"/>
+  </mime-type>
+  <mime-type type="application/msword">
+    <comment>Microsoft Word Binary Document</comment>
+    <glob pattern="*.doc"/>
+  </mime-type>
+  <mime-type type="application/vnd.ms-word.document.macroEnabled.12">
+    <comment>Microsoft Word Macro-Enabled Document</comment>
+    <glob pattern="*.docm"/>
+  </mime-type>
+  <mime-type type="application/vnd.oasis.opendocument.text">
+    <comment>OpenDocument Text</comment>
+    <glob pattern="*.odt"/>
+  </mime-type>
+  <mime-type type="application/vnd.oasis.opendocument.text-template">
+    <comment>OpenDocument Text Template</comment>
+    <glob pattern="*.ott"/>
+  </mime-type>
+  <mime-type type="application/vnd.oasis.opendocument.text-flat-xml">
+    <comment>OpenDocument Flat XML Text</comment>
+    <glob pattern="*.fodt"/>
+  </mime-type>
+  <mime-type type="application/rtf">
+    <comment>Rich Text Format</comment>
+    <glob pattern="*.rtf"/>
+  </mime-type>
+  <mime-type type="text/markdown">
+    <comment>Markdown Document</comment>
+    <glob pattern="*.md"/>
+    <glob pattern="*.markdown"/>
+  </mime-type>
+  <mime-type type="text/html">
+    <comment>HTML Document</comment>
+    <glob pattern="*.html"/>
+    <glob pattern="*.htm"/>
+  </mime-type>
+</mime-info>
