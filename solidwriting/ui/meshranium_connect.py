@@ -667,10 +667,12 @@ class DiagnosticsPanel(QWidget):
         connect_lay = QVBoxLayout(self._connect_card)
         connect_lay.setContentsMargins(12, 10, 12, 10)
         connect_lay.setSpacing(6)
+        self._connect_lay = connect_lay
 
         connect_head = QHBoxLayout()
         connect_head.setProperty("sw-keep-horizontal", True)
         connect_head.setSpacing(8)
+        self._connect_head = connect_head
         self._title_lbl = QLabel(self._connect_card)
         self._title_lbl.setObjectName("sw-meshranium-title")
         self._title_lbl.setSizePolicy(
@@ -749,10 +751,12 @@ class DiagnosticsPanel(QWidget):
         mobile_lay = QVBoxLayout(self._mobile_card)
         mobile_lay.setContentsMargins(12, 10, 12, 10)
         mobile_lay.setSpacing(6)
+        self._mobile_lay = mobile_lay
 
         mobile_head = QHBoxLayout()
         mobile_head.setProperty("sw-keep-horizontal", True)
         mobile_head.setSpacing(8)
+        self._mobile_head = mobile_head
         self._mobile_title_lbl = QLabel(self._mobile_card)
         self._mobile_title_lbl.setObjectName("sw-meshranium-mobile-title")
         self._perm_checks: dict[str, MaterialSwitch] = {}
@@ -940,6 +944,12 @@ class DiagnosticsPanel(QWidget):
 
     def _apply_responsive_columns(self, compact: bool) -> None:
         self._compact = compact
+        card_margin = 8 if compact else 12
+        for card_layout in (self._connect_lay, self._mobile_lay):
+            card_layout.setContentsMargins(card_margin, 10, card_margin, 10)
+        head_gap = 6 if compact else 8
+        self._connect_head.setSpacing(head_gap)
+        self._mobile_head.setSpacing(head_gap)
         self._reflow_grid(self._actions_grid, self._action_buttons, 1 if compact else 2)
         self._reflow_grid(self._relay_buttons_grid, self._relay_buttons, 1 if compact else 2)
 

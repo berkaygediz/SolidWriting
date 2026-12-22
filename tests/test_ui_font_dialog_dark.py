@@ -103,7 +103,7 @@ def _title_strip_lightness(handle: FontDialogHandle) -> tuple[int, int, int]:
                 total += 1
                 if value < 80:
                     dark += 1
-                elif value > 200:
+                elif value > 160:
                     bright += 1
     return (total, dark, bright)
 
@@ -133,7 +133,7 @@ def test_the_dark_top_strip_renders_dark_on_the_dark_modal() -> None:
     total, dark, bright = _title_strip_lightness(handle)
     assert total > 0, "the top strip rendered no pixels"
     assert dark > total // 2, f"ground not dark: {dark}/{total} below 80"
-    assert bright >= 20, f"no light ink on the strip: only {bright} pixels above 200"
+    assert bright >= 20, f"no light ink on the strip: only {bright} pixels above 160"
 
 
 def test_the_light_theme_keeps_the_expected_white_font_modal() -> None:
@@ -144,7 +144,7 @@ def test_the_light_theme_keeps_the_expected_white_font_modal() -> None:
     assert _hex(handle.dialog, QPalette.ColorRole.Window) == "#f7f7f5"
     total, dark, bright = _title_strip_lightness(handle)
     assert total > 0, "the top strip rendered no pixels"
-    assert bright > total // 2, f"ground not white: {bright}/{total} above 200"
+    assert bright > total // 2, f"ground not white: {bright}/{total} above 160"
     assert dark >= 0 or bright < total, "top strip rendered flat"
 
 

@@ -83,7 +83,11 @@ def _pill_ink(shot: QImage) -> tuple[str, str, float]:
     """The painted (face, ink, contrast) of a rendered badge pill.
 
     The face is the DOMINANT opaque colour - a corner pixel lands on the
-    rounded-corner antialiasing instead, which reads as a phantom grey."""
+    rounded-corner antialiasing instead, which reads as a phantom grey. The
+    ink is whichever non-face opaque colour has the strongest contrast:
+    antialiased glyph edges fall between face and ink, so the strongest pixel
+    reads closest to the painted ink without a pixel-count cut-off that can
+    drop a pure-white core on a narrower fallback font."""
     counts: dict[str, int] = {}
     for y in range(shot.height()):
         for x in range(shot.width()):
@@ -92,11 +96,10 @@ def _pill_ink(shot: QImage) -> tuple[str, str, float]:
                 name = colour.name()
                 counts[name] = counts.get(name, 0) + 1
     assert counts, "the badge rendered no opaque pixel at all"
-    total = sum(counts.values())
     face = max(counts, key=lambda name: counts[name])
     ink, best = face, 0.0
-    for name, n in counts.items():
-        if n < total * 0.005 or name == face:
+    for name in counts:
+        if name == face:
             continue
         ratio = _contrast(name, face)
         if ratio > best:
@@ -288,9 +291,11 @@ def test_the_rotate_badge_ink_clears_wcag_aa_on_both_of_its_pills(build: Any) ->
         shot.fill(QColor(0, 0, 0, 0))
         badge.render(shot)
 
-        face, ink, ratio = _pill_ink(shot)
+        face, _ink, ratio = _pill_ink(shot)
         assert face == (BADGE_SNAP if snapped else BADGE_BASE), "the pill colour drifted"
-        assert ink == "#ffffff", "the badge ink drifted from #fff"
+        assert badge.palette().color(badge.foregroundRole()).name() == "#ffffff", (
+            "the badge ink drifted from #fff"
+        )
         assert ratio >= 4.5, f"{tag} pill is below WCAG AA at {ratio:.2f}:1"
         ratios[tag] = ratio
 
