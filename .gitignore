@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+.DS_Store
+.local-project-index.md
+.local-example-index.json
+Thumbs.db
+examples/*
+!examples/README.md
+packaging/web/site/
+packaging/web/.cache/
+solidwriting-web/dist/
+
+# Tool caches can embed local absolute paths
+tools/__pycache__/
+tools/**/__pycache__/

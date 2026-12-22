@@ -1,0 +1,492 @@
+{
+ "version": 1,
+ "doc": {
+  "section": {
+   "pageWidthPx": 816,
+   "pageHeightPx": 1056,
+   "marginPx": {
+    "top": 96,
+    "right": 96,
+    "bottom": 96,
+    "left": 96
+   }
+  },
+  "blocks": [
+   {
+    "id": "b26",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "t25",
+    "revision": 0,
+    "rows": [
+     {
+      "cells": [
+       {
+        "id": "c1",
+        "blocks": [
+         {
+          "id": "b2",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "Header \u05d0",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       },
+       {
+        "id": "c3",
+        "blocks": [
+         {
+          "id": "b4",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "Header \u0628",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       },
+       {
+        "id": "c5",
+        "blocks": [
+         {
+          "id": "b6",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "Header C",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "id": "c7",
+        "blocks": [
+         {
+          "id": "b8",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "\u05e9\u05d5\u05e8\u05d4 \u05e8\u05d0\u05e9\u05d5\u05e0\u05d4 \u05e2\u05dd \u05d8\u05e7\u05e1\u05d8 \u05d0\u05e8\u05d5\u05da",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       },
+       {
+        "id": "c9",
+        "blocks": [
+         {
+          "id": "b10",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "\u0635\u0641 \u0623\u0648\u0644 \u0646\u0635 \u0637\u0648\u064a\u0644",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       },
+       {
+        "id": "c11",
+        "blocks": [
+         {
+          "id": "b12",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "third row with considerably more text to force wrapping",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "id": "c13",
+        "blocks": [
+         {
+          "id": "b14",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "a",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       },
+       {
+        "id": "c15",
+        "blocks": [
+         {
+          "id": "b16",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "b",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       },
+       {
+        "id": "c17",
+        "blocks": [
+         {
+          "id": "b18",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "c",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "id": "c19",
+        "blocks": [
+         {
+          "id": "b20",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "\u05e9\u05ea\u05d9\u05d9\u05dd",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       },
+       {
+        "id": "c21",
+        "blocks": [
+         {
+          "id": "b22",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "\u062b\u0627\u0646\u064a",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       },
+       {
+        "id": "c23",
+        "blocks": [
+         {
+          "id": "b24",
+          "revision": 0,
+          "runs": [
+           {
+            "text": "echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo",
+            "style": {
+             "fontFamily": "Georgia, serif",
+             "fontSizePx": 16,
+             "bold": false,
+             "italic": false,
+             "underline": false,
+             "strikethrough": false,
+             "color": "#000000"
+            }
+           }
+          ],
+          "style": {
+           "align": "left",
+           "lineHeight": 1,
+           "spaceBeforePx": 0,
+           "spaceAfterPx": 0,
+           "indentFirstLinePx": 0,
+           "indentLeftPx": 0
+          },
+          "kind": "paragraph"
+         }
+        ]
+       }
+      ],
+      "props": {
+       "height": {
+        "value": 60,
+        "rule": "atLeast"
+       }
+      }
+     }
+    ],
+    "kind": "table",
+    "colFractions": [
+     0.2,
+     0.3,
+     0.5
+    ],
+    "widthMode": "fixed",
+    "bidiVisual": true
+   },
+   {
+    "id": "b27",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "direction": "rtl"
+    },
+    "kind": "paragraph"
+   }
+  ]
+ }
+}

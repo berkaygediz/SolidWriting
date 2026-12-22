@@ -1,0 +1,17 @@
+# Text files keep LF; binaries are declared so tooling does not mangle them.
+* text=auto eol=lf
+*.c text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.cfg text eol=lf
+*.txt text eol=lf
+
+*.png -text
+*.ttf -text
+*.docx -text
+*.doc -text
+*.pdf -text

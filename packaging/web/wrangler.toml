@@ -1,0 +1,10 @@
+# Cloudflare Workers Static Assets configuration template (decision A42).
+# Account ID and API token are supplied only through GitHub Environment secrets
+# at the release gate; no account-specific IDs or tokens are committed.
+name = "solidwriting-site"
+compatibility_date = "2026-12-17"
+
+# Canonical site path: https://github.com/berkaygediz/SolidWriting
+# Fallback if the Cloudflare/Google Sites DNS gate test fails:
+# https://github.com/berkaygediz/SolidWriting (Cloudflare Pages CNAME, no Worker).
+assets = { directory = "./site" }

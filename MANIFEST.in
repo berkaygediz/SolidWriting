@@ -1,0 +1,9 @@
+include VERSION
+include LICENSE
+include NOTICE
+include THIRD_PARTY_NOTICES.md
+include COPYING
+include COPYING.LESSER
+include LICENSE.PYTHON
+include README.md
+recursive-include solidwriting/io/export_pdf/fonts *.ttf *-LICENSE.txt

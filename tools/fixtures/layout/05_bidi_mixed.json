@@ -1,0 +1,182 @@
+{
+ "version": 1,
+ "doc": {
+  "section": {
+   "pageWidthPx": 816,
+   "pageHeightPx": 1056,
+   "marginPx": {
+    "top": 96,
+    "right": 96,
+    "bottom": 96,
+    "left": 96
+   }
+  },
+  "blocks": [
+   {
+    "id": "b1",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "English lead word followed by \u0627\u0644\u0639\u0631\u0628\u064a\u0629 in the middle of the line and back to English text again.",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b2",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "HTTP requests \u0642\u0627\u0628\u0644\u0629 \u0644\u0644\u0642\u0631\u0627\u0621\u0629 even when an RTL paragraph starts with Latin.",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "direction": "rtl"
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b3",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Mixed \u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd with Hebrew words inside an LTR paragraph, plus 42 and 1987.",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b4",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words English \u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u05e2\u05d1\u05e8\u05d9\u05ea 42 mixed \u0646\u0635 \u05d8\u05e7\u05e1\u05d8 words",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "justify",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "direction": "rtl"
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b5",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Trailing Arabic: \u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u062c\u0645\u064a\u0639 \u062b\u0645 \u064a\u0639\u0648\u062f \u0627\u0644\u0625\u0646\u062c\u0644\u064a\u0632\u064a\u0629 \u0641\u064a \u0622\u062e\u0631 \u0633\u0637\u0631.",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "direction": "rtl"
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b6",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Ends with RTL: \u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u062c\u0645\u064a\u0639 alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo charlie delta",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   }
+  ]
+ }
+}

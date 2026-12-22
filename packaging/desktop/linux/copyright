@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: SolidWriting
+Upstream-Contact: Berkay Gediz
+Source: https://github.com/berkaygediz/solidwriting
+Files: *
+Copyright: 2026 Berkay Gediz and SolidWriting contributors
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License, Version 2.0 is
+ installed at /usr/share/doc/solidwriting/LICENSE and is available at
+ https://www.apache.org/licenses/LICENSE-2.0 .

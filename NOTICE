@@ -1,0 +1,19 @@
+SolidWriting
+Copyright 2026 Berkay Gediz and SolidWriting contributors
+
+This product includes software developed by third parties under the terms
+listed in THIRD_PARTY_NOTICES.md.
+
+SolidWriting is licensed under the Apache License, Version 2.0. Qt and PySide6
+are used under the GNU LGPL v3; see QT_LGPL_SOURCE_OFFER.md for the relink and
+source offer notice.
+
+Font families distributed with SolidWriting are licensed under the SIL Open Font
+License 1.1: Source Sans 3 (Copyright 2010-2024 Adobe), Source Serif 4
+(Copyright 2014-2024 Adobe), Inter (Copyright 2016 The Inter Project Authors),
+and JetBrains Mono (Copyright 2020 The JetBrains Mono Project Authors). Full
+license texts are recorded in THIRD_PARTY_NOTICES.md.
+
+Bootstrap Icons (Copyright (c) 2019-2024 The Bootstrap Authors) are distributed
+under the MIT License.
+PyJNIus (Copyright (c) Kivy Team) is distributed under the MIT License.

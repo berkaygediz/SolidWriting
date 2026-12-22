@@ -1,0 +1,223 @@
+{
+ "version": 1,
+ "doc": {
+  "section": {
+   "pageWidthPx": 816,
+   "pageHeightPx": 1056,
+   "marginPx": {
+    "top": 96,
+    "right": 96,
+    "bottom": 96,
+    "left": 96
+   }
+  },
+  "blocks": [
+   {
+    "id": "b1",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Left\tRight",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "tabStops": [
+      {
+       "posPx": 200
+      },
+      {
+       "posPx": 500,
+       "align": "right",
+       "leader": "dot"
+      }
+     ]
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b2",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Chapter\t42",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "tabStops": [
+      {
+       "posPx": 560,
+       "align": "right",
+       "leader": "dot"
+      }
+     ]
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b3",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "Name\tScore\tGrade",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "tabStops": [
+      {
+       "posPx": 180
+      },
+      {
+       "posPx": 360,
+       "align": "center",
+       "leader": "underscore"
+      },
+      {
+       "posPx": 540,
+       "align": "right"
+      }
+     ]
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b4",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "\talpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b5",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "\u05d0\t\u05d1",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "direction": "rtl",
+     "tabStops": [
+      {
+       "posPx": 200
+      }
+     ]
+    },
+    "kind": "paragraph"
+   },
+   {
+    "id": "b6",
+    "revision": 0,
+    "runs": [
+     {
+      "text": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november\tfinal value",
+      "style": {
+       "fontFamily": "Georgia, serif",
+       "fontSizePx": 16,
+       "bold": false,
+       "italic": false,
+       "underline": false,
+       "strikethrough": false,
+       "color": "#000000"
+      }
+     }
+    ],
+    "style": {
+     "align": "left",
+     "lineHeight": 1,
+     "spaceBeforePx": 0,
+     "spaceAfterPx": 0,
+     "indentFirstLinePx": 0,
+     "indentLeftPx": 0,
+     "tabStops": [
+      {
+       "posPx": 600,
+       "align": "right",
+       "leader": "dash"
+      }
+     ]
+    },
+    "kind": "paragraph"
+   }
+  ]
+ }
+}
