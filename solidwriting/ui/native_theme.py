@@ -464,7 +464,7 @@ def palette_with(
     return palette
 
 
-def scrollbar_stylesheet(theme: ThemeName = "light") -> str:
+def scrollbar_stylesheet(theme: ThemeName = "light", *, large_handle: bool = False) -> str:
     """Theme-aware QScrollBar styling with clear thumb contrast across all themes."""
     # Handles step at least 3:1 against their tracks (WCAG 1.4.11); hover and
     # pressed states step further so the pointer target stays obvious.
@@ -478,21 +478,25 @@ def scrollbar_stylesheet(theme: ThemeName = "light") -> str:
         "aqua": ("#f2f4f8", "#626b7a", "#4a5362", "#141923", "#aaacb6"),
     }
     track, thumb, hover, pressed, border = styles.get(theme, styles["light"])
+    if large_handle:
+        width_px, handle_px, radius_px, margin_px = 20, 72, 6, 3
+    else:
+        width_px, handle_px, radius_px, margin_px = 12, 32, 4, 2
     return "\n".join(
         (
-            f"QScrollBar:vertical {{ background: {track}; width: 9px; margin: 0px;"
+            f"QScrollBar:vertical {{ background: {track}; width: {width_px}px; margin: 0px;"
             f" border-left: 1px solid {border}; }}",
-            f"QScrollBar::handle:vertical {{ background: {thumb}; min-height: 28px;"
-            " border-radius: 3px; margin: 2px; }",
+            f"QScrollBar::handle:vertical {{ background: {thumb}; min-height: {handle_px}px;"
+            f" border-radius: {radius_px}px; margin: {margin_px}px; }}",
             f"QScrollBar::handle:vertical:hover {{ background: {hover}; }}",
             f"QScrollBar::handle:vertical:pressed {{ background: {pressed}; }}",
             "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }",
             "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical"
             " { background: transparent; }",
-            f"QScrollBar:horizontal {{ background: {track}; height: 9px; margin: 0px;"
+            f"QScrollBar:horizontal {{ background: {track}; height: {width_px}px; margin: 0px;"
             f" border-top: 1px solid {border}; }}",
-            f"QScrollBar::handle:horizontal {{ background: {thumb}; min-width: 28px;"
-            " border-radius: 3px; margin: 2px; }",
+            f"QScrollBar::handle:horizontal {{ background: {thumb}; min-width: {handle_px}px;"
+            f" border-radius: {radius_px}px; margin: {margin_px}px; }}",
             f"QScrollBar::handle:horizontal:hover {{ background: {hover}; }}",
             f"QScrollBar::handle:horizontal:pressed {{ background: {pressed}; }}",
             "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; }",

@@ -3047,7 +3047,6 @@ class BackstageView(QWidget):
             )
 
     def _trigger_open_file(self) -> None:
-        self._opts.on_back()
         self._opts.on_open_file()
 
     def _update_stack_size(self) -> None:

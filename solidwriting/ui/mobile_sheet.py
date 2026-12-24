@@ -1420,11 +1420,17 @@ class BottomSheetController(QObject):
         dialog.setFixedWidth(w)
         dialog.setMinimumHeight(0)
         dialog.setMaximumHeight(max_h)
-        dialog.resize(w, h)
-        dialog.move(geometry[0], geometry[1])
+        min_hint_h = dialog.minimumSizeHint().height()
+        resolved_h = min(max_h, max(h, min_hint_h))
+        resolved_y = geometry[1]
+        if not full_screen:
+            resolved_y -= resolved_h - h
+        resolved_geometry = (geometry[0], resolved_y, w, resolved_h)
+        dialog.resize(w, resolved_h)
+        dialog.move(resolved_geometry[0], resolved_geometry[1])
         apply_mobile_touch_targets(dialog, self.min_hit_px)
-        self.last_geometry = geometry
-        return geometry
+        self.last_geometry = resolved_geometry
+        return resolved_geometry
 
     def after_show(self, *, animate: bool = False) -> None:
         """Re-assert the final geometry after the platform window exists."""
