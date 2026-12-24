@@ -52,10 +52,15 @@ EXCLUDED_DIR_NAMES = frozenset(
 EXCLUDED_PATH_PARTS = (
     ("docs", "archive"),
     ("tools", "fixtures"),
+    ("packaging", "web", "site"),
+    ("packaging", "web", ".cache"),
 )
 GENERATED_SKIP_PATHS = frozenset(
     {
         "unified_libs/hyphenation/hyph_data.py",
+        "unified_libs/math/layout/stix_ink_data.py",
+        "unified_libs/textprep/_unicode/_segdata.py",
+        "unified_libs/unicode_text/_segdata.py",
     }
 )
 BINARY_SUFFIXES = frozenset(

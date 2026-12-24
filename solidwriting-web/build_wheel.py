@@ -29,12 +29,31 @@ PYODIDE_PYTHON_VERSION = "3.14.2"
 MIN_PYTHON_VERSION = "3.14"
 MIN_PYTHON_TUPLE = tuple(int(part) for part in MIN_PYTHON_VERSION.split("."))
 PURE_PYTHON_SUBPACKAGES = (
-    "libs",
     "formats",
     "model",
     "layout",
     "editor",
     "input",
+)
+UNIFIED_LIBS_ROOT_PACKAGES = (
+    "unicode_text",
+    "xml",
+    "cfb",
+    "odttf",
+    "ooxml_crypto",
+    "table_formula",
+    "hyphenation",
+    "textprep",
+    "math",
+    "msdoc",
+    "ooxml",
+    "opc",
+)
+REQUIRED_UNIFIED_LIBS_FILES = (
+    "__init__.py",
+    *(f"{package}/__init__.py" for package in UNIFIED_LIBS_ROOT_PACKAGES),
+    "xml/nodes.py",
+    "ooxml/wml/__init__.py",
 )
 TOP_LEVEL_MODULES = (
     "__init__.py",
@@ -145,6 +164,19 @@ def collect_font_assets(repo_root: Path) -> list[tuple[Path, str]]:
     return assets
 
 
+def _validate_unified_libs_root(package_root: Path) -> None:
+    missing = [
+        rel
+        for rel in REQUIRED_UNIFIED_LIBS_FILES
+        if not (package_root / rel).is_file()
+    ]
+    if missing:
+        raise RuntimeError(
+            f"unified_libs package at {package_root} is missing required files: "
+            + ", ".join(missing)
+        )
+
+
 def collect_unified_libs_files(repo_root: Path) -> list[tuple[Path, str]]:
     """Collect the pure-Python unified_libs package for the wheel."""
     candidate = repo_root.parent / "unified-libs" / "src" / "unified_libs"
@@ -155,6 +187,7 @@ def collect_unified_libs_files(repo_root: Path) -> list[tuple[Path, str]]:
         if spec is None or not spec.submodule_search_locations:
             raise SystemExit("unified_libs package is not installed")
         package_root = Path(next(iter(spec.submodule_search_locations)))
+    _validate_unified_libs_root(package_root)
     files: list[tuple[Path, str]] = []
     for item in sorted(package_root.rglob("*")):
         rel_parts = item.relative_to(package_root).parts

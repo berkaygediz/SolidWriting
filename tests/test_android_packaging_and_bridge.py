@@ -316,8 +316,40 @@ def test_native_windows_apk_manifest_libs_xml_and_package(tmp_path: Path) -> Non
             "LICENSE.PYTHON",
         ):
             assert legal_name in names
+        assert "unified_libs/__init__.py" in names
+        for package in mod.UNIFIED_LIBS_ROOT_PACKAGES:
+            assert f"unified_libs/{package}/__init__.py" in names
+        for rel in mod.REQUIRED_UNIFIED_LIBS_FILES:
+            assert f"unified_libs/{rel}" in names
+        assert "unified_libs/xml/nodes.py" in names
+        assert "unified_libs/ooxml/wml/__init__.py" in names
         assert not any(n.endswith(".pyc") for n in names)
         assert not any(n.endswith(".c") for n in names)
+
+
+def test_native_windows_apk_rejects_incomplete_unified_libs(tmp_path: Path) -> None:
+    import importlib.util
+
+    script_path = (
+        REPO_ROOT / "packaging" / "android" / "windows_native" / "build_windows_native_apk.py"
+    )
+    spec = importlib.util.spec_from_file_location(
+        "sw_win_apk_builder_unified_libs", script_path
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    package_root = tmp_path / "unified-libs" / "src" / "unified_libs"
+    package_root.mkdir(parents=True)
+    (package_root / "__init__.py").write_text("", encoding="utf-8")
+    repo_root = tmp_path / "repo"
+    (repo_root / "solidwriting").mkdir(parents=True)
+    (repo_root / "solidwriting" / "__init__.py").write_text("", encoding="utf-8")
+    dest = tmp_path / "solidwriting_app.zip"
+    with pytest.raises(RuntimeError, match="missing required files"):
+        mod.package_solidwriting_zip(repo_root, dest)
+    assert not dest.exists()
 
 
 def test_native_windows_apk_disables_android_style_extraction() -> None:

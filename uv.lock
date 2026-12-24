@@ -769,7 +769,7 @@ requires-dist = [
     { name = "reportlab", marker = "extra == 'pdf'", specifier = ">=5.1.3" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.17.4" },
     { name = "uharfbuzz", marker = "extra == 'pdf'", specifier = ">=0.57.0" },
-    { name = "unified-libs", editable = "../unified-libs" },
+    { name = "unified-libs", extras = ["all"], editable = "../unified-libs" },
 ]
 provides-extras = ["gui", "pdf", "dev"]
 
@@ -810,7 +810,7 @@ wheels = [
 
 [[package]]
 name = "unified-libs"
-version = "2.0.0"
+version = "2.1.0"
 source = { editable = "../unified-libs" }
 
 [package.metadata]
@@ -819,4 +819,4 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6.0" },
 ]
-provides-extras = ["unicode-text", "xml", "cfb", "odttf", "ooxml-crypto", "table-formula", "hyphenation", "textprep", "math", "all", "dev"]
+provides-extras = ["unicode-text", "xml", "cfb", "odttf", "ooxml-crypto", "table-formula", "hyphenation", "textprep", "math", "msdoc", "ooxml", "opc", "all", "dev"]

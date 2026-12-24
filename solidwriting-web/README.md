@@ -2,7 +2,7 @@
 
 `solidwriting-web/` is the browser edition of SolidWriting: a Pyodide module Web
 Worker (latest stable Pyodide 314.0.8, CPython 3.14.2) runs the pure-Python
-`model`/`layout`/`formats`/`editor`/`libs` core, returns positioned layout JSON,
+`model`/`layout`/`formats`/`editor` core, returns positioned layout JSON,
 and a Canvas2D renderer paints the pages. No server backend or external CDN is
 used.
 

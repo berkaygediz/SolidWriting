@@ -22,9 +22,15 @@ same model runs on desktop and through the Android packaging pipeline.
 ## Shared libraries
 
 Standard-library-only helpers live in the sibling `unified-libs` repository and
-are imported as `unified_libs`. The package includes text segmentation, XML,
-compound-file, font obfuscation, crypto, formula, hyphenation, text preparation,
-and math modules. Each module is independent and has no Qt dependency.
+are imported as `unified_libs`. The package includes text segmentation, XML tree
+query helpers, compound-file, font obfuscation, crypto, formula, hyphenation,
+text preparation, math, binary Word (`msdoc`), OOXML units/schema/theme plus
+WordprocessingML IR and decoders (`ooxml`), and Open Packaging Convention (`opc`)
+modules. No module has a Qt dependency. Lower-level format libraries may depend
+one-way on base packages
+such as `unified_libs.xml`; dependencies are acyclic and documented in the
+`unified-libs` README. Application adapters in `solidwriting.formats` map the
+neutral library records onto the SolidWriting document model.
 
 ## Data flow
 

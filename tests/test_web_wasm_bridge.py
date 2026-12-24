@@ -155,7 +155,24 @@ def test_web_wheel_metadata_python312_exception_and_contents(
         assert any(n.startswith("solidwriting/layout/") for n in names)
         assert any(n.startswith("solidwriting/editor/") for n in names)
         assert any(n.startswith("solidwriting/formats/") for n in names)
-        assert any(n.startswith("unified_libs/") for n in names)
+        assert build_wheel.UNIFIED_LIBS_ROOT_PACKAGES == (
+            "unicode_text",
+            "xml",
+            "cfb",
+            "odttf",
+            "ooxml_crypto",
+            "table_formula",
+            "hyphenation",
+            "textprep",
+            "math",
+            "msdoc",
+            "ooxml",
+            "opc",
+        )
+        for rel in build_wheel.REQUIRED_UNIFIED_LIBS_FILES:
+            assert f"unified_libs/{rel}" in names
+        assert "unified_libs/xml/nodes.py" in names
+        assert "unified_libs/ooxml/wml/__init__.py" in names
         assert not any(n.startswith("solidwriting/libs/") for n in names)
         assert "solidwriting/assets/fonts/Arimo-Regular.ttf" in names
         assert "solidwriting/assets/fonts/Arimo-LICENSE.txt" in names
@@ -197,6 +214,18 @@ def test_web_wheel_builder_rejects_python314_incompatible_syntax_and_missing_imp
     build_wheel._check_python_compatibility_syntax(  # type: ignore[attr-defined]
         good_bridge, "solidwriting-web/bridge.py"
     )
+
+
+def test_web_wheel_builder_rejects_incomplete_unified_libs(tmp_path: Path) -> None:
+    build_wheel = _load_module(
+        "solidwriting_web_build_wheel_unified_libs", WEB_ROOT / "build_wheel.py"
+    )
+    fake_repo = tmp_path / "repo"
+    package_root = tmp_path / "unified-libs" / "src" / "unified_libs"
+    package_root.mkdir(parents=True)
+    (package_root / "__init__.py").write_text("", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="missing required files"):
+        build_wheel.collect_unified_libs_files(fake_repo)
 
 
 def test_web_wheel_builds_are_byte_deterministic(tmp_path: Path) -> None:

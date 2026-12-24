@@ -25,12 +25,15 @@ guards.
 - `tests/test_packaging_*.py` cover manifests, release scripts, and legal files.
 - `tests/test_*.py` integration tests cover end-to-end editing flows.
 
-Tests under `unified-libs` run in that repository:
+Library-level tests (including the `msdoc`, `ooxml`, `opc`, `xml`, and other
+`unified_libs` packages) run in that repository:
 
 ```bash
 cd ../unified-libs
 uv run pytest
 ```
+
+SolidWriting keeps the adapter and round-trip integration tests under `tests/`.
 
 ## Writing tests
 

@@ -4,7 +4,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from solidwriting.formats.docx.theme import EMPTY_THEME, parse_theme_xml, theme_color, theme_font
+from solidwriting.formats.docx.types import ImportError as DocxImportError
 
 THEME_XML = (
     '<?xml version="1.0"?>\n'
@@ -89,6 +92,13 @@ def test_ignores_an_empty_typeface():
         "</a:fontScheme></a:themeElements></a:theme>"
     )
     assert t.major_latin is None
+
+
+def test_malformed_theme_xml_raises_malformed_xml_import_error():
+    with pytest.raises(DocxImportError) as exc:
+        parse_theme_xml("<a:theme>")
+    assert exc.value.code == "MALFORMED_XML"
+    assert str(exc.value).startswith("Failed to parse theme: ")
 
 
 # ---------------------------------------------------------------------------

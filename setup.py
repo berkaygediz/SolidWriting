@@ -21,8 +21,8 @@ setup(
     version=_project_version(),
     ext_modules=[
         Extension(
-            "solidwriting.io.docx._body_scanner",
-            ["solidwriting/io/docx/_body_scanner.c"],
+            "solidwriting.formats.docx.native._body_scanner",
+            ["solidwriting/formats/docx/native/_body_scanner.c"],
             optional=True,
         )
     ],

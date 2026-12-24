@@ -19,7 +19,7 @@ opens, edits, and exports `.docx` documents and renders pages on a Qt canvas.
 
 - Python 3.14 or newer
 - PySide6-Essentials 6.12.1 or newer
-- `unified-libs` 2.0.0 or newer
+- `unified-libs` 2.1.0 or newer
 - PDF export uses reportlab, fontTools, and uharfbuzz
 
 ## Install from source
