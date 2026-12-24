@@ -6,15 +6,13 @@ from __future__ import annotations
 
 import base64
 import bisect
-import math
 import re
 import struct
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from unified_libs.cfb.cfb import CfbFile
-
-from solidwriting.formats.doc.comments import (
+from unified_libs.msdoc.comments import (
     comment_bodies,
     dttm_to_iso,
     read_atrd_extra,
@@ -22,9 +20,9 @@ from solidwriting.formats.doc.comments import (
     read_plcfand_ref,
     read_plcfand_txt,
 )
-from solidwriting.formats.doc.errors import DocError, EncryptedDocError
-from solidwriting.formats.doc.ffn import read_font_names
-from solidwriting.formats.doc.fib import (
+from unified_libs.msdoc.errors import DocError, EncryptedDocError
+from unified_libs.msdoc.ffn import read_font_names
+from unified_libs.msdoc.fib import (
     PAIR_PLC_SPA_HDR,
     PAIR_PLC_SPA_MOM,
     PAIR_PLCFHDRTXBX_TXT,
@@ -32,19 +30,18 @@ from solidwriting.formats.doc.fib import (
     Fib,
     parse_fib,
 )
-from solidwriting.formats.doc.field import parse_fields
-from solidwriting.formats.doc.fkp import ChpxRun, PapxRun, read_chpx_fkp, read_papx_fkp
-from solidwriting.formats.doc.footnotes import (
+from unified_libs.msdoc.fkp import ChpxRun, PapxRun, read_chpx_fkp, read_papx_fkp
+from unified_libs.msdoc.footnotes import (
     footnote_bodies,
     read_plcfend_ref,
     read_plcfend_txt,
     read_plcffnd_txt,
 )
-from solidwriting.formats.doc.hdd import BAND_FIELDS, LEAD_MARKERS, read_plcf_hdd, section_bands
-from solidwriting.formats.doc.pic import decode_picture
-from solidwriting.formats.doc.piece import Piece, extract_range, read_pieces
-from solidwriting.formats.doc.sepx import read_geometry, read_mirror_margins
-from solidwriting.formats.doc.sprm import (
+from unified_libs.msdoc.hdd import BAND_FIELDS, LEAD_MARKERS, read_plcf_hdd, section_bands
+from unified_libs.msdoc.pic import decode_picture
+from unified_libs.msdoc.piece import Piece, extract_range, read_pieces
+from unified_libs.msdoc.sepx import read_geometry, read_mirror_margins
+from unified_libs.msdoc.sprm import (
     SPRM_CCV,
     SPRM_CFBOLD,
     SPRM_CFITALIC,
@@ -77,9 +74,12 @@ from solidwriting.formats.doc.sprm import (
     SPRM_TVERTMERGE,
     Prl,
 )
-from solidwriting.formats.doc.stsh import StdStyle, primary_name, read_stsh, style_id_for
-from solidwriting.formats.doc.tap import Tap, effective_table_definition
-from solidwriting.formats.doc.txbx import SpaAnchor, TxbxBox, pair_boxes, read_spa, read_txbx_boxes
+from unified_libs.msdoc.stsh import StdStyle, primary_name, read_stsh, style_id_for
+from unified_libs.msdoc.tap import Tap, effective_table_definition
+from unified_libs.msdoc.txbx import SpaAnchor, TxbxBox, pair_boxes, read_spa, read_txbx_boxes
+from unified_libs.ooxml.units import round2, twips_to_px
+
+from solidwriting.formats.doc.field import parse_fields
 from solidwriting.model.defaults import DEFAULT_CHAR_STYLE, DEFAULT_PARA_STYLE
 from solidwriting.model.document import (
     Block,
@@ -113,14 +113,6 @@ from solidwriting.model.stylesheet import (
 )
 
 __all__ = ["load_document"]
-
-
-def twips_to_px(tw: float) -> float:
-    return tw / 15
-
-
-def round2(v: float) -> float:
-    return math.floor(v * 100 + 0.5) / 100
 
 #: Media hand-off the pipeline plugs in (``io.docx`` MediaCollector.add).
 #: When absent the importer inlines ``data:`` URLs and stays self-contained.
@@ -1071,8 +1063,8 @@ def load_document(
 ) -> Document:
     """Parse a legacy ``.doc`` buffer into an editor ``Document``.
 
-    Raises :class:`~solidwriting.formats.doc.errors.EncryptedDocError` when the FIB says the
-    file is password-protected, and :class:`~solidwriting.formats.doc.errors.DocError` (or
+    Raises :class:`~unified_libs.msdoc.errors.EncryptedDocError` when the FIB says the
+    file is password-protected, and :class:`~unified_libs.msdoc.errors.DocError` (or
     :class:`~unified_libs.cfb.cfb.CfbError`) for anything else that is not a Word 97+
     binary document.
     """
@@ -1657,7 +1649,7 @@ def _sanitize_full(text: str) -> str:
 
 def extract_main_story(word_document: bytes, table_stream: bytes, fib: Fib) -> str:
     """Decode the main story via the piece table (thin wrapper)."""
-    from solidwriting.formats.doc.piece import extract_text
+    from unified_libs.msdoc.piece import extract_text
 
     return extract_text(word_document, table_stream, fib)
 

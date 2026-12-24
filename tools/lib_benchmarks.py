@@ -6,12 +6,16 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+UNIFIED_LIBS_ROOT = Path(
+    os.environ.get("UNIFIED_LIBS_ROOT", REPO_ROOT.parent / "unified-libs")
+)
 LIBS = (
     "unicode_text",
     "xml",
@@ -22,6 +26,9 @@ LIBS = (
     "hyphenation",
     "textprep",
     "math",
+    "msdoc",
+    "ooxml",
+    "opc",
 )
 
 
@@ -33,9 +40,10 @@ def main(argv: list[str] | None = None) -> int:
     errors: list[str] = []
     for name in selected:
         started = time.perf_counter()
+        script = UNIFIED_LIBS_ROOT / "benchmarks" / f"{name}.py"
         result = subprocess.run(
-            [sys.executable, "-m", f"unified_libs.{name}.benchmarks.bench"],
-            cwd=REPO_ROOT,
+            [sys.executable, "-P", str(script)],
+            cwd=UNIFIED_LIBS_ROOT,
             capture_output=True,
             text=True,
             timeout=180,

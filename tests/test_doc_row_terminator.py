@@ -6,18 +6,18 @@ import struct
 from types import SimpleNamespace
 
 import pytest
-
-from solidwriting.formats.doc.fkp import PapxRun
-from solidwriting.formats.doc.importer import _assemble, _FcLookup, _Mint, _PieceLookup, _walk_marks
-from solidwriting.formats.doc.piece import Piece
-from solidwriting.formats.doc.sprm import (
+from unified_libs.msdoc.fkp import PapxRun
+from unified_libs.msdoc.piece import Piece
+from unified_libs.msdoc.sprm import (
     SPRM_PFINTABLE,
     SPRM_PFTTP,
     SPRM_TDEFTABLE,
     Prl,
     parse_grpprl,
 )
-from solidwriting.formats.doc.tap import parse_tdef_table
+from unified_libs.msdoc.tap import parse_tdef_table
+
+from solidwriting.formats.doc.importer import _assemble, _FcLookup, _Mint, _PieceLookup, _walk_marks
 from solidwriting.formats.docx.pipeline import run_import
 from solidwriting.model.document import Paragraph, TableBlock
 

@@ -5,11 +5,11 @@
 import struct
 
 import pytest
+from unified_libs.msdoc.fkp import ChpxRun
+from unified_libs.msdoc.piece import Piece
+from unified_libs.msdoc.sprm import SPRM_CPICLOCATION, Prl
 
-from solidwriting.formats.doc.fkp import ChpxRun
 from solidwriting.formats.doc.importer import _collect_pictures, _FcLookup, _PieceLookup
-from solidwriting.formats.doc.piece import Piece
-from solidwriting.formats.doc.sprm import SPRM_CPICLOCATION, Prl
 
 
 def test_doc_unsupported_inline_picture_warns() -> None:

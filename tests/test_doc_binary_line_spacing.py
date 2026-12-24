@@ -6,9 +6,9 @@ import struct
 from dataclasses import replace
 
 import pytest
+from unified_libs.msdoc.sprm import SPRM_PDYALINE, parse_grpprl
 
 from solidwriting.formats.doc.importer import _para_style
-from solidwriting.formats.doc.sprm import SPRM_PDYALINE, parse_grpprl
 from solidwriting.model.defaults import DEFAULT_PARA_STYLE
 
 

@@ -12,12 +12,12 @@ import pytest
 from test_doc_merge_modifiers import _definition, _prls
 from test_doc_row_terminator import _synthetic_doc
 from unified_libs.cfb.cfb import CfbFile
+from unified_libs.msdoc.fib import parse_fib
+from unified_libs.msdoc.fkp import PapxRun
+from unified_libs.msdoc.piece import Piece, read_pieces
+from unified_libs.msdoc.sprm import SPRM_PFTTP, SPRM_TDEFTABLE, SPRM_TMERGE, Prl
 
-from solidwriting.formats.doc.fib import parse_fib
-from solidwriting.formats.doc.fkp import PapxRun
 from solidwriting.formats.doc.importer import _assemble, _FcLookup, _Mint, _PieceLookup, _walk_marks
-from solidwriting.formats.doc.piece import Piece, read_pieces
-from solidwriting.formats.doc.sprm import SPRM_PFTTP, SPRM_TDEFTABLE, SPRM_TMERGE, Prl
 from solidwriting.formats.docx.pipeline import run_import
 from solidwriting.formats.docx.types import WarningSink
 from solidwriting.formats.export_pipeline import run_export

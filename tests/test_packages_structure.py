@@ -30,6 +30,13 @@ LIBRARY_PACKAGES = (
     "unified_libs.hyphenation",
     "unified_libs.textprep",
     "unified_libs.math",
+    "unified_libs.msdoc",
+    "unified_libs.ooxml",
+    "unified_libs.opc",
+)
+LIBRARY_SUBMODULES = (
+    "unified_libs.ooxml.wml",
+    "unified_libs.xml.nodes",
 )
 FORMAT_PACKAGES = (
     "solidwriting.formats",
@@ -66,6 +73,8 @@ def test_libraries_and_formats_import_cleanly() -> None:
         assert hasattr(mod, "__all__"), name
         for symbol in mod.__all__:
             assert hasattr(mod, symbol) or importlib.util.find_spec(f"{name}.{symbol}")
+    for name in LIBRARY_SUBMODULES:
+        importlib.import_module(name)
     for name in FORMAT_PACKAGES:
         importlib.import_module(name)
 

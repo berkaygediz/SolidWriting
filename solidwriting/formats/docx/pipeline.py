@@ -10,10 +10,10 @@ from dataclasses import dataclass, replace
 from typing import Any, Final, Literal
 
 from unified_libs.cfb.cfb import CfbError
+from unified_libs.msdoc.errors import DocError, EncryptedDocError
 from unified_libs.xml.emitter import stringify_verbatim
 from unified_libs.xml.model import XmlNode
 
-from solidwriting.formats.doc.errors import DocError, EncryptedDocError
 from solidwriting.formats.doc.importer import load_document
 from solidwriting.formats.docx.comments_xml import (
     parse_comments,

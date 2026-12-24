@@ -7,11 +7,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from unified_libs.msdoc.fkp import PapxRun
+from unified_libs.msdoc.piece import Piece
+from unified_libs.msdoc.sprm import SPRM_PFTTP, SPRM_TDEFTABLE, Prl
 
-from solidwriting.formats.doc.fkp import PapxRun
 from solidwriting.formats.doc.importer import _assemble, _FcLookup, _Mint, _PieceLookup, _walk_marks
-from solidwriting.formats.doc.piece import Piece
-from solidwriting.formats.doc.sprm import SPRM_PFTTP, SPRM_TDEFTABLE, Prl
 from solidwriting.formats.docx import pipeline
 from solidwriting.formats.docx.types import WarningSink
 from solidwriting.model.document import Document, PageMargins, SectionProps, TableBlock
