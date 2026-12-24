@@ -7,7 +7,7 @@ Fallback if the Google Sites/Cloudflare DNS gate test fails:
 
 Self-host rules:
 
-- The deterministic `solidwriting_web-2.0.0-py3-none-any.whl` is built by
+- The deterministic `solidwriting_web-2.1.0-py3-none-any.whl` is built by
   `solidwriting-web/build_wheel.py` and deployed under `/solidwriting/dist/`.
   Its metadata declares `Requires-Python: >=3.14`, matching the shared desktop
   Python 3.14 line and latest stable Pyodide 314.0.8's CPython 3.14.2,
@@ -71,4 +71,4 @@ Local staging:
 
     python solidwriting-web/build_wheel.py --output-dir solidwriting-web/dist
     python packaging/web/stage_pyodide.py \
-      --wheel solidwriting-web/dist/solidwriting_web-2.0.0-py3-none-any.whl
+      --wheel solidwriting-web/dist/solidwriting_web-2.1.0-py3-none-any.whl

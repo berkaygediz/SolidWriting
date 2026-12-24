@@ -30,7 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def test_desktop_packaging_specs_parse_and_declare_associations() -> None:
     root_version = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    assert root_version == "2.0.0"
+    assert root_version == "2.1.0"
     app_id = "io.github.berkaygediz.solidwriting"
     version = root_version
 

@@ -415,8 +415,8 @@ def test_android_manifest_gradle_identity_backup_and_abis(tmp_path: Path) -> Non
         for domain in ("root", "file", "database", "sharedpref", "external"):
             assert f'domain="{domain}"' in xml_text
 
-    assert mod.read_repo_version(REPO_ROOT) == "2.0.0"
-    assert mod.android_version_code("2.0.0") == 2_000_000
+    assert mod.read_repo_version(REPO_ROOT) == "2.1.0"
+    assert mod.android_version_code("2.1.0") == 2_010_000
     assert mod.android_version_code("1.2.3", 4) == 1_020_304
 
     gradle = mod.generate_app_build_gradle()
@@ -429,8 +429,8 @@ def test_android_manifest_gradle_identity_backup_and_abis(tmp_path: Path) -> Non
         f"buildToolsVersion = '{mod.DEFAULT_BUILD_TOOLS_VERSION}'",
         f"ndkVersion = '{mod.DEFAULT_NDK_VERSION}'",
         "enableKotlin = false",
-        "versionCode = 2000000",
-        "versionName = '2.0.0'",
+        "versionCode = 2010000",
+        "versionName = '2.1.0'",
         "abiFilters.addAll(['arm64-v8a', 'x86_64'])",
         "useLegacyPackaging = true",
         "SOLIDWRITING_ANDROID_KEYSTORE",

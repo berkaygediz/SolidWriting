@@ -232,7 +232,10 @@ STRINGS: dict[str, str] = {
     ),
     "Description": "Açıklama",
     "Design": "Tasarım",
-    "Desktop and mobile word processor.": "Masaüstü ve mobil kelime işlemci.",
+    (
+        "Local-first desktop and mobile word processor for DOCX, ODT, RTF, "
+        "Markdown, HTML and PDF."
+    ): "Masaüstü ve mobil kelime işlemci.",
     (
         "Deterministic pure-Python layout and pagination with font metrics read from Qt and"
         " "

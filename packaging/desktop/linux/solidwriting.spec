@@ -1,4 +1,4 @@
-# SolidWriting RPM spec for the 2.0.0 x86_64 release package.
+# SolidWriting RPM spec for the 2.1.0 x86_64 release package.
 # Built by packaging/desktop/linux/build_rpm.py with:
 #   rpmbuild -bb --define "_topdir <topdir>" \
 #     --define "solidwriting_version <VERSION>" solidwriting.spec
@@ -6,7 +6,7 @@
 # COPYING.LESSER, LICENSE.PYTHON, VERSION and QT_LGPL_SOURCE_OFFER.md plus the
 # 29 bundled TTFs / 11 font license files under /opt/solidwriting. Icons are
 # installed from branding/icon.svg and RGBA branding/icon.png.
-%{!?solidwriting_version:%global solidwriting_version 2.0.0}
+%{!?solidwriting_version:%global solidwriting_version 2.1.0}
 
 %global appid io.github.berkaygediz.solidwriting
 %global debug_package %{nil}
@@ -14,16 +14,17 @@
 Name:           solidwriting
 Version:        %{solidwriting_version}
 Release:        1
-Summary:        Local-first cross-platform word processor
+Summary:        Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.
 License:        Apache-2.0
 URL:            https://github.com/berkaygediz/solidwriting
 BuildArch:      x86_64
 Requires:       libX11, libxcb, libxkbcommon, fontconfig, libglvnd, freetype
 
 %description
-SolidWriting is a native Qt word processor that opens .docx, .doc, .docm, .odt, .ott
-and .fodt, .rtf, .md and .html documents and exports DOCX, DOCM, ODT/OTT/FODT, RTF,
-Markdown, HTML and PDF locally with no telemetry or automatic network requests.
+SolidWriting is a local-first desktop and mobile word processor built with Python and PySide6 that
+opens DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown and HTML documents and exports DOCX, DOCM,
+ODT/OTT/FODT, RTF, Markdown, HTML and PDF through a deterministic Qt canvas layout. It runs
+locally with no telemetry or automatic network requests.
 
 %prep
 # Payload is staged by build_rpm.py in %{_sourcedir}/SolidWriting and

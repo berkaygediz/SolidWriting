@@ -119,16 +119,16 @@ def test_web_wheel_metadata_python312_exception_and_contents(
 ) -> None:
     build_wheel, whl = built_web_wheel
     assert whl.is_file()
-    assert whl.name == "solidwriting_web-2.0.0-py3-none-any.whl"
+    assert whl.name == "solidwriting_web-2.1.0-py3-none-any.whl"
     assert build_wheel.PYODIDE_VERSION == "314.0.8"
     assert build_wheel.PYODIDE_PYTHON_VERSION == "3.14.2"
     assert build_wheel.MIN_PYTHON_VERSION == "3.14"
 
     with zipfile.ZipFile(whl, "r") as zf:
         names = set(zf.namelist())
-        metadata = zf.read("solidwriting_web-2.0.0.dist-info/METADATA").decode("utf-8")
+        metadata = zf.read("solidwriting_web-2.1.0.dist-info/METADATA").decode("utf-8")
         assert "Name: solidwriting-web" in metadata
-        assert "Version: 2.0.0" in metadata
+        assert "Version: 2.1.0" in metadata
         assert "Requires-Python: >=3.14" in metadata
         assert "Requires-Python: >=3.12" not in metadata
         assert "Provides-Extra: pdf" in metadata
@@ -146,8 +146,8 @@ def test_web_wheel_metadata_python312_exception_and_contents(
             "COPYING.LESSER",
             "LICENSE.PYTHON",
         ):
-            assert f"License-File: solidwriting_web-2.0.0.dist-info/licenses/{legal}" in metadata
-            assert f"solidwriting_web-2.0.0.dist-info/licenses/{legal}" in names
+            assert f"License-File: solidwriting_web-2.1.0.dist-info/licenses/{legal}" in metadata
+            assert f"solidwriting_web-2.1.0.dist-info/licenses/{legal}" in names
         assert "solidwriting/__init__.py" in names
         assert "solidwriting/resources.py" in names
         assert "solidwriting/diagnostics.py" in names

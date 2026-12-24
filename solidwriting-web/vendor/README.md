@@ -31,7 +31,7 @@ Run the staging script from the repository root after building the wheel:
 
     python solidwriting-web/build_wheel.py --output-dir solidwriting-web/dist
     python packaging/web/stage_pyodide.py \
-      --wheel solidwriting-web/dist/solidwriting_web-2.0.0-py3-none-any.whl
+      --wheel solidwriting-web/dist/solidwriting_web-2.1.0-py3-none-any.whl
 
 The staging script exits non-zero on any download, version, metadata, or
 SHA-256 mismatch. Downloaded inputs are cached under `packaging/web/.cache/`

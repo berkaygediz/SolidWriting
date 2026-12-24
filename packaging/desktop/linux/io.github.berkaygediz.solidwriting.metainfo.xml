@@ -4,14 +4,15 @@
   <metadata_license>FSFAP</metadata_license>
   <project_license>Apache-2.0</project_license>
   <name>SolidWriting</name>
-  <summary>Local-first cross-platform desktop word processor</summary>
+  <summary>Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.</summary>
   <description>
-    <p>
-      SolidWriting is a native Qt word processor that opens .docx, .doc, .docm, .odt, .ott, .fodt, .rtf, .md and .html
-      documents and exports DOCX, DOCM, ODT/OTT/FODT, RTF, Markdown, HTML and PDF through a deterministic canvas layout.
-      It runs locally with no telemetry and no automatic network requests.
-    </p>
-  </description>
+      <p>
+        SolidWriting is a local-first desktop and mobile word processor built with Python and
+        PySide6 that opens DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown and HTML documents and
+        exports DOCX, DOCM, ODT/OTT/FODT, RTF, Markdown, HTML and PDF through a deterministic
+        Qt canvas layout. It runs locally with no telemetry and no automatic network requests.
+      </p>
+    </description>
   <launchable type="desktop-id">io.github.berkaygediz.solidwriting.desktop</launchable>
   <provides>
     <binary>solidwriting</binary>
@@ -20,7 +21,7 @@
   <url type="bugtracker">https://github.com/berkaygediz/solidwriting/issues</url>
   <url type="vcs-browser">https://github.com/berkaygediz/solidwriting</url>
   <releases>
-    <release version="2.0.0" date="2026-12-17"/>
+    <release version="2.1.0" date="2026-12-24"/>
   </releases>
   <content_rating type="oars-1.1"/>
 </component>

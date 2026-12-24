@@ -1,3 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""SolidWriting - a native Qt word processor with a canvas document model."""
+"""SolidWriting - local-first desktop and mobile word processor for DOCX, ODT, RTF,
+Markdown, HTML and PDF.
+"""

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Regression tests for the 2.0.0 Start, Backstage and in-app About release work."""
+"""Regression tests for the 2.1.0 Start, Backstage and in-app About release work."""
 
 from __future__ import annotations
 

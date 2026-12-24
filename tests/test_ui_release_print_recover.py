@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Release 2.0.0 regression coverage for Print and Recover backstage pages."""
+"""Release 2.1.0 regression coverage for Print and Recover backstage pages."""
 
 from __future__ import annotations
 

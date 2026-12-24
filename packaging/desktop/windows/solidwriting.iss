@@ -3,7 +3,7 @@
 ; Build the PyInstaller one-folder bundle first via:
 ;   pyinstaller --noconfirm --clean packaging/desktop/windows/solidwriting.spec
 ;
-; Decision A35: 2.0.0 non-Store Inno EXE and portable EXE are unsigned. No
+; Decision A35: 2.1.0 non-Store Inno EXE and portable EXE are unsigned. No
 ; SignTool or debug signing configuration is shipped; SignPath is considered
 ; only for later releases after acceptance.
 ; Decision A3/A17a: initial associations cover proven open routes only
@@ -12,7 +12,7 @@
 ; CI may override it with /DMyAppVersion=X.Y.Z at build time (A26).
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.0.0"
+  #define MyAppVersion "2.1.0"
 #endif
 #define MyAppName "SolidWriting"
 #define MyAppPublisher "Berkay Gediz"
@@ -38,7 +38,7 @@ VersionInfoTextVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoCopyright=Copyright 2026 Berkay Gediz and SolidWriting contributors
 VersionInfoProductName={#MyAppName}
-VersionInfoDescription=SolidWriting word processor installer
+VersionInfoDescription=Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 SetupIconFile={#RepoRoot}\branding\icon.ico

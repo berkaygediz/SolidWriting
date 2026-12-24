@@ -168,7 +168,7 @@ KEYS: tuple[str, ...] = (
     "Delete the selected local recovery copy?\nYour original files are unaffected.",
     "Description",
     "Design",
-    "Desktop and mobile word processor.",
+    "Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.",
     (
         "Deterministic pure-Python layout and pagination with font metrics read from Qt and"
         " "

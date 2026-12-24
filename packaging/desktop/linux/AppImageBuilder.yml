@@ -19,7 +19,7 @@ AppImage:
   id: io.github.berkaygediz.solidwriting
   name: SolidWriting
   icon: io.github.berkaygediz.solidwriting
-  version: 2.0.0
+  version: 2.1.0
   exec: usr/bin/SolidWriting
   arch: x86_64
-  file_name: SolidWriting-2.0.0-x86_64.AppImage
+  file_name: SolidWriting-2.1.0-x86_64.AppImage

@@ -62,7 +62,10 @@ __all__ = [
 
 APP_NAME: Final[str] = "SolidWriting"
 BRAND_VERSION: Final[str] = "2026.12"
-APP_DESCRIPTION: Final[str] = "Desktop and mobile word processor."
+APP_DESCRIPTION: Final[str] = (
+    "Local-first desktop and mobile word processor for DOCX, ODT, RTF, "
+    "Markdown, HTML and PDF."
+)
 APP_COPYRIGHT: Final[str] = "Copyright 2026 Berkay Gediz and SolidWriting contributors"
 APP_AUTHOR: Final[str] = "Berkay Gediz"
 PROJECT_URL: Final[str] = "https://github.com/berkaygediz/SolidWriting"
@@ -114,11 +117,11 @@ def app_version() -> str:
 
         return metadata_version("solidwriting")
     except (PackageNotFoundError, ValueError):
-        return "2.0.0"
+        return "2.1.0"
 
 
 def display_version() -> str:
-    """Return branding and technical version string (e.g. '2026.12 (2.0.0)')."""
+    """Return branding and technical version string (e.g. '2026.12 (2.1.0)')."""
     ver = app_version()
     if BRAND_VERSION and BRAND_VERSION not in ver:
         return f"{BRAND_VERSION} ({ver})"

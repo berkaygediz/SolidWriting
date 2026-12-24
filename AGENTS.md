@@ -1,8 +1,7 @@
 # AGENTS.md
 
-SolidWriting is a desktop word processor written in Python with PySide6. It
-opens, edits, and exports `.docx` documents, renders pages on a Qt canvas, and
-ships as a native Qt application. This file is the entry point for contributors.
+SolidWriting is a local-first desktop and mobile word processor built with Python and PySide6 that opens DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown and HTML documents and exports DOCX, DOCM, ODT/OTT/FODT, RTF, Markdown, HTML and PDF through a deterministic Qt canvas layout.
+This file is the entry point for contributors.
 
 ## Hard rules
 
