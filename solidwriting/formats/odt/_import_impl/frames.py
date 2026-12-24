@@ -1,0 +1,819 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Berkay Gediz and SolidWriting contributors
+"""Parse and normalize ODF text frames, custom shapes, and math frames."""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import replace
+from typing import Literal
+
+from unified_libs.xml.model import XmlNode
+
+from solidwriting.formats.odt._import_impl.images import (
+    _image_frame_block,
+    _is_simple_as_char_image_frame,
+)
+from solidwriting.formats.odt._import_impl.paragraphs import _paragraph
+from solidwriting.formats.odt._import_impl.state import (
+    _ImportState,
+    _safe_math_object_path,
+)
+from solidwriting.formats.odt._import_impl.styles import (
+    _char_style,
+    _length,
+    _para_style,
+    _resolved_style,
+    _symmetric_text_frame_padding,
+    _text_frame_graphic,
+    _text_frame_insets,
+)
+from solidwriting.formats.odt._import_impl.xml_helpers import (
+    _attr,
+    _elements,
+    _in_namespace,
+    _is,
+    _only_known_attributes,
+)
+from solidwriting.formats.odt._namespaces import (
+    _DRAW,
+    _FO,
+    _STYLE,
+    _SVG,
+    _TEXT,
+    _XLINK,
+)
+from solidwriting.layout.metrics import char_style_to_font
+from solidwriting.model.document import (
+    Block,
+    CharStyle,
+    EquationBlock,
+    ImageAnchor,
+    ImageBlock,
+    Paragraph,
+    ShapeBlock,
+    ShapeFillNone,
+    ShapeFillSolid,
+    ShapeGeometry,
+    ShapeStrokeNone,
+    ShapeStrokeSolid,
+    ShapeTextBody,
+)
+
+
+def _word_fitted_text_frame_width(
+    body: tuple[Paragraph, ...],
+    graphic: dict[str, str],
+    width: float,
+) -> float | None:
+    """Match Word's fitted width for the narrow transparent-label frame subset.
+
+    Word 2024 fits centered, one-line parallel frames with a fully transparent
+    white background to the text plus their symmetric horizontal padding,
+    despite retaining a larger svg:width in the ODT. Keep this compatibility
+    normalization tightly scoped; fixed-width ODF frames remain fixed.
+    """
+    if (
+        graphic.get(f"{_FO}|background-color", "").lower() != "#ffffff"
+        or graphic.get(f"{_STYLE}|background-transparency") != "100%"
+    ):
+        return None
+
+    horizontal_padding = _symmetric_text_frame_padding(graphic)
+    if horizontal_padding is None:
+        return None
+    left, right = horizontal_padding
+    if (
+        len(body) != 1
+    ):
+        return None
+
+    paragraph = body[0]
+    if (
+        paragraph.style.align != "center"
+        or paragraph.style.list is not None
+        or paragraph.style.space_before_px != 0
+        or paragraph.style.space_after_px != 0
+        or paragraph.style.indent_first_line_px != 0
+        or paragraph.style.indent_left_px != 0
+        or paragraph.style.indent_right_px not in (None, 0)
+        or len(paragraph.runs) != 1
+    ):
+        return None
+    run = paragraph.runs[0]
+    if (
+        not run.text.strip()
+        or any(character in run.text for character in "\r\n\t")
+        or run.style.hidden
+        or run.style.letter_spacing_px not in (None, 0)
+        or run.style.vertical_align is not None
+        or run.style.width_scale_pct not in (None, 100)
+        or run.style.fit_text_px is not None
+        or run.style.caps
+        or run.style.small_caps
+        or run.style.symbol is not None
+        or run.style.equation is not None
+        or run.style.rtl
+    ):
+        return None
+
+    try:
+        from solidwriting.formats.pdf.measure_context import PdfMeasureContext
+    except ModuleNotFoundError as exc:
+        if exc.name == "fontTools":
+            return None
+        raise
+
+    measure_context = PdfMeasureContext()
+    measure_context.font = char_style_to_font(run.style)
+    text_width = measure_context.measure_text(run.text).width
+    fitted_width = text_width + left + right
+    if (
+        not math.isfinite(text_width)
+        or text_width <= 0
+        or not math.isfinite(fitted_width)
+        or fitted_width >= width
+    ):
+        return None
+    return fitted_width
+
+
+def _word_fitted_empty_text_frame_width(
+    body: tuple[Paragraph, ...],
+    graphic: dict[str, str],
+    width: float,
+    fill: ShapeFillNone | ShapeFillSolid,
+    stroke: ShapeStrokeNone | ShapeStrokeSolid,
+    wrap: str,
+) -> float | None:
+    """Match Word's observed minimum width for empty white bordered frames."""
+    horizontal_padding = _symmetric_text_frame_padding(graphic)
+    background = graphic.get(f"{_FO}|background-color", "").lower()
+    if (
+        wrap != "run-through"
+        or background != "#ffffff"
+        or graphic.get(f"{_STYLE}|background-transparency") != "0%"
+        or not isinstance(fill, ShapeFillSolid)
+        or fill.color.lower() != "#ffffff"
+        or not isinstance(stroke, ShapeStrokeSolid)
+        or stroke.color.lower() != "#000000"
+        or not math.isclose(stroke.width_pt, 0.7344, abs_tol=0.01)
+        or horizontal_padding is None
+        or not math.isclose(horizontal_padding[0], 9.6, abs_tol=0.1)
+        or len(body) != 1
+        or len(body[0].runs) != 1
+        or body[0].runs[0].text.strip()
+    ):
+        return None
+
+    # Word 16.0 renders these otherwise wide empty frames at 20.5pt.
+    minimum_width = 20.5 * 96 / 72
+    if minimum_width >= width:
+        return None
+    return minimum_width
+
+
+def _text_frame_shape(
+    frame: XmlNode,
+    ns: dict[str, str],
+    state: _ImportState,
+) -> tuple[ShapeBlock, bool] | None:
+    """Import a positioned paragraph-relative frame in the supported subset."""
+    anchor_type = _attr(frame, _TEXT, "anchor-type", ns)
+    if anchor_type not in ("char", "paragraph"):
+        return None
+    style_name = _attr(frame, _DRAW, "style-name", ns)
+    graphic, invalid_inherited_padding = _text_frame_graphic(style_name, state)
+    expected = {
+        f"{_STYLE}|horizontal-pos": "from-left",
+        f"{_STYLE}|horizontal-rel": "paragraph",
+        f"{_STYLE}|vertical-pos": "from-top",
+        f"{_STYLE}|vertical-rel": "paragraph",
+    }
+    if any(graphic.get(key) != value for key, value in expected.items()):
+        return None
+    wrap = graphic.get(f"{_STYLE}|wrap")
+    if wrap not in ("run-through", "parallel"):
+        return None
+    run_through = graphic.get(f"{_STYLE}|run-through", "foreground")
+    if run_through not in ("background", "foreground"):
+        return None
+
+    frame_children = [
+        child
+        for child in frame.children
+        if not (isinstance(child, str) and not child.strip())
+    ]
+    if (
+        len(frame_children) != 1
+        or not isinstance(frame_children[0], XmlNode)
+        or not _is(frame_children[0], _DRAW, "text-box", ns)
+    ):
+        return None
+    text_box = frame_children[0]
+    text_nodes = [
+        child
+        for child in text_box.children
+        if not (isinstance(child, str) and not child.strip())
+    ]
+    if not text_nodes or any(
+        not isinstance(child, XmlNode)
+        or not (_is(child, _TEXT, "p", ns) or _is(child, _TEXT, "h", ns))
+        for child in text_nodes
+    ):
+        return None
+    paragraph_nodes = [
+        child for child in text_nodes if isinstance(child, XmlNode)
+    ]
+
+    x = _length(_attr(frame, _SVG, "x", ns))
+    y = _length(_attr(frame, _SVG, "y", ns))
+    width = _length(_attr(frame, _SVG, "width", ns))
+    height = _length(_attr(frame, _SVG, "height", ns))
+    if (
+        x is None
+        or y is None
+        or width is None
+        or height is None
+        or width <= 0
+        or height <= 0
+    ):
+        return None
+    z_value = _attr(frame, _DRAW, "z-index", ns)
+    try:
+        z = None if z_value is None else int(z_value)
+    except ValueError:
+        return None
+
+    body = tuple(_paragraph(child, ns, state) for child in paragraph_nodes)
+    fill: ShapeFillNone | ShapeFillSolid = ShapeFillNone()
+    background = graphic.get(f"{_FO}|background-color")
+    transparency = graphic.get(f"{_STYLE}|background-transparency")
+    draw_fill = graphic.get(f"{_DRAW}|fill")
+    draw_fill_color = graphic.get(f"{_DRAW}|fill-color")
+    draw_opacity = graphic.get(f"{_DRAW}|opacity")
+    insets, invalid_padding = _text_frame_insets(graphic)
+    unsupported_formatting = invalid_padding or invalid_inherited_padding
+    if draw_fill == "solid":
+        valid_draw_fill = (
+            draw_fill_color is not None
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", draw_fill_color) is not None
+            and draw_opacity in (None, "100%")
+        )
+        matching_background = (
+            background is None
+            or background.lower() == "transparent"
+            or (
+                draw_fill_color is not None
+                and transparency == "0%"
+                and background.lower() == draw_fill_color.lower()
+            )
+        )
+        if valid_draw_fill and matching_background:
+            assert draw_fill_color is not None
+            fill = ShapeFillSolid(color=draw_fill_color)
+        else:
+            unsupported_formatting = True
+    elif draw_fill == "none":
+        if draw_fill_color is not None or draw_opacity is not None:
+            unsupported_formatting = True
+        if background is not None and background.lower() != "transparent":
+            if transparency != "100%":
+                unsupported_formatting = True
+    elif draw_fill is not None:
+        unsupported_formatting = True
+    elif draw_fill_color is not None or draw_opacity is not None:
+        unsupported_formatting = True
+    if draw_fill is None and background is not None:
+        if background.lower() != "transparent":
+            if transparency == "100%":
+                pass
+            elif (
+                transparency == "0%"
+                and re.fullmatch(r"#[0-9a-fA-F]{6}", background) is not None
+            ):
+                fill = ShapeFillSolid(color=background)
+            else:
+                unsupported_formatting = True
+
+    stroke: ShapeStrokeNone | ShapeStrokeSolid = ShapeStrokeNone()
+    border = graphic.get(f"{_FO}|border")
+    if border is not None and border.lower() not in ("none", "hidden"):
+        parts = border.split()
+        if (
+            len(parts) == 3
+            and parts[1].lower() == "solid"
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", parts[2]) is not None
+        ):
+            width_px = _length(parts[0])
+            if width_px is not None and math.isfinite(width_px) and width_px > 0:
+                stroke = ShapeStrokeSolid(
+                    color=parts[2],
+                    width_pt=width_px * 0.75,
+                )
+            else:
+                unsupported_formatting = True
+        else:
+            unsupported_formatting = True
+
+    if (
+        not invalid_inherited_padding
+        and wrap == "parallel"
+        and isinstance(fill, ShapeFillNone)
+        and isinstance(stroke, ShapeStrokeNone)
+    ):
+        fitted_width = _word_fitted_text_frame_width(body, graphic, width)
+        if fitted_width is not None:
+            width = fitted_width
+            fill = ShapeFillSolid(color="#ffffff")
+            state.warnings.add(
+                "odt-text-frame-width-normalized",
+                "A centered transparent text frame was narrowed to match "
+                "Word's text-fitting behavior; its declared ODF width changed.",
+            )
+            state.warnings.add(
+                "odt-word-text-frame-fill-normalized",
+                "A white text frame marked fully transparent was made opaque "
+                "to match Word's rendering; the ODF transparency was changed.",
+            )
+
+    fitted_empty_width = None
+    if not invalid_inherited_padding:
+        fitted_empty_width = _word_fitted_empty_text_frame_width(
+            body,
+            graphic,
+            width,
+            fill,
+            stroke,
+            wrap,
+        )
+    if fitted_empty_width is not None:
+        width = fitted_empty_width
+        state.warnings.add(
+            "odt-text-frame-width-normalized",
+            "An empty white bordered text frame was narrowed to Word's "
+            "observed minimum width; its declared ODF width changed.",
+        )
+
+    supported_graphic_properties = {
+        *expected,
+        f"{_STYLE}|wrap",
+        f"{_STYLE}|run-through",
+        f"{_FO}|background-color",
+        f"{_STYLE}|background-transparency",
+        f"{_FO}|border",
+        f"{_FO}|padding",
+        f"{_FO}|margin-left",
+        f"{_FO}|margin-right",
+        f"{_FO}|margin-top",
+        f"{_FO}|margin-bottom",
+        f"{_FO}|padding-left",
+        f"{_FO}|padding-right",
+        f"{_FO}|padding-top",
+        f"{_FO}|padding-bottom",
+        f"{_STYLE}|number-wrapped-paragraphs",
+        f"{_DRAW}|fill",
+        f"{_DRAW}|fill-color",
+        f"{_DRAW}|opacity",
+        f"{_DRAW}|stroke",
+    }
+    unsupported_formatting |= bool(
+        graphic.keys() - supported_graphic_properties
+    )
+    if any(
+        graphic.get(f"{_FO}|{property_name}") is not None
+        and _length(graphic[f"{_FO}|{property_name}"]) != 0.0
+        for property_name in (
+            "margin-left",
+            "margin-right",
+            "margin-top",
+            "margin-bottom",
+        )
+    ):
+        unsupported_formatting = True
+    if graphic.get(f"{_DRAW}|stroke") not in (None, "none"):
+        unsupported_formatting = True
+
+    frame_properties = {
+        f"{_DRAW}|name",
+        f"{_DRAW}|style-name",
+        f"{_DRAW}|z-index",
+        f"{_TEXT}|anchor-type",
+        f"{_SVG}|x",
+        f"{_SVG}|y",
+        f"{_SVG}|width",
+        f"{_SVG}|height",
+    }
+    if not _only_known_attributes(frame, ns, frozenset(frame_properties)):
+        unsupported_formatting = True
+
+    return (
+        ShapeBlock(
+            id=state.next_id("shape"),
+            revision=0,
+            geometry=ShapeGeometry("rect"),
+            width_px=width,
+            height_px=height,
+            align="left",
+            fill=fill,
+            stroke=stroke,
+            text=ShapeTextBody(body, insets_px=insets),
+            wrap="square" if wrap == "parallel" else None,
+            anchor=ImageAnchor(
+                behind=run_through == "background",
+                offset_x_px=x,
+                offset_y_px=y,
+                rel_from_h="column" if anchor_type == "paragraph" else "character",
+                rel_from_v="paragraph",
+                z=z,
+            ),
+        ),
+        unsupported_formatting,
+    )
+
+
+def _text_frame_paragraph_blocks(
+    node: XmlNode,
+    ns: dict[str, str],
+    state: _ImportState,
+) -> tuple[Block, ...] | None:
+    """Import a paragraph and its supported drawing objects."""
+    drawings: list[XmlNode] = []
+    unsupported_drawings: list[XmlNode] = []
+    allowed_inline = {
+        "span",
+        "a",
+        "s",
+        "tab",
+        "line-break",
+        "note",
+        "bookmark-start",
+        "bookmark-end",
+        "reference-mark",
+        "reference-mark-start",
+        "reference-mark-end",
+        "change-start",
+        "change-end",
+        "soft-page-break",
+    }
+
+    def inspect_inline(child: XmlNode | str) -> bool:
+        if isinstance(child, str):
+            return True
+        if _is(child, _DRAW, "frame", ns) or _is(
+            child, _DRAW, "custom-shape", ns
+        ):
+            if not _is_simple_as_char_image_frame(child, ns):
+                drawings.append(child)
+            return True
+        if _in_namespace(child, _DRAW, ns):
+            unsupported_drawings.append(child)
+            return True
+        if (
+            any(_is(child, _TEXT, local, ns) for local in ("span", "a"))
+        ):
+            return all(inspect_inline(nested) for nested in child.children)
+        if any(_is(child, _TEXT, local, ns) for local in allowed_inline):
+            return True
+        return False
+
+    if not all(inspect_inline(child) for child in node.children):
+        return None
+    if not drawings:
+        return None
+
+    mapped_objects: list[Block] = []
+    mapped_text_frames: list[tuple[ShapeBlock, bool]] = []
+    mapped_custom_shapes: list[tuple[ShapeBlock, bool]] = []
+    mapped_images: list[tuple[ImageBlock, bool]] = []
+    unmapped_drawings = 0
+    for frame in drawings:
+        if _is(frame, _DRAW, "custom-shape", ns):
+            parsed_custom_shape = _in_flow_custom_shape(frame, ns, state)
+            if parsed_custom_shape is not None:
+                mapped_custom_shapes.append(parsed_custom_shape)
+                mapped_objects.append(parsed_custom_shape[0])
+                continue
+            unmapped_drawings += 1
+            continue
+        parsed_math = _math_object_block(frame, ns, state)
+        if parsed_math is not None:
+            mapped_objects.append(parsed_math)
+            continue
+        parsed_shape = _text_frame_shape(frame, ns, state)
+        if parsed_shape is not None:
+            mapped_text_frames.append(parsed_shape)
+            mapped_objects.append(parsed_shape[0])
+            continue
+        parsed_image = _image_frame_block(frame, ns, state)
+        if parsed_image is not None:
+            mapped_images.append(parsed_image)
+            mapped_objects.append(parsed_image[0])
+            continue
+        unmapped_drawings += 1
+    if not mapped_objects:
+        return None
+    if unsupported_drawings or unmapped_drawings:
+        state.warnings.add(
+            "odt-drawing-skipped",
+            "Embedded ODT images or objects are not yet imported.",
+        )
+    if any(unsupported for _, unsupported in mapped_text_frames):
+        state.warnings.add(
+            "odt-text-frame-format-flattened",
+            "Some ODT text-frame margins, padding, or graphic formatting were not represented.",
+        )
+    if any(unsupported for _, unsupported in mapped_custom_shapes):
+        state.warnings.add(
+            "odt-custom-shape-format-flattened",
+            "Some ODT custom-shape styling or geometry was not represented.",
+        )
+    if any(unsupported for _, unsupported in mapped_images):
+        state.warnings.add(
+            "odt-image-format-flattened",
+            "Some ODT image filters, margins, padding, or frame formatting "
+            "were not represented.",
+        )
+    has_inline_content = any(
+        isinstance(child, str) and child.strip()
+        or isinstance(child, XmlNode)
+        and not _in_namespace(child, _DRAW, ns)
+        for child in node.children
+    )
+    if has_inline_content:
+        state.warnings.add(
+            "odt-text-frame-order-flattened",
+            "Text and anchored frames in one paragraph were separated in the model.",
+        )
+    elif all(
+        isinstance(block, EquationBlock)
+        or isinstance(block, ShapeBlock) and block.anchor is None
+        for block in mapped_objects
+    ):
+        if (
+            len(mapped_objects) == 1
+            and isinstance(mapped_objects[0], ShapeBlock)
+            and mapped_objects[0].anchor is None
+        ):
+            style_name = _attr(node, _TEXT, "style-name", ns)
+            resolved = _resolved_style(style_name, "paragraph", state)
+            para_style = _para_style(resolved.paragraph, None, state.warnings)
+            extra_leading_px = 0.0
+            if para_style.line_rule is None and para_style.line_height > 1.0:
+                base_char = _char_style(
+                    CharStyle(
+                        font_family="Times New Roman, serif",
+                        font_size_px=16.0,
+                        bold=False,
+                        italic=False,
+                        underline=False,
+                        strikethrough=False,
+                        color="#000000",
+                    ),
+                    resolved.text,
+                    font_faces=state.font_faces,
+                )
+                extra_leading_px = (para_style.line_height - 1.0) * (
+                    base_char.font_size_px * 1.15
+                )
+            return (
+                replace(
+                    mapped_objects[0],
+                    space_before_px=para_style.space_before_px,
+                    space_after_px=para_style.space_after_px + extra_leading_px,
+                ),
+            )
+        return tuple(mapped_objects)
+    anchor_paragraph = _paragraph(
+        node,
+        ns,
+        state,
+        ignore_drawings=True,
+        allow_inline_images=True,
+    )
+    leading_anchored = [
+        block
+        for block in mapped_objects
+        if isinstance(block, (ImageBlock, ShapeBlock))
+        and block.anchor is not None
+        and block.anchor.rel_from_h != "character"
+        and block.anchor.rel_from_v == "paragraph"
+    ]
+    trailing_objects = [
+        block for block in mapped_objects if block not in leading_anchored
+    ]
+    return (*leading_anchored, anchor_paragraph, *trailing_objects)
+
+
+def _in_flow_custom_shape(
+    shape: XmlNode,
+    ns: dict[str, str],
+    state: _ImportState,
+) -> tuple[ShapeBlock, bool] | None:
+    """Import an as-character rectangular custom shape as an in-flow block."""
+    if _attr(shape, _TEXT, "anchor-type", ns) != "as-char":
+        return None
+
+    width = _length(_attr(shape, _SVG, "width", ns))
+    height = _length(_attr(shape, _SVG, "height", ns))
+    if (
+        width is None
+        or height is None
+        or not math.isfinite(width)
+        or not math.isfinite(height)
+        or width <= 0
+        or height <= 0
+    ):
+        return None
+
+    paragraphs: list[XmlNode] = []
+    geometry_nodes: list[XmlNode] = []
+    for child in shape.children:
+        if isinstance(child, str):
+            if child.strip():
+                return None
+        elif _is(child, _TEXT, "p", ns) or _is(child, _TEXT, "h", ns):
+            paragraphs.append(child)
+        elif _is(child, _DRAW, "enhanced-geometry", ns):
+            geometry_nodes.append(child)
+        else:
+            return None
+    if not paragraphs or len(geometry_nodes) != 1:
+        return None
+
+    geometry = geometry_nodes[0]
+    if _attr(geometry, _DRAW, "type", ns) != "ooxml-rect":
+        return None
+    if any(
+        not _is(child, _DRAW, "equation", ns)
+        for child in _elements(geometry.children)
+    ):
+        return None
+
+    graphic = _resolved_style(
+        _attr(shape, _DRAW, "style-name", ns), "graphic", state
+    ).graphic
+    fill: ShapeFillNone | ShapeFillSolid = ShapeFillNone()
+    stroke: ShapeStrokeNone | ShapeStrokeSolid = ShapeStrokeNone()
+    unsupported_formatting = False
+
+    fill_kind = graphic.get(f"{_DRAW}|fill")
+    fill_color = graphic.get(f"{_DRAW}|fill-color")
+    opacity = graphic.get(f"{_DRAW}|opacity")
+    if fill_kind == "solid":
+        if (
+            fill_color is not None
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", fill_color) is not None
+            and opacity in (None, "100%")
+        ):
+            fill = ShapeFillSolid(color=fill_color)
+        else:
+            unsupported_formatting = True
+    elif fill_kind not in (None, "none"):
+        unsupported_formatting = True
+
+    stroke_kind = graphic.get(f"{_DRAW}|stroke")
+    stroke_color = graphic.get(f"{_SVG}|stroke-color")
+    stroke_width = _length(graphic.get(f"{_SVG}|stroke-width"))
+    if stroke_kind == "solid":
+        if (
+            stroke_color is not None
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", stroke_color) is not None
+            and stroke_width is not None
+            and math.isfinite(stroke_width)
+            and stroke_width > 0
+        ):
+            stroke = ShapeStrokeSolid(
+                color=stroke_color,
+                width_pt=stroke_width * 0.75,
+            )
+        else:
+            unsupported_formatting = True
+    elif stroke_kind not in (None, "none"):
+        unsupported_formatting = True
+
+    insets, invalid_padding = _text_frame_insets(graphic)
+    unsupported_formatting |= invalid_padding
+
+    vertical_align_raw = graphic.get(f"{_DRAW}|textarea-vertical-align")
+    vertical_anchor_map: dict[str | None, Literal["t", "ctr", "b"]] = {
+        None: "ctr",
+        "top": "t",
+        "middle": "ctr",
+        "bottom": "b",
+    }
+    if vertical_align_raw in vertical_anchor_map:
+        vertical_anchor = vertical_anchor_map[vertical_align_raw]
+    else:
+        vertical_anchor = "ctr"
+        unsupported_formatting = True
+
+    wrap_option = graphic.get(f"{_FO}|wrap-option")
+    if wrap_option in (None, "wrap"):
+        wrap_none = False
+    elif wrap_option == "no-wrap":
+        wrap_none = True
+    else:
+        wrap_none = False
+        unsupported_formatting = True
+
+    supported_graphic_properties = {
+        f"{_DRAW}|fill",
+        f"{_DRAW}|fill-color",
+        f"{_DRAW}|opacity",
+        f"{_DRAW}|stroke",
+        f"{_SVG}|stroke-color",
+        f"{_SVG}|stroke-width",
+        f"{_DRAW}|textarea-vertical-align",
+        f"{_FO}|wrap-option",
+        f"{_FO}|padding",
+        f"{_FO}|padding-left",
+        f"{_FO}|padding-right",
+        f"{_FO}|padding-top",
+        f"{_FO}|padding-bottom",
+    }
+    unsupported_formatting |= bool(
+        graphic.keys() - supported_graphic_properties
+    )
+    allowed_shape_properties = frozenset(
+        (
+            f"{_TEXT}|anchor-type",
+            f"{_DRAW}|name",
+            f"{_DRAW}|style-name",
+            f"{_DRAW}|text-style-name",
+            f"{_DRAW}|z-index",
+            f"{_SVG}|width",
+            f"{_SVG}|height",
+        )
+    )
+    unsupported_formatting |= not _only_known_attributes(
+        shape, ns, allowed_shape_properties
+    )
+    unsupported_formatting |= not _only_known_attributes(
+        geometry,
+        ns,
+        frozenset(
+            (
+                f"{_DRAW}|mirror-horizontal",
+                f"{_DRAW}|mirror-vertical",
+                f"{_DRAW}|glue-points",
+                f"{_DRAW}|text-areas",
+                f"{_DRAW}|type",
+                f"{_DRAW}|enhanced-path",
+                f"{_SVG}|viewBox",
+            )
+        ),
+    )
+    unsupported_formatting |= any(
+        not _only_known_attributes(
+            child, ns, frozenset((f"{_DRAW}|name", f"{_DRAW}|formula"))
+        )
+        for child in _elements(geometry.children)
+    )
+
+    body = tuple(_paragraph(paragraph, ns, state) for paragraph in paragraphs)
+    return (
+        ShapeBlock(
+            id=state.next_id("shape"),
+            revision=0,
+            geometry=ShapeGeometry("rect"),
+            width_px=width,
+            height_px=height,
+            align="left",
+            fill=fill,
+            stroke=stroke,
+            text=ShapeTextBody(
+                body,
+                vertical_anchor=vertical_anchor,
+                insets_px=insets,
+                wrap_none=wrap_none,
+            ),
+        ),
+        unsupported_formatting,
+    )
+
+
+def _math_object_block(
+    frame: XmlNode, ns: dict[str, str], state: _ImportState
+) -> EquationBlock | None:
+    """Map a frame's embedded MathML object, leaving its visual fallback unused."""
+    objects = [
+        child
+        for child in _elements(frame.children)
+        if _is(child, _DRAW, "object", ns)
+    ]
+    if len(objects) != 1:
+        return None
+    equation = state.flat_math_objects.get(id(objects[0]))
+    if equation is None:
+        href = _attr(objects[0], _XLINK, "href", ns)
+        path = None if href is None else _safe_math_object_path(href)
+        equation = None if path is None else state.math_objects.get(path)
+    if equation is None:
+        return None
+    return EquationBlock(
+        id=state.next_id("equation"),
+        revision=0,
+        equation=equation,
+    )
