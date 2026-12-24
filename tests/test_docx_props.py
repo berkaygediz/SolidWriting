@@ -490,13 +490,12 @@ def test_a_bag_signature_ignores_attribute_order_so_equal_bags_share_one_decode(
 
 def test_a_bag_signature_keeps_every_part_in_its_own_slot():
     """A delimiter byte inside a value cannot be read back as structure"""
-    # The owned reader keeps control characters in attribute values, so a
-    # signature that joined its parts with a delimiter could split a value and
-    # read the tail as a tag, a key or a sibling. The flat signature stores each
-    # part as its own tuple element, so the value stays whole.
-    sig = _bag_sig(_r_pr('<w:u w:val="a\x03b"/>'))
-    assert "a\x03b" in sig
+    # A valid non-ASCII character in an attribute value cannot be mistaken for
+    # structure. The flat signature stores each part as its own tuple element,
+    # so the value stays whole.
+    sig = _bag_sig(_r_pr('<w:u w:val="a\u2028b"/>'))
+    assert "a\u2028b" in sig
     assert "a" not in sig
-    assert "\x03b" not in sig
+    assert "\u2028b" not in sig
     # A tag name and a value spelling that name are different content.
     assert _bag_sig(_r_pr('<w:u w:val="w:i"/>')) != _bag_sig(_r_pr('<w:i w:val="w:i"/>'))

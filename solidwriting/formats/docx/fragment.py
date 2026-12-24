@@ -7,22 +7,15 @@ lists and the rest decode exactly as they would from a real file."""
 
 from __future__ import annotations
 
-import io
 import re
-import zipfile
+
+from unified_libs.opc.content_types_writer import CT, content_types_xml
+from unified_libs.opc.zip_sync import zip_sync
 
 from solidwriting.formats.docx.pipeline import run_import
 from solidwriting.model.document import Block
 
 __all__ = ["parse_ooxml_fragment", "wrap_document_xml"]
-
-CONTENT_TYPES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-<Default Extension="xml" ContentType="application/xml"/>
-<Override PartName="/word/document.xml" \
-ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-</Types>"""
 
 WML_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -44,8 +37,10 @@ def wrap_document_xml(ooxml: str) -> str:
 
 def parse_ooxml_fragment(ooxml: str) -> tuple[Block, ...]:
     """Builds a two-part docx in memory and hands it to the full import pipeline."""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("[Content_Types].xml", CONTENT_TYPES)
-        zf.writestr("word/document.xml", wrap_document_xml(ooxml))
-    return run_import(buf.getvalue()).doc.blocks
+    parts = {
+        "[Content_Types].xml": content_types_xml(
+            [("/word/document.xml", CT["document"])], []
+        ).encode("utf-8"),
+        "word/document.xml": wrap_document_xml(ooxml).encode("utf-8"),
+    }
+    return run_import(zip_sync(parts)).doc.blocks

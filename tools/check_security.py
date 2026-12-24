@@ -75,6 +75,8 @@ SKIP_PATH_PREFIXES: tuple[tuple[str, ...], ...] = (
     ("docs", "archive"),
     ("tools", "fixtures"),
     ("packaging", "android", "licenses"),
+    ("packaging", "web", "site"),
+    ("packaging", "web", ".cache"),
     ("solidwriting", "assets", "fonts"),
     ("solidwriting-web", "dist"),
     ("solidwriting-web", "vendor"),
@@ -83,6 +85,9 @@ SKIP_PATH_PREFIXES: tuple[tuple[str, ...], ...] = (
 GENERATED_SKIP_PATHS = frozenset(
     {
         "unified_libs/hyphenation/hyph_data.py",
+        "unified_libs/math/layout/stix_ink_data.py",
+        "unified_libs/textprep/_unicode/_segdata.py",
+        "unified_libs/unicode_text/_segdata.py",
     }
 )
 

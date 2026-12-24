@@ -12,6 +12,7 @@ from tools.check_hygiene import HygieneConfig, check_hygiene, write_baseline
 from tools.check_hygiene import main as hygiene_main
 from tools.check_licenses import OFFICIAL_COPYRIGHT, check_licenses
 from tools.check_licenses import main as licenses_main
+from tools.check_security import scan_paths as security_scan_paths
 
 
 def _write(path: Path, text: str) -> None:
@@ -291,14 +292,40 @@ def test_check_hygiene_excludes_archive_generated_and_vendor(tmp_path: Path) -> 
     foreign = "no " + "longer legacy"
     _write(tmp_path / "docs" / "archive" / "old.py", "# " + foreign + "\n")
     _write(tmp_path / "solidwriting" / "__pycache__" / "dirty.py", "# " + foreign + "\n")
-    _write(
-        tmp_path / "unified_libs" / "hyphenation" / "hyph_data.py",
-        "# " + foreign + "\n",
-    )
+    _write(tmp_path / "packaging" / "web" / "site" / "generated.py", "# " + foreign + "\n")
+    _write(tmp_path / "packaging" / "web" / ".cache" / "cached.py", "# " + foreign + "\n")
+    for rel in (
+        "unified_libs/hyphenation/hyph_data.py",
+        "unified_libs/unicode_text/_segdata.py",
+        "unified_libs/textprep/_unicode/_segdata.py",
+        "unified_libs/math/layout/stix_ink_data.py",
+    ):
+        _write(tmp_path / rel, "# " + foreign + "\n")
     _write(tmp_path / "solidwriting" / "clean.py", _header("value = 1\n"))
     report = check_hygiene(tmp_path)
     assert report.ok, [issue.format() for issue in report.issues]
     assert report.files_scanned == 1
+
+
+def test_check_security_excludes_generated_web_and_unified_libs_paths(
+    tmp_path: Path,
+) -> None:
+    bad = "value = eval('1')\n"
+    _write(tmp_path / "solidwriting" / "clean.py", "value = 1\n")
+    _write(tmp_path / "packaging" / "web" / "site" / "generated.py", bad)
+    _write(tmp_path / "packaging" / "web" / ".cache" / "cached.py", bad)
+    for rel in (
+        "unified_libs/hyphenation/hyph_data.py",
+        "unified_libs/unicode_text/_segdata.py",
+        "unified_libs/textprep/_unicode/_segdata.py",
+        "unified_libs/math/layout/stix_ink_data.py",
+    ):
+        _write(tmp_path / rel, bad)
+    findings, files_scanned = security_scan_paths(
+        tmp_path, ["solidwriting", "packaging", "unified_libs"]
+    )
+    assert findings == []
+    assert files_scanned == 1
 
 
 def test_check_hygiene_ignores_globs_and_inline_division(tmp_path: Path) -> None:

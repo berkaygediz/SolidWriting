@@ -31,8 +31,9 @@ fixtures; their names and paths are not recorded in active documentation.
   scanner (pure-Python fallback). Streaming body/zip paths bound memory for large documents;
   output-neutral memoization reduces repeated property-bag decoding and allocation.
   Regression tests: `tests/test_docx_body_stream.py`, `tests/test_docx_zip_stream.py`,
-  `unified_libs/xml/tests/test_io_xml_fastparse.py`, `tests/test_native_body_scanner.py`,
-  and XML reader tests.
+  `tests/test_native_body_scanner.py`, and XML reader tests; the XML fast-parse and
+  extracted library tests (`xml`, `msdoc`, `ooxml`, `opc`) live under
+  `../../unified-libs/tests/`.
 - **Layout:** three-tier incremental pagination with page-shifted convergence and progressive
   publishing of pending trees; measurement contexts are swappable and cache-safe.
   Profiling and invariant tests live under `tests/test_engine*.py`,

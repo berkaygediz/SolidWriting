@@ -86,6 +86,26 @@ REQUIRED_PYJNIUS_PURE_FILES = (
     "jnius_config/__init__.py",
     "jnius_config/env.py",
 )
+UNIFIED_LIBS_ROOT_PACKAGES = (
+    "unicode_text",
+    "xml",
+    "cfb",
+    "odttf",
+    "ooxml_crypto",
+    "table_formula",
+    "hyphenation",
+    "textprep",
+    "math",
+    "msdoc",
+    "ooxml",
+    "opc",
+)
+REQUIRED_UNIFIED_LIBS_FILES = (
+    "__init__.py",
+    *(f"{package}/__init__.py" for package in UNIFIED_LIBS_ROOT_PACKAGES),
+    "xml/nodes.py",
+    "ooxml/wml/__init__.py",
+)
 
 LEGAL_ROOT_FILES = (
     "LICENSE",
@@ -1389,14 +1409,29 @@ def generate_manifest_xml(
     return text
 
 
+def _validate_unified_libs_root(unified_root: Path) -> None:
+    missing = [
+        rel
+        for rel in REQUIRED_UNIFIED_LIBS_FILES
+        if not (unified_root / rel).is_file()
+    ]
+    if missing:
+        raise RuntimeError(
+            f"unified_libs package at {unified_root} is missing required files: "
+            + ", ".join(missing)
+        )
+
+
 def _resolve_unified_libs_root(repo_root: Path) -> Path:
     sibling = repo_root.parent / "unified-libs" / "src" / "unified_libs"
-    if (sibling / "__init__.py").is_file():
+    if sibling.is_dir():
+        _validate_unified_libs_root(sibling)
         return sibling
     spec = importlib.util.find_spec("unified_libs")
     if spec is not None and spec.submodule_search_locations:
         root = Path(next(iter(spec.submodule_search_locations)))
-        if (root / "__init__.py").is_file():
+        if root.is_dir():
+            _validate_unified_libs_root(root)
             return root
     raise RuntimeError(
         "unified_libs package not found; clone unified-libs beside SolidWriting "
@@ -1412,6 +1447,7 @@ def package_solidwriting_zip(
 ) -> None:
     """Create ``solidwriting_app.zip`` containing pure Python sources + packaged assets."""
     src_pkg = repo_root / "solidwriting"
+    unified_root = _resolve_unified_libs_root(repo_root)
     dest_zip.parent.mkdir(parents=True, exist_ok=True)
     skip_suffixes = {".pyc", ".pyo", ".pyd", ".so", ".dll", ".exe", ".lib", ".c"}
     skip_dirs = {"__pycache__", "tests", "tools"}
@@ -1427,7 +1463,6 @@ def package_solidwriting_zip(
             data = path.read_bytes()
             zf.writestr(_zip_entry(arc, data), data)
             written.add(arc)
-        unified_root = _resolve_unified_libs_root(repo_root)
         for path in sorted(unified_root.rglob("*")):
             if not path.is_file():
                 continue

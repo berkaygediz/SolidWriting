@@ -14,9 +14,13 @@ describes the supported paths and the main fidelity limits.
 
 ## Shared libraries
 
-Document parsing uses the `unified_libs` XML, text, Unicode, and math modules
-from the sibling `unified-libs` repository. The formula parser used by
-recalculation is specified in that repository's clean-room table formula
+Document parsing uses the `unified_libs` XML (including its shared node query
+helpers), text, Unicode, and math modules from the sibling `unified-libs`
+repository. Neutral binary Word parsing, OOXML units/schema/theme helpers,
+WordprocessingML IR/decoders, and OPC package plumbing live there as `msdoc`,
+`ooxml`, and `opc`; SolidWriting
+keeps the model-mapping adapters and export pipelines. The formula parser used
+by recalculation is specified in that repository's clean-room table formula
 specification.
 
 ## Fidelity testing

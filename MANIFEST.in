@@ -6,4 +6,4 @@ include COPYING
 include COPYING.LESSER
 include LICENSE.PYTHON
 include README.md
-recursive-include solidwriting/io/export_pdf/fonts *.ttf *-LICENSE.txt
+recursive-include solidwriting/assets/fonts *.ttf *-LICENSE.txt

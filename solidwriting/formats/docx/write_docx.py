@@ -12,6 +12,8 @@ from dataclasses import replace
 from tempfile import mkstemp
 from typing import Literal
 
+from unified_libs.opc.zip_sync import _ZIP_EPOCH
+
 from solidwriting.formats.docx.comments_xml import comments_xml
 from solidwriting.formats.docx.content_types_writer import CT, content_types_xml
 from solidwriting.formats.docx.docprops import core_properties_xml, valid_custom_properties
@@ -51,7 +53,6 @@ __all__ = [
     "write_docx_to_path",
 ]
 
-_ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
 _MEDIA_PREFIX = "word/media/"
 _DOCM_MACRO_WARNING = (
     "VBA macros are not supported and were stripped; "
