@@ -97,7 +97,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Berkay Gediz
 Depends: libc6 (>= 2.31), libstdc++6, libxcb1, libgl1, libegl1, libfontconfig1, libxkbcommon0
-Description: Local-first cross-platform word processor
+Description: Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.
  SolidWriting opens .docx, .doc, .docm, .odt, .ott, .fodt, .rtf, .md and .html documents and exports
  DOCX, DOCM, ODT/OTT/FODT, RTF, Markdown, HTML and PDF using a native Qt canvas.
 EOF

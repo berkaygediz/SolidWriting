@@ -5,12 +5,13 @@
 # installed from branding/icon.svg and branding/icon.png.
 name: solidwriting
 base: core24
-version: "2.0.0"
-summary: Local-first cross-platform word processor
+version: "2.1.0"
+summary: Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.
 description: |
-  SolidWriting is a native Qt word processor that opens .docx, .doc, .docm, .odt, .ott
-  and .fodt, .rtf, .md and .html documents and exports DOCX, DOCM, ODT/OTT/FODT, RTF,
-  Markdown, HTML and PDF locally with no telemetry or automatic network requests.
+  SolidWriting is a local-first desktop and mobile word processor built with Python and PySide6 that opens
+  DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown and HTML documents and exports DOCX, DOCM, ODT/OTT/FODT, RTF,
+  Markdown, HTML and PDF through a deterministic Qt canvas layout. It runs locally with no telemetry or
+  automatic network requests.
 
 grade: stable
 confinement: strict

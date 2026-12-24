@@ -66,7 +66,7 @@ used.
 
     python solidwriting-web/build_wheel.py --output-dir solidwriting-web/dist
     python packaging/web/stage_pyodide.py \
-      --wheel solidwriting-web/dist/solidwriting_web-2.0.0-py3-none-any.whl
+      --wheel solidwriting-web/dist/solidwriting_web-2.1.0-py3-none-any.whl
 
 `stage_pyodide.py` lives in `packaging/web/stage_pyodide.py`; see
 `packaging/web/README.md` and `vendor/README.md` for pinned versions, hashes,

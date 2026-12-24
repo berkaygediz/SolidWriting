@@ -45,7 +45,7 @@ def test_release_contract_msix_manifest_schema_and_gate_fields() -> None:
     assert identity.attrib == {
         "Name": PLACEHOLDER_VALUES["identity_name"],
         "Publisher": PLACEHOLDER_VALUES["publisher"],
-        "Version": "2.0.0.0",
+        "Version": "2.1.0.0",
         "ProcessorArchitecture": "x64",
     }
     assert root.findtext("f:Properties/f:DisplayName", namespaces=ns) == "SolidWriting"
@@ -113,7 +113,7 @@ def test_release_contract_installer_specs_single_canonical_and_gated() -> None:
     assert not root_iss.exists()
     iss_path = REPO_ROOT / "packaging/desktop/windows/solidwriting.iss"
     text = iss_path.read_text(encoding="utf-8")
-    assert '#define MyAppVersion "2.0.0"' in text
+    assert '#define MyAppVersion "2.1.0"' in text
     assert '#define MyAppPublisher "Berkay Gediz"' in text
     assert "LicenseFile={#RepoRoot}\\LICENSE" in text
     assert "InfoAfterFile={#RepoRoot}\\NOTICE" in text

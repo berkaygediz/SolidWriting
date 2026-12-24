@@ -237,7 +237,10 @@ STRINGS: dict[str, str] = {
     ),
     "Description": "Ibisobanuro",
     "Design": "Imyubakire",
-    "Desktop and mobile word processor.": "Porogaramu y'inyandiko kuri mudasobwa na telefoni.",
+    (
+        "Local-first desktop and mobile word processor for DOCX, ODT, RTF, "
+        "Markdown, HTML and PDF."
+    ): "Porogaramu y'inyandiko kuri mudasobwa na telefoni.",
     (
         "Deterministic pure-Python layout and pagination with font metrics read from Qt and"
         " "

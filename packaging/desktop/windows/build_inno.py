@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Compile the unsigned 2.0.0 Inno Setup installer with a checked ISCC.
+"""Compile the unsigned 2.1.0 Inno Setup installer with a checked ISCC.
 
 Inno Setup 7.1.1 is the release toolchain baseline (A35 non-Store lane is
 unsigned). The script locates ISCC, verifies its version, validates the

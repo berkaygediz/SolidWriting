@@ -1,7 +1,7 @@
 # Performance
 
 This document summarizes the measured performance discipline and active capacity decisions for
-SolidWriting 2.0.0. Detailed dated measurements and earlier work-item ledgers are excluded
+SolidWriting 2.1.0. Detailed dated measurements and earlier work-item ledgers are excluded
 from the public release tree and are not active guidance, so active documentation does not
 retain stale or duplicated claims. Historical measurements used private local stress
 fixtures; their names and paths are not recorded in active documentation.
@@ -121,13 +121,13 @@ The absolute budgets apply only to fixed reference hardware and remain report da
 pytest failures.
 
 
-## Comparative DOCX & Extreme-Scale Benchmark (2.0.0)
+## Comparative DOCX & Extreme-Scale Benchmark (2.1.0)
 
-Controlled isolated-subprocess measurements using SolidWriting 2.0.0's production font-backed `PdfMeasureContext` (`run_import` + `LayoutEngine.layout_progressive` + `run_export("pdf")`) against Reference Writer A (`16.0.17932`) and Reference Writer B (`26.8.3`). Memory figures report real OS `PeakWorkingSetSize` (`MiB`), not Python `tracemalloc`.
+Controlled isolated-subprocess measurements using SolidWriting 2.1.0's production font-backed `PdfMeasureContext` (`run_import` + `LayoutEngine.layout_progressive` + `run_export("pdf")`) against Reference Writer A (`16.0.17932`) and Reference Writer B (`26.8.3`). Memory figures report real OS `PeakWorkingSetSize` (`MiB`), not Python `tracemalloc`.
 
 ### Real-World Specification & Large-Corpus Scaling
 
-| Workload | SolidWriting 2.0.0 (Open+Layout / PDF / Peak OS RSS) | Reference Writer A (Open+Layout / PDF / Peak OS RSS) | Reference Writer B (Headless CLI / Peak OS RSS) |
+| Workload | SolidWriting 2.1.0 (Open+Layout / PDF / Peak OS RSS) | Reference Writer A (Open+Layout / PDF / Peak OS RSS) | Reference Writer B (Headless CLI / Peak OS RSS) |
 | --- | --- | --- | --- |
 | OASIS ODF 1.3 Part 3 Schema (`0.86 MB`, 735 p.) | **`10.59 s`** / **`17.02 s`** (`5.73 MB` PDF, **735 p.**) / **`295.8 MiB`** (`502.1 MiB` w/ PDF) | `29.21 s` / `82.11 s` (`14.83 MB` PDF, 735 p.) / `416.0 MiB` | `18.98 s` combined (`14.03 MB` PDF, 688 p.) / `649.1 MiB` |
 | Multi-thousand-page corpus (`~13.2k p.`, `192k` blocks) | **`33.97 s`** (`716.3 p/s`, 13,224 p.) / **`830.8 MiB`** (`252.3 MiB` model) | `80.51 s` (12,191 p.) / `1,565.1 MiB` | Timeout (`>180 s`) / `956.1 MiB` |
@@ -145,7 +145,7 @@ Scaling the 735-page OASIS specification structure with unique block IDs in isol
 | `650,000` pages (`884×`) | `16,381,404` | `3,395.1 MiB` (`3.32 GB`) | `5.23` |
 | **`1,000,335` pages (`1,361×`)** | **`25,220,691`** | **`5,091.8 MiB` (`4.97 GB`)** | **`5.09`** |
 
-### Progressive Layout Memory Guard (2.0.0)
+### Progressive Layout Memory Guard (2.1.0)
 
 A cold progressive layout pass now leaves per-block touched tracking disabled until a previous pass has populated layout caches, so an initial full-document pass does not build a throwaway set proportional to the block count. Two derived documents were run through `layout_progressive(slice_s=0.05)` in isolated subprocesses with a 0.9 GiB free-RAM guard; both stopped at the guard before completing:
 

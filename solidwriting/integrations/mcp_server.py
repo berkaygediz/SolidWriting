@@ -380,7 +380,7 @@ class McpServer:
                 "result": {
                     "protocolVersion": MCP_PROTOCOL_VERSION,
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": "solidwriting-mcp", "version": "2.0.0"},
+                    "serverInfo": {"name": "solidwriting-mcp", "version": "2.1.0"},
                 },
             }
 

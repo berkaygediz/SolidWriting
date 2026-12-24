@@ -1,7 +1,7 @@
 [project]
 name = "solidwriting"
 dynamic = ["version"]
-description = "A native Qt word processor with a canvas document model."
+description = "Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "COPYING", "COPYING.LESSER", "LICENSE.PYTHON"]

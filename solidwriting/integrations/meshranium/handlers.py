@@ -714,7 +714,7 @@ def dispatch_envelope(
             try:
                 app_version = version("solidwriting")
             except PackageNotFoundError:
-                app_version = "2.0.0"
+                app_version = "2.1.0"
             title_fn = getattr(bridge, "active_document_title", None)
             stats_fn = getattr(bridge, "active_document_stats", None)
             default_pipe = PIPE_NAME_WINDOWS if sys.platform == "win32" else PIPE_NAME_UNIX

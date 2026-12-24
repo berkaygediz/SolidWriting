@@ -1,6 +1,6 @@
 # Privacy Policy
 
-SolidWriting is a local-first desktop application. It does not create an account,
+SolidWriting is a local-first desktop and mobile word processor. It does not create an account,
 display advertising, or operate a telemetry service.
 
 ## Data handling

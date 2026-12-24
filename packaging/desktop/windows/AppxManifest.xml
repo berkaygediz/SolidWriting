@@ -15,12 +15,12 @@
   <Identity
     Name="YourPublisher.YourApp"
     Publisher="CN=YOUR-PUBLISHER-ID"
-    Version="2.0.0.0"
+    Version="2.1.0.0"
     ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>SolidWriting</DisplayName>
     <PublisherDisplayName>Your Publisher</PublisherDisplayName>
-    <Description>Local-first word processor: DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown, HTML, PDF.</Description>
+    <Description>Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -38,7 +38,7 @@
       uap10:RuntimeBehavior="win32App">
       <uap:VisualElements
         DisplayName="SolidWriting"
-        Description="Local-first word processor for DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown, HTML and PDF."
+        Description="Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF."
         BackgroundColor="#1E3A5F"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

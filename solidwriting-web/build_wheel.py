@@ -268,7 +268,8 @@ def build_core_wheel(repo_root: Path, output_dir: Path) -> Path:
             "Metadata-Version: 2.4",
             f"Name: {PACKAGE_NAME}",
             f"Version: {version}",
-            "Summary: SolidWriting pure-Python core (WASM / Pyodide edition)",
+            "Summary: Local-first desktop and mobile word processor for DOCX, ODT, RTF, "
+            "Markdown, HTML and PDF.",
             "License-Expression: Apache-2.0",
             f"Requires-Python: >={MIN_PYTHON_VERSION}",
             "Provides-Extra: pdf",

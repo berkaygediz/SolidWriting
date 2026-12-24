@@ -198,7 +198,7 @@ family name does not use the Reserved Font Name `Source`. See `the project licen
 ### Additional SIL OFL 1.1 font license records
 
 The following font families are recorded here for license and provenance
-completeness. They are not bundled in the current 2.0.0
+completeness. They are not bundled in the current 2.1.0
 repository payload (`solidwriting/assets/fonts/` contains only the
 families listed in the table above). The full SIL Open Font License v1.1 text
 reproduced at the start of this section applies to each record.
@@ -467,7 +467,7 @@ distribution; no third-party document is included in public releases.
 
 ## 8. Bootstrap Icons (MIT license record)
 
-Bootstrap Icons is not bundled in the current 2.0.0 repository payload;
+Bootstrap Icons is not bundled in the current 2.1.0 repository payload;
 SolidWriting's own icons are original inline SVG assets in
 `solidwriting/ui/icons.py` and `branding/icon.svg`. The following MIT notice is
 recorded here (decision A12b) so the terms accompany any use of Bootstrap Icons

@@ -1,11 +1,11 @@
 # UI and UX Specification
 
-SolidWriting is a document-first desktop application with a compact mobile shell
-for touch screens.
+SolidWriting is a local-first desktop and mobile word processor with a
+document-first desktop UI and a compact mobile shell for touch screens.
 
 ## Workspace themes
 
-Seven palettes ship in 2.0.0: Light, Dark, High Contrast, Frutiger Aero, Classic
+Seven palettes ship in 2.1.0: Light, Dark, High Contrast, Frutiger Aero, Classic
 98, Luna, and Aqua. Every theme defines the same semantic tokens, including
 surface, text, accent, border, and focus colors. Contrast tests verify readable
 combinations in each palette.

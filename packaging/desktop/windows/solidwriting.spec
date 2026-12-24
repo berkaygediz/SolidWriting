@@ -4,7 +4,7 @@
 Version metadata (A26) is read from the root ``VERSION`` file. The canonical
 frozen output is ``dist/SolidWriting/SolidWriting.exe`` with the six root legal
 files, ``VERSION`` and the Qt LGPL source offer staged beside the executable;
-fonts ship as 29 TTF + 11 license files. 2.0.0 non-Store artifacts are
+fonts ship as 29 TTF + 11 license files. 2.1.0 non-Store artifacts are
 unsigned (A35).
 """
 
@@ -56,7 +56,10 @@ version_file.write_text(
         '040904B0',
         [
           StringStruct('CompanyName', 'Berkay Gediz'),
-          StringStruct('FileDescription', 'SolidWriting word processor'),
+          StringStruct(
+              'FileDescription',
+              'Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.',
+          ),
           StringStruct('FileVersion', %r),
           StringStruct('InternalName', 'SolidWriting'),
           StringStruct('LegalCopyright', 'Copyright 2026 Berkay Gediz and SolidWriting contributors'),
