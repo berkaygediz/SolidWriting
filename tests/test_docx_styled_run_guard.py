@@ -151,7 +151,9 @@ def test_styled_run_guard_regression():
 
     props = replace(parser._EMPTY_RUN_PROPS, link_rel_id="rId1")
     out = []
-    with patch.object(parser, "decode_run_props", return_value=props):
+    from solidwriting.formats.docx._parser import runs as parser_runs
+
+    with patch.object(parser_runs, "decode_run_props", return_value=props):
         parser.parse_run(linked_run, out, _ctx(),
                          parser.FieldState(pageref_anchor="ignored", result_field_id=""))
     assert out[0].props is props
