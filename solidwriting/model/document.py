@@ -7,6 +7,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal
 
+from unified_libs.ooxml.shapes import (
+    PathClose,
+    PathCubicBezierTo,
+    PathLineTo,
+    PathMoveTo,
+    ShapePath,
+    ShapePathSegment,
+)
+
 from solidwriting.model.missing import MISSING, MissingType
 from solidwriting.model.units import pt_to_px
 from solidwriting.model.versioned_dict import VersionedDict
@@ -610,49 +619,6 @@ ShapePreset = Literal[
     "downArrow",
 ]
 ShapeDash = Literal["solid", "dash", "dot", "dashDot", "lgDash"]
-
-
-@dataclass(frozen=True, slots=True)
-class PathMoveTo:
-
-    x: float
-    y: float
-    type: Literal["moveTo"] = "moveTo"
-
-
-@dataclass(frozen=True, slots=True)
-class PathLineTo:
-
-    x: float
-    y: float
-    type: Literal["lineTo"] = "lineTo"
-
-
-@dataclass(frozen=True, slots=True)
-class PathCubicBezierTo:
-
-    x1: float
-    y1: float
-    x2: float
-    y2: float
-    x: float
-    y: float
-    type: Literal["cubicBezierTo"] = "cubicBezierTo"
-
-
-@dataclass(frozen=True, slots=True)
-class PathClose:
-
-    type: Literal["close"] = "close"
-
-
-ShapePathSegment = PathMoveTo | PathLineTo | PathCubicBezierTo | PathClose
-
-
-@dataclass(frozen=True, slots=True)
-class ShapePath:
-
-    segments: tuple[ShapePathSegment, ...]
 
 
 @dataclass(frozen=True, slots=True)

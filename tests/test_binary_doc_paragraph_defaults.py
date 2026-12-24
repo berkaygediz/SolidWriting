@@ -6,8 +6,10 @@ import struct
 from dataclasses import replace
 
 import pytest
+from unified_libs.msdoc.fkp import PapxRun
+from unified_libs.msdoc.piece import Piece
+from unified_libs.msdoc.sprm import SPRM_PDYAAFTER, SPRM_PDYALINE, parse_grpprl
 
-from solidwriting.formats.doc.fkp import PapxRun
 from solidwriting.formats.doc.importer import (
     _FcLookup,
     _Mint,
@@ -16,8 +18,6 @@ from solidwriting.formats.doc.importer import (
     _PieceLookup,
     _StyleCtx,
 )
-from solidwriting.formats.doc.piece import Piece
-from solidwriting.formats.doc.sprm import SPRM_PDYAAFTER, SPRM_PDYALINE, parse_grpprl
 from solidwriting.model.defaults import DEFAULT_PARA_STYLE
 from solidwriting.model.stylesheet import NamedStyle, Stylesheet, resolve_style
 

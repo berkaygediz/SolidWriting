@@ -5,8 +5,8 @@
 from __future__ import annotations
 
 from unified_libs.cfb import CfbEntry, CfbError, CfbFile
+from unified_libs.msdoc.errors import DocError, EncryptedDocError
 
-from solidwriting.formats.doc.errors import DocError, EncryptedDocError
 from solidwriting.formats.doc.importer import load_document
 
 __all__ = [

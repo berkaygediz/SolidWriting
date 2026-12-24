@@ -8,16 +8,16 @@ from dataclasses import replace
 from datetime import datetime
 
 from PySide6.QtWidgets import QApplication
-
-from solidwriting.formats.builder import DocumentBuilder
-from solidwriting.formats.doc.importer import _para_changes
-from solidwriting.formats.doc.sprm import (
+from unified_libs.msdoc.sprm import (
     SPRM_PFKEEP,
     SPRM_PFKEEPFOLLOW,
     SPRM_PFPAGEBREAKBEFORE,
     SPRM_PFWIDOWCONTROL,
     Prl,
 )
+
+from solidwriting.formats.builder import DocumentBuilder
+from solidwriting.formats.doc.importer import _para_changes
 from solidwriting.layout.engine import create_layout_engine
 from solidwriting.layout.layout_tree import LayoutTree
 from solidwriting.ui.bookmarks_dialog import BookmarksDialogOptions, show_bookmarks_dialog
