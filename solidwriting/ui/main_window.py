@@ -411,6 +411,7 @@ from solidwriting.ui.review_decorate import decorate
 from solidwriting.ui.ribbon import CustomizeRibbon
 from solidwriting.ui.ribbon_widgets import refresh_icons_deep
 from solidwriting.ui.scene import PaintView
+from solidwriting.ui.scroll_page_badge import ScrollPageBadge
 from solidwriting.ui.sdt_popup import SdtPopup, SdtPopupDeps
 from solidwriting.ui.shortcuts_cheatsheet import (
     ShortcutsCheatsheetHandle,
@@ -4873,6 +4874,15 @@ class EditorApp(QObject):
         self.view.page_provider = self._materialize_page
         self.view.setObjectName("sw-app")
         self._ruler_guide = _RulerGuideOverlay(self.view.viewport())
+        self._scroll_page_badge: ScrollPageBadge | None = ScrollPageBadge(
+            self.view.viewport(), theme_name
+        )
+        self._scrollbar_dragging = False
+        scrub_bar = self.view.verticalScrollBar()
+        scrub_bar.sliderPressed.connect(self._on_scrollbar_slider_pressed)
+        scrub_bar.sliderMoved.connect(self._on_scrollbar_slider_moved)
+        scrub_bar.sliderReleased.connect(self._hide_scroll_page_badge)
+        scrub_bar.valueChanged.connect(self._on_scrollbar_value_changed)
         main_layout.addWidget(self.view, 1)
         # Story mode otherwise looks like an unlabeled dashed line on the page.
         # Keep its controls in the editor pane, outside the document canvas.
@@ -7277,6 +7287,12 @@ class EditorApp(QObject):
             self.flash_status(f"{visible_warning} {message}", ms=12000)
         else:
             self.flash_status(message)
+        backstage = getattr(self, "_backstage", None)
+        if backstage is not None:
+            backstage.sync_document_state()
+            root_stack = getattr(self, "root_stack", None)
+            if root_stack is not None and root_stack.currentWidget() is backstage:
+                self.close_start_screen()
 
     # ------------------------------------------------------------------
     # Drag-and-drop document open
@@ -9568,14 +9584,53 @@ The print pipeline IS the PDF export - a real
 
     def _apply_scrollbar_theme(self, theme: ThemeName) -> None:
         """Keep canvas and ribbon scrollbars clearly visible in both themes."""
-        qss = scrollbar_stylesheet(theme)
+        large_handle = bool(getattr(self.platform_profile, "is_mobile", False))
+        self._scrollbar_large_handle = large_handle
+        canvas_qss = scrollbar_stylesheet(theme, large_handle=large_handle)
         for sb in (
             self.view.verticalScrollBar(),
             self.view.horizontalScrollBar(),
-            self.toolbar._bodies_scroll.horizontalScrollBar(),
         ):
             if sb is not None:
-                sb.setStyleSheet(qss)
+                sb.setStyleSheet(canvas_qss)
+        toolbar = getattr(self, "toolbar", None)
+        if toolbar is not None:
+            body_sb = toolbar._bodies_scroll.horizontalScrollBar()
+            if body_sb is not None:
+                body_sb.setStyleSheet(scrollbar_stylesheet(theme))
+        badge = getattr(self, "_scroll_page_badge", None)
+        if badge is not None:
+            badge.apply_theme(theme)
+            if getattr(self, "_scrollbar_dragging", False):
+                self._refresh_scroll_page_badge()
+
+    def _refresh_scroll_page_badge(self) -> None:
+        badge = getattr(self, "_scroll_page_badge", None)
+        if badge is None:
+            return
+        badge.show_beside(
+            self._footer_text(),
+            self.view.verticalScrollBar(),
+            self.view.viewport(),
+        )
+
+    def _on_scrollbar_slider_pressed(self) -> None:
+        self._scrollbar_dragging = True
+        self._refresh_scroll_page_badge()
+
+    def _on_scrollbar_slider_moved(self, _value: int) -> None:
+        if getattr(self, "_scrollbar_dragging", False):
+            self._refresh_scroll_page_badge()
+
+    def _on_scrollbar_value_changed(self, _value: int) -> None:
+        if getattr(self, "_scrollbar_dragging", False):
+            self._refresh_scroll_page_badge()
+
+    def _hide_scroll_page_badge(self) -> None:
+        self._scrollbar_dragging = False
+        badge = getattr(self, "_scroll_page_badge", None)
+        if badge is not None:
+            badge.hide()
 
     def _commit_indent(self, which: Literal["left", "first", "right"], value: float) -> None:
         if self.readonly:
@@ -18900,6 +18955,10 @@ The print pipeline IS the PDF export - a real
             target = self._pre_phone_zoom
             self._pre_phone_zoom = None
             self.set_zoom(target)
+        if hasattr(self, "view") and hasattr(self, "toolbar"):
+            large_now = bool(self.platform_profile.is_mobile)
+            if getattr(self, "_scrollbar_large_handle", None) != large_now:
+                self._apply_scrollbar_theme(self.theme_name)
         self._reposition_side_overlays()
         return state
 
@@ -20130,6 +20189,11 @@ The print pipeline IS the PDF export - a real
         self._stop_open_progress()
         if self._link_card is not None:
             self._link_card.clear()  # no orphan tooltip window
+        badge = getattr(self, "_scroll_page_badge", None)
+        if badge is not None:
+            badge.hide()
+            badge.deleteLater()
+            self._scroll_page_badge = None
         if self._backstage_surface is not None:
             surf = self._backstage_surface
             self._backstage_surface = None

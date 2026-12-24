@@ -1360,6 +1360,66 @@ def test_no_document_startup_and_close_document_lifecycle(qapp: Any) -> None:
         editor.destroy()
 
 
+def test_open_file_from_start_screen_reveals_editor_and_syncs_document_actions(
+    qapp: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Browse from the Start Screen stays put on cancel and reveals the opened document."""
+    from e2e_helpers import mount_editor, wait_for_open
+    from PySide6.QtWidgets import QFileDialog
+
+    docx = REPO_ROOT / "tools" / "fixtures" / "docx" / "00_real_word_basic.docx"
+    answers = [("", ""), (str(docx), "")]
+
+    def fake_open(*_args: Any, **_kwargs: Any) -> tuple[str, str]:
+        return answers.pop(0)
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(fake_open))
+    editor = mount_editor(DocumentBuilder.create().build(), ribbon=True)
+    try:
+        editor.window.resize(1200, 760)
+        editor.window.show()
+        editor.enter_no_document_state()
+        bs = editor.open_start_screen(page="open").dialog
+        _flush(qapp)
+
+        assert editor.has_open_document() is False
+        for key in ("save", "save-as", "close", "print", "export", "info"):
+            assert bs._nav_buttons[key].isEnabled() is False, key
+
+        browse = bs._pages["open"].findChild(QPushButton, "sw-backstage-browse")
+        assert browse is not None
+
+        # Cancelling the picker leaves the user on the Open page with no document.
+        browse.click()
+        _flush(qapp)
+        assert editor.root_stack.currentWidget() is bs
+        assert bs._active_page == "open"
+        assert editor.has_open_document() is False
+
+        # Choosing a file opens it, closes the Start Screen and enables document actions.
+        browse.click()
+        assert wait_for_open(editor, qapp)
+        _flush(qapp)
+        assert editor.has_open_document() is True
+        assert editor.root_stack.currentWidget() is editor.editor_shell
+        assert editor._start_screen is None
+        assert editor.window.windowTitle() == "00_real_word_basic - SolidWriting"
+        assert editor._save_path == docx
+        for key in ("save", "save-as", "close", "print", "export", "info"):
+            assert bs._nav_buttons[key].isEnabled() is True, key
+
+        # Re-entering the Start Screen keeps the opened document's actions enabled.
+        bs = editor.open_start_screen(page="home").dialog
+        _flush(qapp)
+        for key in ("save", "save-as", "close", "print", "export", "info"):
+            assert bs._nav_buttons[key].isEnabled() is True, key
+        editor.close_start_screen()
+        _flush(qapp)
+    finally:
+        editor.destroy()
+        editor.window.hide()
+
+
 def test_about_contributors_virtualized_search_and_attribution_only(qapp: Any) -> None:
     from PySide6.QtWidgets import QListView
 
