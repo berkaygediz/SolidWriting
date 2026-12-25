@@ -158,6 +158,8 @@ def test_release_contract_linux_and_macos_desktop_metadata() -> None:
     assert cp["Desktop Entry"]["Exec"] == "solidwriting %F"
     assert cp["Desktop Entry"]["Icon"] == APP_ID
     assert "x-scheme-handler/meshranium" in cp["Desktop Entry"]["MimeType"]
+    desktop_lines = desktop_path.read_text(encoding="utf-8").splitlines()
+    assert all(not line.startswith(" ") for line in desktop_lines)
 
     mime_root = ET.fromstring((linux / "solidwriting-mime.xml").read_text(encoding="utf-8"))
     ns = {"m": "http://www.freedesktop.org/standards/shared-mime-info"}
