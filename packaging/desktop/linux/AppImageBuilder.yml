@@ -15,11 +15,13 @@ script:
   - cp LICENSE NOTICE THIRD_PARTY_NOTICES.md COPYING COPYING.LESSER
     LICENSE.PYTHON VERSION AppDir/usr/share/doc/solidwriting/
   - cp QT_LGPL_SOURCE_OFFER.md AppDir/usr/share/doc/solidwriting/
+AppDir:
+  app_info:
+    id: io.github.berkaygediz.solidwriting
+    name: SolidWriting
+    icon: io.github.berkaygediz.solidwriting
+    version: 2.1.0
+    exec: usr/bin/SolidWriting
 AppImage:
-  id: io.github.berkaygediz.solidwriting
-  name: SolidWriting
-  icon: io.github.berkaygediz.solidwriting
-  version: 2.1.0
-  exec: usr/bin/SolidWriting
   arch: x86_64
   file_name: SolidWriting-2.1.0-x86_64.AppImage

@@ -1,4 +1,10 @@
 app-id: io.github.berkaygediz.solidwriting
+# Payload staged by packaging/desktop/linux/build_flatpak.py mirrors the Snap
+# payload: opt/solidwriting contains the frozen bundle and LEGAL files
+# (LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, COPYING, COPYING.LESSER,
+# LICENSE.PYTHON, VERSION, QT_LGPL_SOURCE_OFFER.md, copyright), bin/solidwriting
+# is the launcher, and usr/share holds desktop/MIME/metainfo/doc files plus
+# icons installed from branding/icon.svg and branding/icon.png.
 runtime: org.kde.Platform
 runtime-version: '6.8'
 sdk: org.kde.Sdk
@@ -15,23 +21,16 @@ modules:
   - name: solidwriting
     buildsystem: simple
     build-commands:
-      # Python >=3.14 and PySide6-Essentials must be provided by the chosen runtime
-      # or the release gate image; verify the runtime Python version before building.
-      - python3 -m pip install --no-deps --no-build-isolation --prefix=/app .
-      - install -Dm644
-        packaging/desktop/linux/io.github.berkaygediz.solidwriting.desktop
-        /app/share/applications/io.github.berkaygediz.solidwriting.desktop
-      - install -Dm644 branding/icon.svg /app/share/icons/hicolor/scalable/apps/io.github.berkaygediz.solidwriting.svg
-      - install -Dm644 branding/icon.png /app/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidwriting.png
-      - install -Dm644
-        packaging/desktop/linux/io.github.berkaygediz.solidwriting.metainfo.xml
-        /app/share/metainfo/io.github.berkaygediz.solidwriting.metainfo.xml
-      - install -Dm644 packaging/desktop/linux/solidwriting-mime.xml /app/share/mime/packages/solidwriting-mime.xml
+      - install -d /app/opt/solidwriting /app/bin
+      - cp -a opt/solidwriting/. /app/opt/solidwriting/
+      - install -Dm755 bin/solidwriting /app/bin/solidwriting
+      - install -Dm644 usr/share/applications/io.github.berkaygediz.solidwriting.desktop /app/share/applications/io.github.berkaygediz.solidwriting.desktop
+      - install -Dm644 usr/share/icons/hicolor/scalable/apps/io.github.berkaygediz.solidwriting.svg /app/share/icons/hicolor/scalable/apps/io.github.berkaygediz.solidwriting.svg
+      - install -Dm644 usr/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidwriting.png /app/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidwriting.png
+      - install -Dm644 usr/share/mime/packages/solidwriting-mime.xml /app/share/mime/packages/solidwriting-mime.xml
+      - install -Dm644 usr/share/metainfo/io.github.berkaygediz.solidwriting.metainfo.xml /app/share/metainfo/io.github.berkaygediz.solidwriting.metainfo.xml
       - install -d /app/share/doc/solidwriting
-      - install -Dm644 packaging/desktop/linux/copyright /app/share/doc/solidwriting/copyright
-      - install -Dm644 LICENSE NOTICE THIRD_PARTY_NOTICES.md COPYING
-        COPYING.LESSER LICENSE.PYTHON VERSION /app/share/doc/solidwriting/
-      - install -Dm644 QT_LGPL_SOURCE_OFFER.md /app/share/doc/solidwriting/QT_LGPL_SOURCE_OFFER.md
+      - cp -a usr/share/doc/solidwriting/. /app/share/doc/solidwriting/
     sources:
       - type: dir
-        path: ../../..
+        path: payload

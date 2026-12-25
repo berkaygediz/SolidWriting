@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -684,7 +684,11 @@ def test_packaging_release_linux_external_channels_commands_and_staging(
 
     flatpak_runner = Runner(flatpak_handler)
     flatpak = linux_release.build_flatpak(
-        repo_root=repo, dist_dir=dist, version=VERSION, runner=flatpak_runner
+        repo_root=repo,
+        bundle=bundle,
+        dist_dir=dist,
+        version=VERSION,
+        runner=flatpak_runner,
     )
     assert flatpak.name == f"io.github.berkaygediz.solidwriting-{VERSION}-x86_64.flatpak"
     builder_command, _ = flatpak_runner.calls[0]
@@ -692,8 +696,90 @@ def test_packaging_release_linux_external_channels_commands_and_staging(
     assert builder_command[0] == "flatpak-builder"
     assert "--force-clean" in builder_command
     assert str(repo / "build" / "flatpak" / "build") in builder_command
+    flatpak_state = repo / "build" / "flatpak"
+    assert (flatpak_state / "manifest.yml").is_file()
+    assert (flatpak_state / "payload/opt/solidwriting/VERSION").is_file()
+    assert (flatpak_state / "payload/bin/solidwriting").is_file()
+    assert (flatpak_state / "payload/usr/share/doc/solidwriting/QT_LGPL_SOURCE_OFFER.md").is_file()
     assert bundle_command[:3] == ["flatpak", "build-bundle", "--arch=x86_64"]
     assert bundle_command[4] == str(flatpak.resolve())
+
+
+def test_packaging_release_appimage_recipe_schema_shape() -> None:
+    recipe = (REPO_ROOT / "packaging/desktop/linux/AppImageBuilder.yml").read_text(
+        encoding="utf-8"
+    )
+    assert recipe.startswith("version: 1\n")
+    appdir, appimage = recipe.split("\nAppDir:\n", 1)[1].split("\nAppImage:\n", 1)
+    assert "app_info:" in appdir
+    assert "id: io.github.berkaygediz.solidwriting" in appdir
+    assert "name: SolidWriting" in appdir
+    assert "icon: io.github.berkaygediz.solidwriting" in appdir
+    assert f"version: {VERSION}" in appdir
+    assert "exec: usr/bin/SolidWriting" in appdir
+    assert "arch: x86_64" in appimage
+    assert f"file_name: SolidWriting-{VERSION}-x86_64.AppImage" in appimage
+    appimage_keys = {
+        line.strip().split(":", 1)[0]
+        for line in appimage.splitlines()
+        if ":" in line
+    }
+    assert appimage_keys == {"arch", "file_name"}
+
+
+def test_packaging_release_android_pdf_cmake_flags_quote_spaces(
+    tmp_path: Path,
+) -> None:
+    module = _load_script(
+        "build_pdf_native_android_test_target",
+        "packaging/android/pdf_native/build_pdf_native_android.py",
+    )
+    source_dir = tmp_path / "Program Files (x86)" / "src"
+    work_root = tmp_path / "Program Files (x86)" / "work"
+    deps_prefix = work_root / "deps"
+    ndk_dir = tmp_path / "Program Files (x86)" / "Android" / "Sdk" / "ndk" / "30.0.16248370"
+    for directory in (source_dir, deps_prefix, ndk_dir):
+        directory.mkdir(parents=True)
+    entries = [(ndk_dir.parent.parent, "android-sdk")]
+    direct = module._prefix_maps(entries)
+    assert direct
+    assert all('"' not in flag for flag in direct)
+    escaped = module._prefix_maps(entries, quote_spaces=True)
+    assert escaped
+    assert all(
+        '-ffile-prefix-map="' in flag and flag.endswith('"=android-sdk')
+        for flag in escaped
+    )
+
+    captured: list[list[str]] = []
+
+    def fake_run(cmd: list[Any], **kwargs: Any) -> str:
+        captured.append([str(item) for item in cmd])
+        return ""
+
+    original_run_logged = module._run_logged
+    module._run_logged = fake_run
+    try:
+        module._cmake_build(
+            cmake_exe=Path("cmake"),
+            ninja_exe=Path("ninja"),
+            source_dir=source_dir,
+            build_dir=tmp_path / "build",
+            deps_prefix=deps_prefix,
+            work_root=work_root,
+            toolchain=tmp_path / "toolchain.cmake",
+            ndk_dir=ndk_dir,
+            abi=SimpleNamespace(abi="arm64-v8a"),
+            options=[],
+            log_path=tmp_path / "log.txt",
+            jobs=2,
+        )
+    finally:
+        module._run_logged = original_run_logged
+    configure = captured[0]
+    c_flags = next(item for item in configure if item.startswith("-DCMAKE_C_FLAGS="))
+    assert '-ffile-prefix-map="' in c_flags
+    assert '"=android-sdk' in c_flags
 
 
 def test_packaging_release_linux_manifests_and_macos_script_contract() -> None:
@@ -735,6 +821,9 @@ def test_packaging_release_linux_manifests_and_macos_script_contract() -> None:
     flatpak = (linux / "io.github.berkaygediz.solidwriting.yml").read_text(encoding="utf-8")
     assert "app-id: io.github.berkaygediz.solidwriting" in flatpak
     assert "/app/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidwriting.png" in flatpak
+    assert "cp -a opt/solidwriting/. /app/opt/solidwriting/" in flatpak
+    assert "path: payload" in flatpak
+    assert "pip install" not in flatpak
 
     macos = (REPO_ROOT / "packaging/desktop/macos/build_macos_dmg.sh").read_text(
         encoding="utf-8"

@@ -471,7 +471,14 @@ jobs:
       - build-macos
       - build-android
       - build-web-wheel
-    if: ${{ always() && needs.verify.result == 'success' && needs.build-windows-unsigned.result == 'success' }}
+    if: >-
+      ${{ always() &&
+      needs.verify.result == 'success' &&
+      needs.build-windows-unsigned.result == 'success' &&
+      needs.build-web-wheel.result == 'success' &&
+      (needs.build-linux.result == 'success' || needs.build-linux.result == 'skipped') &&
+      (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') &&
+      (needs.build-android.result == 'success' || needs.build-android.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment: release
     permissions:

@@ -134,7 +134,7 @@ def check_repository(root: Path = REPO_ROOT, tag: str | None = None) -> list[str
 
     try:
         appimage = _text(root, "packaging/desktop/linux/AppImageBuilder.yml")
-        match = re.search(r"^\s{2}version:\s*(\S+)\s*$", appimage, re.MULTILINE)
+        match = re.search(r"^\s+version:\s*(\S+)\s*$", appimage, re.MULTILINE)
         if match is None or match.group(1).strip("'\"") != version:
             errors.append("AppImageBuilder.yml version must be " + version)
     except ValueError as exc:

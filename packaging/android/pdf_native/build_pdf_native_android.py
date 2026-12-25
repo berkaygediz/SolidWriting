@@ -321,14 +321,21 @@ def _extract_target_zip(archive: Path, dest: Path, chaquopy_abi: str) -> tuple[P
     return include_dir, lib_dir
 
 
-def _prefix_maps(entries: Sequence[tuple[Path, str]]) -> list[str]:
+def _prefix_maps(
+    entries: Sequence[tuple[Path, str]],
+    *,
+    quote_spaces: bool = False,
+) -> list[str]:
     flags: list[str] = []
     for path, replacement in entries:
         if path.is_absolute() and path.exists():
             raw = str(path.resolve())
             variants = {raw, path.resolve().as_posix()}
             for variant in sorted(variants):
-                flags.append(f"{PREFIX_MAP}={variant}={replacement}")
+                rendered = variant
+                if quote_spaces and any(char.isspace() for char in variant):
+                    rendered = f'"{variant}"'
+                flags.append(f"{PREFIX_MAP}={rendered}={replacement}")
     return flags
 
 
@@ -395,7 +402,7 @@ def _cmake_build(
         (ndk_dir, "android-ndk"),
         (ndk_dir.parent.parent, "android-sdk"),
     ]
-    flags = ["-fPIC", "-O2", "-g0", *_prefix_maps(mappings)]
+    flags = ["-fPIC", "-O2", "-g0", *_prefix_maps(mappings, quote_spaces=True)]
     prefix = " ".join(flags)
     configure = [
         cmake_exe,

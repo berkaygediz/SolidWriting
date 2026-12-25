@@ -204,7 +204,7 @@ def build_appimage(
     if not recipe.is_file():
         raise PackagingError(f"missing AppImageBuilder recipe: {recipe}")
     recipe_text = recipe.read_text(encoding="utf-8")
-    match = re.search(r"^\s{2}version:\s*(\S+)\s*$", recipe_text, re.MULTILINE)
+    match = re.search(r"^\s+version:\s*(\S+)\s*$", recipe_text, re.MULTILINE)
     if match is None or match.group(1).strip("'\"") != version:
         raise PackagingError(
             "AppImageBuilder.yml version must match root VERSION " + version
@@ -381,6 +381,7 @@ def build_snap(
 def build_flatpak(
     *,
     repo_root: Path = REPO_ROOT,
+    bundle: Path | None = None,
     dist_dir: Path | None = None,
     version: str | None = None,
     runner: CommandRunner | None = None,
@@ -389,9 +390,9 @@ def build_flatpak(
 ) -> Path:
     repo_root = repo_root.resolve()
     version = version or read_version(repo_root)
+    bundle = (bundle or repo_root / "dist" / "SolidWriting").resolve()
     dist_dir = (dist_dir or repo_root / "dist").resolve()
-    validate_legal_sources(repo_root)
-    validate_png_rgba(repo_root / "branding" / "icon.png", (512, 512))
+    _validate_inputs(repo_root, bundle)
     manifest = (
         repo_root
         / "packaging"
@@ -418,6 +419,21 @@ def build_flatpak(
     build_dir = state / "build"
     repo_dir = state / "repo"
     build_dir.mkdir(parents=True, exist_ok=True)
+    payload = state / "payload"
+    stage_linux_payload(
+        repo_root, bundle, payload / "opt" / "solidwriting", version=version
+    )
+    _install_linux_docs_and_icons(repo_root, payload)
+    launcher = payload / "bin" / "solidwriting"
+    launcher.parent.mkdir(parents=True, exist_ok=True)
+    launcher.write_text(
+        '#!/bin/sh\nexec /app/opt/solidwriting/SolidWriting "$@"\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    launcher.chmod(0o755)
+    rendered_manifest = state / "manifest.yml"
+    rendered_manifest.write_text(manifest_text, encoding="utf-8", newline="\n")
     _run(
         [
             flatpak_builder,
@@ -426,9 +442,9 @@ def build_flatpak(
             "--repo",
             str(repo_dir),
             str(build_dir),
-            str(manifest),
+            str(rendered_manifest),
         ],
-        cwd=repo_root,
+        cwd=state,
         runner=runner,
         label="flatpak-builder",
     )
@@ -497,6 +513,7 @@ def channel_main(channel: str, argv: list[str] | None = None) -> int:
             )
         elif channel == "flatpak":
             output = build_flatpak(
+                bundle=args.bundle,
                 dist_dir=args.dist_dir,
                 version=args.version,
                 tool=args.tool,
