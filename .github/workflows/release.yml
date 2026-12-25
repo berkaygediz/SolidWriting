@@ -304,7 +304,7 @@ jobs:
             dist/SHA256SUMS-macos.txt
 
   build-android:
-    name: Android release build (guarded)
+    name: Android debug APK build (guarded)
     needs: verify
     if: ${{ vars.ENABLE_ANDROID_RELEASE == 'true' }}
     runs-on: windows-latest
@@ -362,43 +362,28 @@ jobs:
             --jobs 4 `
             --clean
 
-      - name: Decode Android upload keystore
+      - name: Build debug-signed Android APK
         shell: pwsh
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if (-not $env:ANDROID_KEYSTORE_BASE64) { throw "ANDROID_KEYSTORE_BASE64 secret is not configured" }
-          $keystore = Join-Path $env:RUNNER_TEMP "solidwriting-upload.keystore"
-          [IO.File]::WriteAllBytes($keystore, [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
-
-      - name: Build signed Android App Bundle
-        shell: pwsh
-        env:
-          SOLIDWRITING_ANDROID_KEYSTORE: ${{ runner.temp }}\solidwriting-upload.keystore
-          SOLIDWRITING_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SOLIDWRITING_ANDROID_KEYSTORE_PASSWORD }}
-          SOLIDWRITING_ANDROID_KEY_ALIAS: ${{ secrets.SOLIDWRITING_ANDROID_KEY_ALIAS }}
-          SOLIDWRITING_ANDROID_KEY_PASSWORD: ${{ secrets.SOLIDWRITING_ANDROID_KEY_PASSWORD }}
         run: |
           python packaging/android/windows_native/build_windows_native_apk.py `
-            --release `
             --pdf-runtime required `
             --pdf-native-dir dist/android-pdf-native `
             --abis arm64-v8a,x86_64 `
-            --out dist/SolidWriting-${{ needs.verify.outputs.version }}-android-release.aab
-          $aab = Get-ChildItem dist -Filter "SolidWriting-*-android-release.aab" | Select-Object -First 1
-          if (-not $aab) { throw "Android release AAB was not produced" }
-          $hash = (Get-FileHash $aab.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $($aab.Name)" | Set-Content -Path dist/SHA256SUMS-android.txt -Encoding ascii
+            --out dist/SolidWriting-${{ needs.verify.outputs.version }}-android-debug.apk
+          $apk = Get-ChildItem dist -Filter "SolidWriting-*-android-debug.apk" | Select-Object -First 1
+          if (-not $apk) { throw "Android debug APK was not produced" }
+          $hash = (Get-FileHash $apk.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($apk.Name)" | Set-Content -Path dist/SHA256SUMS-android.txt -Encoding ascii
           $contract = "Contract: applicationId io.github.berkaygediz.solidwriting; targetSdk 36; "
-          $contract += "minSdk preserved; arm64-v8a/x86_64; PDF runtime required; debug signing rejected."
+          $contract += "minSdk preserved; arm64-v8a/x86_64; PDF runtime required; debug-signed."
           Write-Output $contract
 
-      - name: Upload Android release artifact
+      - name: Upload Android debug APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: android-release-aab
+          name: android-debug-apk
           path: |
-            dist/SolidWriting-*-android-release.aab
+            dist/SolidWriting-*-android-debug.apk
             dist/SHA256SUMS-android.txt
 
   build-web-wheel:

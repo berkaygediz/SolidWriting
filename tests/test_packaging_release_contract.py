@@ -453,9 +453,10 @@ def test_release_contract_ci_and_release_workflows_sanity() -> None:
         "pyinstaller==6.22.3",
     ):
         assert pin in release
-    assert "ANDROID_KEYSTORE_BASE64" in release
+    assert "ANDROID_KEYSTORE_BASE64" not in release
     assert "SHA256SUMS-android.txt" in release
-    assert "android-release-aab" in release
+    assert "android-debug-apk" in release
+    assert "android-release-aab" not in release
     assert "armeabi-v7a" not in release
     assert "build-windows-unsigned" in release
     assert "Build unsigned Windows portable artifact" in release
