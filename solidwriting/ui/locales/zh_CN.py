@@ -207,10 +207,7 @@ STRINGS: dict[str, str] = {
     ),
     "Description": "描述",
     "Design": "设计",
-    (
-        "Local-first desktop and mobile word processor for DOCX, ODT, RTF, "
-        "Markdown, HTML and PDF."
-    ): "适用于桌面和移动端的文字处理器。",
+    "Desktop and mobile word processor.": "适用于桌面和移动端的文字处理器。",
     (
         "Deterministic pure-Python layout and pagination with font metrics read from Qt and"
         " "

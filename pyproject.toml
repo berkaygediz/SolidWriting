@@ -1,7 +1,7 @@
 [project]
 name = "solidwriting"
 dynamic = ["version"]
-description = "Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF."
+description = "Desktop and mobile word processor."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "COPYING", "COPYING.LESSER", "LICENSE.PYTHON"]
@@ -15,7 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Office/Business :: Office Suites",
 ]
-dependencies = ["unified-libs[all] @ git+https://github.com/berkaygediz/unified-libs.git@v2.1.0"]
+dependencies = ["unified-libs[all]>=2.1.0"]
 
 [project.optional-dependencies]
 gui = ["PySide6-Essentials>=6.12.1", "fontTools>=4.69.1"]

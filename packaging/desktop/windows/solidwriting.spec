@@ -58,7 +58,7 @@ version_file.write_text(
           StringStruct('CompanyName', 'Berkay Gediz'),
           StringStruct(
               'FileDescription',
-              'Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.',
+              'Desktop and mobile word processor.',
           ),
           StringStruct('FileVersion', %r),
           StringStruct('InternalName', 'SolidWriting'),

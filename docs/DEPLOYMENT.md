@@ -1,6 +1,6 @@
 # Deployment
 
-SolidWriting uses a single source of version truth in `VERSION` and
+SolidWriting keeps a single source of version truth in `VERSION`, checked by
 `tools/check_version.py`. The technical version is `2.1.0`; derived values are
 the tag `v2.1.0`, MSIX version `2.1.0.0`, and Android version code `2010000`.
 
@@ -25,8 +25,8 @@ artifacts.
   resulting block map.
 - `packaging/desktop/windows/solidwriting.spec` builds the PyInstaller bundle.
 - `build_release.py` and the Inno Setup script produce installer artifacts.
-- Store identity values are supplied only through environment variables at
-  release time; no private identity is committed.
+- Store identity values come only from environment variables at release time;
+  no private identity is committed.
 
 ## Linux and macOS
 
@@ -39,8 +39,8 @@ artifacts.
 
 `packaging/android/build_windows_android.ps1` drives the native builder in
 `packaging/android/windows_native/build_windows_native_apk.py`. The build
-requires the Android SDK, NDK, a prepared PySide6 Android wheel cache, and the
-native PDF module directory when PDF export is required. The application ID is
+requires the Android SDK, NDK, a prepared PySide6 Android wheel cache, and, for
+PDF export, the native PDF module directory. The application ID is
 `io.github.berkaygediz.solidwriting`.
 
 ## Release checklist
