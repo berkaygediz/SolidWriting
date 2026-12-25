@@ -458,6 +458,15 @@ def test_release_contract_ci_and_release_workflows_sanity() -> None:
     assert "android-debug-apk" in release
     assert "android-release-aab" not in release
     assert "armeabi-v7a" not in release
+    compact_release = " ".join(release.split())
+    assert "needs.verify.result == 'success'" in compact_release
+    assert "needs.build-windows-unsigned.result == 'success'" in compact_release
+    assert "needs.build-web-wheel.result == 'success'" in compact_release
+    for guarded in ("build-linux", "build-macos", "build-android"):
+        assert (
+            f"(needs.{guarded}.result == 'success' || needs.{guarded}.result == 'skipped')"
+            in compact_release
+        )
     assert "build-windows-unsigned" in release
     assert "Build unsigned Windows portable artifact" in release
     assert "sha256sum" in release or "SHA256SUMS" in release
