@@ -1,8 +1,8 @@
 # Qt Distribution Audit
 
 SolidWriting links dynamically to PySide6-Essentials, Qt 6 libraries, and
-shiboken6. Those components are distributed under the GNU Lesser General Public
-License version 3.
+shiboken6, which are distributed under the GNU Lesser General Public License
+version 3.
 
 ## Compliance points
 
@@ -11,8 +11,8 @@ License version 3.
 - The Qt LGPL source offer and relink notice is included as
   [QT_LGPL_SOURCE_OFFER.md](../QT_LGPL_SOURCE_OFFER.md) and staged by every
   desktop packaging script.
-- Source download and relink information is available from the public project
-  page at https://github.com/berkaygediz/SolidWriting.
+- Source download and relink information is available on the public project
+  page: https://github.com/berkaygediz/SolidWriting.
 - Android packaging includes the same legal files under the application assets.
 
 ## Verification

@@ -240,10 +240,7 @@ STRINGS: dict[str, str] = {
     ),
     "Description": "Beschreibung",
     "Design": "Entwurf",
-    (
-        "Local-first desktop and mobile word processor for DOCX, ODT, RTF, "
-        "Markdown, HTML and PDF."
-    ): "Textverarbeitung für Desktop und Mobilgeräte.",
+    "Desktop and mobile word processor.": "Textverarbeitung für Desktop und Mobilgeräte.",
     (
         "Deterministic pure-Python layout and pagination with font metrics read from Qt and"
         " "

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=SolidWriting
-Comment=Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.
+Comment=Desktop and mobile word processor.
 Exec=solidwriting %F
 Icon=io.github.berkaygediz.solidwriting
 Terminal=false

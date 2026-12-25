@@ -14,17 +14,15 @@
 Name:           solidwriting
 Version:        %{solidwriting_version}
 Release:        1
-Summary:        Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.
+Summary:        Desktop and mobile word processor.
 License:        Apache-2.0
 URL:            https://github.com/berkaygediz/solidwriting
 BuildArch:      x86_64
 Requires:       libX11, libxcb, libxkbcommon, fontconfig, libglvnd, freetype
 
 %description
-SolidWriting is a local-first desktop and mobile word processor built with Python and PySide6 that
-opens DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown and HTML documents and exports DOCX, DOCM,
-ODT/OTT/FODT, RTF, Markdown, HTML and PDF through a deterministic Qt canvas layout. It runs
-locally with no telemetry or automatic network requests.
+SolidWriting is a desktop and mobile word processor for DOCX, DOC, DOCM, ODT/OTT/FODT,
+RTF, Markdown and HTML files, with PDF export.
 
 %prep
 # Payload is staged by build_rpm.py in %{_sourcedir}/SolidWriting and

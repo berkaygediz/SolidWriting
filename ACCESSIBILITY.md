@@ -1,7 +1,7 @@
 # Accessibility
 
-SolidWriting aims to remain usable with a keyboard, a screen reader, high
-contrast themes, and touch input.
+SolidWriting aims to remain usable with a keyboard, screen reader, high contrast
+themes, and touch input.
 
 ## Keyboard and focus
 
@@ -14,7 +14,7 @@ contrast themes, and touch input.
 ## Visual accessibility
 
 - The seven workspace themes include Light, Dark, and High Contrast palettes.
-- Text and icon contrast is checked by the theme contrast tests.
+- Theme contrast tests check text and icon contrast.
 - UI scaling and reduced-motion platform settings are respected.
 - Dialogs reflow into single-column layouts on narrow and mobile screens.
 

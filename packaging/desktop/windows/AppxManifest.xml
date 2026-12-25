@@ -20,7 +20,7 @@
   <Properties>
     <DisplayName>SolidWriting</DisplayName>
     <PublisherDisplayName>Your Publisher</PublisherDisplayName>
-    <Description>Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF.</Description>
+    <Description>Desktop and mobile word processor.</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -38,7 +38,7 @@
       uap10:RuntimeBehavior="win32App">
       <uap:VisualElements
         DisplayName="SolidWriting"
-        Description="Local-first desktop and mobile word processor for DOCX, ODT, RTF, Markdown, HTML and PDF."
+        Description="Desktop and mobile word processor."
         BackgroundColor="#1E3A5F"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

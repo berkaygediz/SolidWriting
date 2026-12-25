@@ -1,11 +1,11 @@
 # solidwriting.formats
 
-Bytes in, bytes out: DOCX and binary DOC import, ODT/RTF/HTML/Markdown import
-and export, PDF export, field/TOC recalculation, and the fluent document
-builder. Format support is feature-scoped; see `docs/FORMAT_PARITY_INDEX.md`
-for application routes and evidence limits.
+This package imports DOCX and binary DOC, imports and exports
+ODT/RTF/HTML/Markdown, exports PDF, provides field/TOC recalculation and the
+fluent document builder. Format support is feature-scoped; see
+`docs/FORMAT_PARITY_INDEX.md` for application routes and evidence limits.
 
-Key modules from the directory listing:
+Key modules:
 
 - `docx/` - `pipeline.py` `run_import()`, `document_parser.py`,
   `map_to_model.py`, `write_docx.py`, `media.py`, and the optional C source
@@ -29,7 +29,7 @@ Entry points: `run_import()` in `docx/pipeline.py` (DOCX and ODT dispatch, with
 the binary DOC reader), `run_export()` in `export_pipeline.py`, and
 `run_pdf_export()` in `pdf/render_pdf.py`.
 
-The standalone stdlib-only libraries used by these adapters are provided by the
+The standalone stdlib-only libraries used by these adapters come from the
 external `unified-libs` package (`xml`, `msdoc`, `ooxml`, `opc`, and the text,
 math, and formula libraries). Lower-level libraries may depend one-way on base
 packages such as `unified_libs.xml`. Bundled fonts and icon assets live under

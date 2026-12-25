@@ -239,10 +239,7 @@ STRINGS: dict[str, str] = {
     ),
     "Description": "Περιγραφή",
     "Design": "Σχεδίαση",
-    (
-        "Local-first desktop and mobile word processor for DOCX, ODT, RTF, "
-        "Markdown, HTML and PDF."
-    ): "Επεξεργαστής κειμένου για υπολογιστές και κινητά.",
+    "Desktop and mobile word processor.": "Επεξεργαστής κειμένου για υπολογιστές και κινητά.",
     (
         "Deterministic pure-Python layout and pagination with font metrics read from Qt and"
         " "

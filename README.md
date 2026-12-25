@@ -1,8 +1,8 @@
 # SolidWriting
 
-SolidWriting is a local-first desktop and mobile word processor built with Python and PySide6 that opens DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown and HTML documents and exports DOCX, DOCM, ODT/OTT/FODT, RTF, Markdown, HTML and PDF through a deterministic Qt canvas layout.
+SolidWriting is a desktop and mobile word processor for DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown and HTML files, with PDF export.
 
-Current release: **2.1.0** — see [CHANGELOG.md](CHANGELOG.md).
+Current release: **2.1.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Features
 
@@ -36,13 +36,12 @@ uv run solidwriting
 ```
 
 The shared libraries live in the separate
-[unified-libs](https://github.com/berkaygediz/unified-libs) repository. Projects
-can install the complete package or individual extras such as
-`unified-libs[unicode-text]`, `unified-libs[xml]`, or
-`unified-libs[table-formula]`.
+[unified-libs](https://github.com/berkaygediz/unified-libs) repository. Install
+the complete package or individual extras such as `unified-libs[unicode-text]`,
+`unified-libs[xml]`, or `unified-libs[table-formula]`.
 
-The editor can also be started with `uv run python run_solidwriting.py` or
-`python -m solidwriting`, optionally passing a document path and flags such as
+Start the editor with `uv run python run_solidwriting.py` or
+`python -m solidwriting`, optionally with a document path and flags such as
 `--readonly` or `--theme dark`.
 
 ## Tests and quality gates
@@ -70,8 +69,8 @@ uv run python tools/check_version.py --check
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Security
-reports follow [SECURITY.md](SECURITY.md), and participation is governed by
-[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Support channels are listed in
+reports follow [SECURITY.md](SECURITY.md). Participation is governed by
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and support channels are listed in
 [SUPPORT.md](SUPPORT.md).
 
 ## License

@@ -173,14 +173,14 @@ Bundled OFL fonts and their license file paths:
 
 | Family | Files (`solidwriting/assets/fonts/`) | License file | Copyright (from shipped `*-LICENSE.txt`) | Reserved Font Name |
 |---|---|---|---|---|
-| Arimo | `Arimo-Regular.ttf`, `Arimo-Bold.ttf`, `Arimo-Italic.ttf`, `Arimo-BoldItalic.ttf` | `Arimo-LICENSE.txt` | Copyright 2026 The Arimo Project Authors (https://github.com/googlefonts/arimo) | — |
-| Tinos | `Tinos-Regular.ttf`, `Tinos-Bold.ttf`, `Tinos-Italic.ttf`, `Tinos-BoldItalic.ttf` | `Tinos-LICENSE.txt` | Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos) | — |
-| Cousine | `Cousine-Regular.ttf`, `Cousine-Bold.ttf`, `Cousine-Italic.ttf`, `Cousine-BoldItalic.ttf` | `Cousine-LICENSE.txt` | Copyright 2026 The Cousine Project Authors (https://github.com/googlefonts/cousine) | — |
+| Arimo | `Arimo-Regular.ttf`, `Arimo-Bold.ttf`, `Arimo-Italic.ttf`, `Arimo-BoldItalic.ttf` | `Arimo-LICENSE.txt` | Copyright 2026 The Arimo Project Authors (https://github.com/googlefonts/arimo) | - |
+| Tinos | `Tinos-Regular.ttf`, `Tinos-Bold.ttf`, `Tinos-Italic.ttf`, `Tinos-BoldItalic.ttf` | `Tinos-LICENSE.txt` | Copyright 2026 The Tinos Project Authors (https://github.com/googlefonts/tinos) | - |
+| Cousine | `Cousine-Regular.ttf`, `Cousine-Bold.ttf`, `Cousine-Italic.ttf`, `Cousine-BoldItalic.ttf` | `Cousine-LICENSE.txt` | Copyright 2026 The Cousine Project Authors (https://github.com/googlefonts/cousine) | - |
 | Carlito | `Carlito-Regular.ttf`, `Carlito-Bold.ttf`, `Carlito-Italic.ttf`, `Carlito-BoldItalic.ttf` | `Carlito-LICENSE.txt` | Copyright 2013 The Carlito Project Authors (https://github.com/googlefonts/carlito) | `Carlito` |
-| Caladea | `Caladea-Regular.ttf`, `Caladea-Bold.ttf`, `Caladea-Italic.ttf`, `Caladea-BoldItalic.ttf` | `Caladea-LICENSE.txt` | Copyright 2012 The Caladea Project Authors (https://github.com/huertatipografica/Caladea) | — |
-| Gelasio | `Gelasio-Regular.ttf`, `Gelasio-Bold.ttf`, `Gelasio-Italic.ttf`, `Gelasio-BoldItalic.ttf` | `Gelasio-LICENSE.txt` | Copyright 2022 The Gelasio Project Authors (https://github.com/SorkinType/Gelasio) | — |
-| Noto Sans Arabic | `NotoSansArabic-Regular.ttf` | `NotoSansArabic-LICENSE.txt` | Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic) | — |
-| Noto Sans Hebrew | `NotoSansHebrew-Regular.ttf` | `NotoSansHebrew-LICENSE.txt` | Copyright 2022 The Noto Project Authors (https://github.com/notofonts/hebrew) | — |
+| Caladea | `Caladea-Regular.ttf`, `Caladea-Bold.ttf`, `Caladea-Italic.ttf`, `Caladea-BoldItalic.ttf` | `Caladea-LICENSE.txt` | Copyright 2012 The Caladea Project Authors (https://github.com/huertatipografica/Caladea) | - |
+| Gelasio | `Gelasio-Regular.ttf`, `Gelasio-Bold.ttf`, `Gelasio-Italic.ttf`, `Gelasio-BoldItalic.ttf` | `Gelasio-LICENSE.txt` | Copyright 2022 The Gelasio Project Authors (https://github.com/SorkinType/Gelasio) | - |
+| Noto Sans Arabic | `NotoSansArabic-Regular.ttf` | `NotoSansArabic-LICENSE.txt` | Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic) | - |
+| Noto Sans Hebrew | `NotoSansHebrew-Regular.ttf` | `NotoSansHebrew-LICENSE.txt` | Copyright 2022 The Noto Project Authors (https://github.com/notofonts/hebrew) | - |
 | Noto Sans SC | `NotoSansSC-Regular.ttf` | `NotoSansSC-LICENSE.txt` | Copyright 2014-2021 Adobe (http://www.adobe.com/) | `Source` |
 | Noto Sans KR (instanced static derivative, see note below) | `NotoSansKR-Regular.ttf` | `NotoSansKR-LICENSE.txt` | Copyright 2014-2021 Adobe (http://www.adobe.com/) | `Source` |
 | STIX Two Math | `StixTwoMath-Regular.ttf` | `StixTwoMath-LICENSE.txt` | Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts). STIX Fonts™ is a trademark of The Institute of Electrical and Electronics Engineers, Inc. | `TM Math` |
@@ -207,8 +207,8 @@ reproduced at the start of this section applies to each record.
 |---|---|---|---|
 | Source Sans 3 | Copyright 2010-2024 Adobe (http://www.adobe.com/), with Reserved Font Name `Source`. Source is a trademark of Adobe in the United States and/or other countries. | `Source` | License record only; not bundled |
 | Source Serif 4 | Copyright 2014-2024 Adobe (http://www.adobe.com/), with Reserved Font Name `Source`. Source is a trademark of Adobe in the United States and/or other countries. | `Source` | License record only; not bundled |
-| Inter | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) | — | License record only; not bundled |
-| JetBrains Mono | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) | — | License record only; not bundled |
+| Inter | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) | - | License record only; not bundled |
+| JetBrains Mono | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) | - | License record only; not bundled |
 
 Where a reserved name applies, SolidWriting does not use it for any modified
 or renamed derivative.
@@ -248,12 +248,12 @@ no artifact is release-ready until that has been verified.
 Installed only with the `pdf` extra (`pip install solidwriting[pdf]`); they
 are not required to import the package or to export DOCX.
 
-- **reportlab 5.1.0** — BSD-style license, copyright (c) 2000-2025 ReportLab
+- **reportlab 5.1.0** - BSD-style license, copyright (c) 2000-2025 ReportLab
   Inc. "This software is distributed under a BSD license; see the license
   file for details." Upstream: https://www.reportlab.com/software/ .
-- **fontTools 4.68.0** — MIT license, copyright (c) Just van Rossum and
+- **fontTools 4.68.0** - MIT license, copyright (c) Just van Rossum and
   contributors. https://github.com/fonttools/fonttools .
-- **Pillow 13.0.0** (pulled in by reportlab) — MIT-CMU license, copyright (c)
+- **Pillow 13.0.0** (pulled in by reportlab) - MIT-CMU license, copyright (c)
   Alex Clark and contributors and the Pillow contributors.
   https://github.com/python-pillow/Pillow .
 - **charset-normalizer 3.5.3** (pulled in by reportlab) - MIT license,
@@ -414,7 +414,7 @@ than as Python wheels.
 ### 5.1 CPython / Python Software Foundation
 
 - **Python 3.14.6** (platform-resolved and locked in `uv.lock`/build environment)
-  — Python Software Foundation License Version 2, incorporated upstream components
+  - Python Software Foundation License Version 2, incorporated upstream components
   remain under their respective licenses in `LICENSE.PYTHON`.
 - Copyright 2001-2026 Python Software Foundation and the individual contributors;
   Python is distributed under the Python Software Foundation License; see LICENSE.PYTHON.
@@ -424,7 +424,7 @@ than as Python wheels.
 ### 5.2 OpenSSL
 
 - **OpenSSL 3.5.7** (Windows Python runtime OpenSSL libraries observed in the
-  audited artifacts) — Apache-2.0, copyright The OpenSSL Project Authors and
+  audited artifacts) - Apache-2.0, copyright The OpenSSL Project Authors and
   contributors.
 - Source: https://github.com/openssl/openssl and https://www.openssl.org/ .
 - The Apache-2.0 text in `LICENSE` applies for the license terms; OpenSSL notices
@@ -432,7 +432,7 @@ than as Python wheels.
 
 ### 5.3 libffi
 
-- **libffi 8** (Windows runtime library used by `_ctypes`) — MIT license,
+- **libffi 8** (Windows runtime library used by `_ctypes`) - MIT license,
   copyright 1998-2025 The libffi contributors.
 - Source: https://github.com/libffi/libffi .
 
@@ -440,7 +440,7 @@ than as Python wheels.
 
 - **Microsoft Visual C++ runtime libraries**, Microsoft VC++ redistributable
   components, Universal C Runtime, and associated `api-ms-win-*` / `api-ms-win-crt-*`
-  Windows forwarder DLLs included in native Windows artifacts — Microsoft
+  Windows forwarder DLLs included in native Windows artifacts - Microsoft
   Redistributable terms, copyright Microsoft Corporation and the Windows
   specification contributors.
 - SolidWriting does not modify these components. Native artifacts report their

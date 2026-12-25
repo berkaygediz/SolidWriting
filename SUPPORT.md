@@ -11,13 +11,11 @@ Start with the guides in `docs/`:
 
 ## Issues
 
-Bug reports and feature requests are tracked at
+Report bugs and request features at
 https://github.com/berkaygediz/SolidWriting/issues.
 
-When reporting a problem, include the SolidWriting version, your operating
-system, the steps that reproduce the issue, and whether the problem happens
-with a blank document. Remove private content from attached files before
-posting.
+Include the SolidWriting version, your operating system, the steps that
+reproduce the issue, and whether the problem happens with a blank document.
+Remove private content from attached files before posting.
 
-Security reports should follow [SECURITY.md](SECURITY.md) instead of opening a
-public issue.
+Security reports follow [SECURITY.md](SECURITY.md) instead of a public issue.

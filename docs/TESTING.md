@@ -11,8 +11,8 @@ uv run python -m ruff check .
 uv run python -m mypy solidwriting
 ```
 
-Set `SOLIDWRITING_RUN_SLOW=1` only when you intentionally want the slow
-performance suite. Performance budget tests keep their documented environment
+Set `SOLIDWRITING_RUN_SLOW=1` only to run the slow performance suite
+intentionally. Performance budget tests keep their documented environment
 guards.
 
 ## Layout of the suite

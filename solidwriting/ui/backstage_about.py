@@ -62,10 +62,7 @@ __all__ = [
 
 APP_NAME: Final[str] = "SolidWriting"
 BRAND_VERSION: Final[str] = "2026.12"
-APP_DESCRIPTION: Final[str] = (
-    "Local-first desktop and mobile word processor for DOCX, ODT, RTF, "
-    "Markdown, HTML and PDF."
-)
+APP_DESCRIPTION: Final[str] = "Desktop and mobile word processor."
 APP_COPYRIGHT: Final[str] = "Copyright 2026 Berkay Gediz and SolidWriting contributors"
 APP_AUTHOR: Final[str] = "Berkay Gediz"
 PROJECT_URL: Final[str] = "https://github.com/berkaygediz/SolidWriting"

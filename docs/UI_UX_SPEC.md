@@ -1,7 +1,7 @@
 # UI and UX Specification
 
-SolidWriting is a local-first desktop and mobile word processor with a
-document-first desktop UI and a compact mobile shell for touch screens.
+SolidWriting is a desktop and mobile word processor. Its desktop UI is
+document-first, and its mobile shell is compact for touch screens.
 
 ## Workspace themes
 
@@ -22,10 +22,10 @@ combinations in each palette.
 
 ## Dialogs and panels
 
-Dialogs use single-column layouts on narrow widths and two-column layouts on
-wide screens. Primary actions are placed on the right in wide action bars and
-stack vertically in compact layouts. Command palettes size themselves to their
-visible results and keep keyboard focus stable.
+Dialogs use single-column layouts on narrow widths and two-column layouts on wide
+screens. Primary actions sit on the right in wide action bars and stack vertically
+in compact layouts. Command palettes size themselves to their visible results and
+keep keyboard focus stable.
 
 ## Mobile behavior
 
@@ -36,5 +36,5 @@ profile when the platform requests it.
 ## Accessibility
 
 All controls have accessible names and tooltips. Focus rings stay visible in
-every theme. Touch targets remain at least 36 pixels in the mobile shell and
+every theme. Touch targets remain at least 36 pixels in the mobile shell, and
 keyboard navigation covers every dialog.

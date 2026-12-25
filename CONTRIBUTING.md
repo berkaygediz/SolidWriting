@@ -1,10 +1,10 @@
 # Contributing
 
-Thank you for helping improve SolidWriting.
+Thanks for helping improve SolidWriting.
 
 ## Development setup
 
-Keep `SolidWriting` and `unified-libs` next to each other, then run:
+Keep `SolidWriting` and `unified-libs` in sibling directories, then run:
 
 ```bash
 uv sync --all-extras
@@ -34,7 +34,7 @@ New Python files use the project license header:
 
 ## Commits
 
-Use one clear imperative sentence, around 72 characters, without emoji,
+Use one clear imperative sentence of about 72 characters, without emoji,
 conventional-commit prefixes, or AI trailers. A short body may explain the
 reason, the change, and the gate results. Push, tags, signing, and publishing
 are separate owner-approved actions.
