@@ -24,11 +24,19 @@ modules:
       - install -d /app/opt/solidwriting /app/bin
       - cp -a opt/solidwriting/. /app/opt/solidwriting/
       - install -Dm755 bin/solidwriting /app/bin/solidwriting
-      - install -Dm644 usr/share/applications/io.github.berkaygediz.solidwriting.desktop /app/share/applications/io.github.berkaygediz.solidwriting.desktop
-      - install -Dm644 usr/share/icons/hicolor/scalable/apps/io.github.berkaygediz.solidwriting.svg /app/share/icons/hicolor/scalable/apps/io.github.berkaygediz.solidwriting.svg
-      - install -Dm644 usr/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidwriting.png /app/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidwriting.png
+      - >-
+        install -Dm644 usr/share/applications/io.github.berkaygediz.solidwriting.desktop
+        /app/share/applications/io.github.berkaygediz.solidwriting.desktop
+      - >-
+        install -Dm644 usr/share/icons/hicolor/scalable/apps/io.github.berkaygediz.solidwriting.svg
+        /app/share/icons/hicolor/scalable/apps/io.github.berkaygediz.solidwriting.svg
+      - >-
+        install -Dm644 usr/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidwriting.png
+        /app/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidwriting.png
       - install -Dm644 usr/share/mime/packages/solidwriting-mime.xml /app/share/mime/packages/solidwriting-mime.xml
-      - install -Dm644 usr/share/metainfo/io.github.berkaygediz.solidwriting.metainfo.xml /app/share/metainfo/io.github.berkaygediz.solidwriting.metainfo.xml
+      - >-
+        install -Dm644 usr/share/metainfo/io.github.berkaygediz.solidwriting.metainfo.xml
+        /app/share/metainfo/io.github.berkaygediz.solidwriting.metainfo.xml
       - install -d /app/share/doc/solidwriting
       - cp -a usr/share/doc/solidwriting/. /app/share/doc/solidwriting/
     sources:
