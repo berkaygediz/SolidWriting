@@ -43,6 +43,46 @@ requires the Android SDK, NDK, a prepared PySide6 Android wheel cache, and, for
 PDF export, the native PDF module directory. The application ID is
 `io.github.berkaygediz.solidwriting`.
 
+## GitHub Actions release settings
+
+The release workflow runs on `v*.*.*` tag pushes and on manual dispatch with a
+`tag` input. Configure optional release jobs in
+`Settings > Secrets and variables > Actions`.
+
+### Variables
+
+- `ENABLE_LINUX_RELEASE`: set to `true` to run the Linux package job.
+- `ENABLE_MACOS_RELEASE`: set to `true` to run the macOS DMG job.
+- `ENABLE_ANDROID_RELEASE`: set to `true` to run the signed Android AAB job.
+- `REQUIRE_SIGNED_TAG`: set to `true` only when the release tag is GPG-signed.
+  Leave it unset or `false` for unsigned annotated tags such as `v2.1.0`.
+
+### Secrets
+
+- Android signing: `ANDROID_KEYSTORE_BASE64`,
+  `SOLIDWRITING_ANDROID_KEYSTORE_PASSWORD`, `SOLIDWRITING_ANDROID_KEY_ALIAS`,
+  and `SOLIDWRITING_ANDROID_KEY_PASSWORD`.
+- Microsoft Store identity: `SOLIDWRITING_STORE_IDENTITY_NAME`,
+  `SOLIDWRITING_STORE_PUBLISHER`,
+  `SOLIDWRITING_STORE_PUBLISHER_DISPLAY_NAME`, `SOLIDWRITING_STORE_PFN`, and
+  `SOLIDWRITING_STORE_ID`. When all five are absent, the Windows job skips the
+  unsigned MSIX and still builds the portable ZIP and Inno Setup installer.
+  Partial identity values fail with a clear error.
+- macOS signing and notarization: `MACOS_SIGN_IDENTITY`,
+  `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID`, and
+  `MACOS_NOTARY_PASSWORD`.
+- Cloudflare Pages deployment: `CLOUDFLARE_API_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID`.
+- Microsoft Store submission: `MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, and
+  `MSSTORE_CLIENT_SECRET`.
+
+The `release`, `cloudflare-production`, and `microsoft-store` environments can
+require manual approval before artifacts are published or uploaded.
+
+To rerun the release for an existing tag, open `Actions > Release > Run
+workflow`, select `main`, and enter `v2.1.0` as the `tag` input. Pushing a new
+tag also starts the workflow.
+
 ## Release checklist
 
 1. Update `VERSION` and derived metadata when the version changes.
