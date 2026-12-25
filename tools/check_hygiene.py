@@ -438,12 +438,14 @@ def scan_file(
         return []
     rel = _relative(root, path)
     issues: list[HygieneIssue] = []
+    is_desktop_file = path.suffix.lower() == ".desktop"
     for number, line in enumerate(text.splitlines(), 1):
         _scan_line_markers(line, rel=rel, number=number, issues=issues)
         if (
             actual_config.max_line_length > 0
             and len(line) > actual_config.max_line_length
             and not (len(line) > 500 and "data:" in line)
+            and not (is_desktop_file and line.startswith("MimeType="))
         ):
             _append_issue(
                 issues,

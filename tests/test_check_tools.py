@@ -259,6 +259,19 @@ def test_check_hygiene_thresholds_are_configurable(
     assert json.loads(capsys.readouterr().out)["ok"] is False  # type: ignore[attr-defined]
 
 
+def test_check_hygiene_allows_single_line_desktop_mimetype(tmp_path: Path) -> None:
+    desktop = tmp_path / "packaging" / "fixture.desktop"
+    mimetypes = ";".join(
+        f"application/vnd.example.format-{index}" for index in range(10)
+    )
+    _write(desktop, f"[Desktop Entry]\nMimeType={mimetypes};\n")
+    assert not check_hygiene(tmp_path).issues
+
+    _write(desktop, "[Desktop Entry]\nComment=" + "x" * 150 + "\n")
+    issues = check_hygiene(tmp_path).issues
+    assert [issue.code for issue in issues] == ["long-line"]
+
+
 def test_check_hygiene_baseline_suppresses_known_issues_and_fails_on_new(
     tmp_path: Path, capsys: object
 ) -> None:

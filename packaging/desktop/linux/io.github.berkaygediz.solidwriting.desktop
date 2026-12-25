@@ -6,11 +6,7 @@ Icon=io.github.berkaygediz.solidwriting
 Terminal=false
 Type=Application
 Categories=Office;WordProcessor;Qt;
-MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;
- application/vnd.ms-word.document.macroEnabled.12;
- application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.text-template;
- application/vnd.oasis.opendocument.text-flat-xml;application/rtf;text/markdown;text/html;
- x-scheme-handler/meshranium;
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.ms-word.document.macroEnabled.12;application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.text-template;application/vnd.oasis.opendocument.text-flat-xml;application/rtf;text/markdown;text/html;x-scheme-handler/meshranium;
 StartupWMClass=SolidWriting
 StartupNotify=true
 Keywords=Word;Document;DOCX;DOCM;RTF;Markdown;HTML;ODT;OTT;FODT;Writer;
