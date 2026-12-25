@@ -203,7 +203,8 @@ jobs:
     name: Build Linux packages (guarded)
     needs: verify
     if: ${{ vars.ENABLE_LINUX_RELEASE == 'true' }}
-    runs-on: ubuntu-latest
+    # Snapcraft core24 destructive builds require a matching Ubuntu 24.04 host.
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out source
         uses: actions/checkout@v7
