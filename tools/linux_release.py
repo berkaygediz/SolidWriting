@@ -348,7 +348,7 @@ def build_snap(
     rendered_path = snap_build / "snapcraft.yaml"
     rendered_path.write_text(rendered, encoding="utf-8", newline="\n")
     _run(
-        [snapcraft, "pack", "--destructive-mode", str(snap_build)],
+        [snapcraft, "pack", "--destructive-mode"],
         cwd=snap_build,
         runner=runner,
         label="snapcraft pack",
@@ -438,6 +438,7 @@ def build_flatpak(
         [
             flatpak_builder,
             "--force-clean",
+            "--disable-rofiles-fuse",
             "--default-branch=stable",
             "--repo",
             str(repo_dir),

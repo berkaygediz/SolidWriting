@@ -649,13 +649,12 @@ def test_packaging_release_linux_external_channels_commands_and_staging(
     )
     assert rpm_icon.is_file()
 
-    snap_runner = Runner(
-        lambda command, kwargs: (
-            lambda build_dir: (
-                (build_dir / f"solidwriting_{VERSION}_amd64.snap").write_bytes(b"SNAP")
-            )
-        )(Path(command[-1]))
-    )
+    def snap_handler(command: list[str], kwargs: dict[str, Any]) -> Any:
+        build_dir = Path(kwargs["cwd"])
+        (build_dir / f"solidwriting_{VERSION}_amd64.snap").write_bytes(b"SNAP")
+        return subprocess.CompletedProcess(command, 0, "ok", "")
+
+    snap_runner = Runner(snap_handler)
     snap = linux_release.build_snap(
         repo_root=repo,
         bundle=bundle,
@@ -664,9 +663,9 @@ def test_packaging_release_linux_external_channels_commands_and_staging(
         runner=snap_runner,
     )
     assert snap.name == f"solidwriting_{VERSION}_amd64.snap"
-    snap_command, _ = snap_runner.calls[0]
-    assert snap_command[0] == "snapcraft"
-    assert snap_command[1] == "pack"
+    snap_command, snap_kwargs = snap_runner.calls[0]
+    assert snap_command == ["snapcraft", "pack", "--destructive-mode"]
+    assert Path(snap_kwargs["cwd"]) == repo / "build" / "snap"
     snap_build = repo / "build" / "snap"
     rendered = (snap_build / "snapcraft.yaml").read_text(encoding="utf-8")
     assert f'version: "{VERSION}"' in rendered
