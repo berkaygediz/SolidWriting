@@ -669,6 +669,7 @@ def test_packaging_release_linux_external_channels_commands_and_staging(
     snap_build = repo / "build" / "snap"
     rendered = (snap_build / "snapcraft.yaml").read_text(encoding="utf-8")
     assert f'version: "{VERSION}"' in rendered
+    assert "organize:" not in rendered
     assert (snap_build / "payload/opt/solidwriting/LICENSE").is_file()
     assert (snap_build / "payload/opt/solidwriting/VERSION").is_file()
     assert (snap_build / "payload/bin/solidwriting").is_file()
