@@ -17,6 +17,7 @@ from solidwriting.ui.platform_profile import (
     ANDROID_PROFILE,
     DESKTOP_PROFILE,
     HYBRID_LAPTOP_PROFILE,
+    _classify_pointing_device,
     detect_platform_profile,
 )
 from solidwriting.ui.responsive import classify_viewport
@@ -137,6 +138,43 @@ def test_platform_profile_detects_desktop_hybrid_touch_tablet_and_android() -> N
         platform="linux", env={"ANDROID_ARGUMENT": "1"}, qt_platform_name="offscreen"
     ).is_android is True
     assert classify_viewport(1280, 800, platform="android").is_mobile_platform is True
+
+
+def test_linux_touchpad_finger_pointer_stays_desktop_fine_pointer() -> None:
+    from PySide6.QtGui import QPointingDevice
+
+    result = _classify_pointing_device(
+        QPointingDevice.DeviceType.TouchPad,
+        QPointingDevice.PointerType.Finger,
+        hover_capable=False,
+        touch_available=True,
+        device_type=QPointingDevice.DeviceType,
+        pointer_type=QPointingDevice.PointerType,
+    )
+    assert result == ("fine", True, True)
+
+    touchscreen = _classify_pointing_device(
+        QPointingDevice.DeviceType.TouchScreen,
+        QPointingDevice.PointerType.Finger,
+        hover_capable=False,
+        touch_available=True,
+        device_type=QPointingDevice.DeviceType,
+        pointer_type=QPointingDevice.PointerType,
+    )
+    assert touchscreen == ("coarse", False, True)
+
+    linux_desktop = detect_platform_profile(
+        sys_platform="linux",
+        os_name="Linux",
+        env={},
+        qt_platform_name="xcb",
+        pointer="fine",
+        has_hover=True,
+        touch_available=True,
+    )
+    assert linux_desktop.platform == "desktop"
+    assert linux_desktop.is_mobile is False
+    assert linux_desktop.input_mode == "mouse"
 
 
 def test_desktop_narrow_and_landscape_stay_desktop_platform() -> None:

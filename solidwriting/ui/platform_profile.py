@@ -294,6 +294,45 @@ def _has_capability(device: object, capability_name: str) -> bool:
     return False
 
 
+def _classify_pointing_device(
+    primary_type: object,
+    primary_pointer: object,
+    *,
+    hover_capable: bool,
+    touch_available: bool,
+    device_type: object,
+    pointer_type: object,
+) -> tuple[PointerKind, bool, bool]:
+    """Classify one primary pointing device without relying on Qt instance types.
+
+    Indirect pointers (touchpads) often report ``PointerType.Finger`` while
+    still being fine hover pointers, so device type must win over pointer type.
+    """
+    if primary_type == device_type.TouchScreen:  # type: ignore[attr-defined]
+        return ("coarse", False, True)
+    if primary_type in (
+        device_type.Mouse,  # type: ignore[attr-defined]
+        device_type.TouchPad,  # type: ignore[attr-defined]
+    ):
+        return ("fine", True, touch_available)
+    if primary_pointer in (
+        pointer_type.Generic,  # type: ignore[attr-defined]
+        pointer_type.Cursor,  # type: ignore[attr-defined]
+    ):
+        return ("fine", True, touch_available)
+    if primary_pointer in (
+        pointer_type.Finger,  # type: ignore[attr-defined]
+        pointer_type.Palm,  # type: ignore[attr-defined]
+    ):
+        return ("coarse", False, True)
+    if primary_pointer in (
+        pointer_type.Pen,  # type: ignore[attr-defined]
+        pointer_type.Eraser,  # type: ignore[attr-defined]
+    ):
+        return ("fine", bool(hover_capable), touch_available)
+    return ("unknown", True, touch_available)
+
+
 def _detect_input_environment() -> tuple[PointerKind, bool, bool]:
     """Detect the primary pointer/hover environment from Qt input devices.
 
@@ -323,21 +362,14 @@ def _detect_input_environment() -> tuple[PointerKind, bool, bool]:
             in (pointer_type.Finger, pointer_type.Palm)
             for device in devices
         )
-        if primary_type == device_type.TouchScreen or primary_pointer in (
-            pointer_type.Finger,
-            pointer_type.Palm,
-        ):
-            return ("coarse", False, True)
-        if primary_type in (device_type.Mouse, device_type.TouchPad) or primary_pointer in (
-            pointer_type.Generic,
-            pointer_type.Cursor,
-            pointer_type.Pen,
-            pointer_type.Eraser,
-        ):
-            is_mouse = primary_type in (device_type.Mouse, device_type.TouchPad)
-            hover = True if is_mouse else _has_capability(primary, "Hover")
-            return ("fine", hover, touch_available)
-        return ("unknown", True, touch_available)
+        return _classify_pointing_device(
+            primary_type,
+            primary_pointer,
+            hover_capable=_has_capability(primary, "Hover"),
+            touch_available=touch_available,
+            device_type=device_type,
+            pointer_type=pointer_type,
+        )
     except Exception:  # noqa: BLE001
         return ("unknown", True, False)
 
