@@ -29,5 +29,3 @@ parts:
   solidwriting:
     plugin: dump
     source: payload
-    organize:
-      "*": /
