@@ -1726,25 +1726,59 @@ def _assemble(
         )
 
     def emit_segment(a: int, b: int) -> list[Block]:
-        """Blocks for ``text[a:b]``, split around visible pictures.
+        """Blocks for ``text[a:b]``, split around visible pictures and page breaks.
 
         A picture flushes the text before it only when that text has any
-        visible character; the trailing sub-segment always becomes a
-        paragraph (v1 parity: every mark yields at least one paragraph).
+        visible character; MS-DOC hard page breaks (``\\x0c``) split into a
+        following paragraph carrying ``page_break_before=True``; the trailing
+        sub-segment always becomes a paragraph (v1 parity: every mark yields
+        at least one paragraph).
         """
         out: list[Block] = []
+        pending_page_break = False
+
+        def emit_para_range(start: int, end: int, *, force_empty: bool) -> None:
+            nonlocal pending_page_break
+            pos = start
+            while pos < end:
+                pb = text.find("\x0c", pos, end)
+                if pb == -1:
+                    break
+                if hidden[pb]:
+                    pos = pb + 1
+                    continue
+                if pos < pb and not all(hidden[pos:pb]):
+                    para = make_para(pos, pb)
+                    if pending_page_break:
+                        para = replace(
+                            para,
+                            style=replace(para.style, page_break_before=True),
+                        )
+                        pending_page_break = False
+                    out.append(para)
+                pending_page_break = True
+                pos = pb + 1
+            if force_empty or (pos < end and not all(hidden[pos:end])):
+                para = make_para(pos, end)
+                if pending_page_break:
+                    para = replace(
+                        para,
+                        style=replace(para.style, page_break_before=True),
+                    )
+                    pending_page_break = False
+                out.append(para)
+
         cur = a
         for pc in pic_cps:
             if pc < cur:
                 continue
             if pc >= b:
                 break
-            if cur < pc and not all(hidden[cur:pc]):
-                out.append(make_para(cur, pc))
+            emit_para_range(cur, pc, force_empty=False)
             out.append(_image_block(mint, pics[pc], add_media))
             cur = pc + 1
         if cur <= b:
-            out.append(make_para(cur, b))
+            emit_para_range(cur, b, force_empty=True)
         return out
 
     def flush_shapes(hi: int) -> None:

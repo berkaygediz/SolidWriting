@@ -15,10 +15,14 @@ from solidwriting.model.document import (
     Document,
     ImageBlock,
     InlineImage,
+    PageMargins,
     Paragraph,
     ParaListRef,
     ParaStyle,
+    RowHeight,
+    RowProps,
     Run,
+    SectionProps,
     TableBlock,
     TableCell,
     TableRow,
@@ -49,16 +53,30 @@ _SKIP_GROUPS = frozenset(
         "pntext",
         "revtbl",
         "generator",
+        "nonshppict",
+        "picprop",
+        "blipuid",
+        "themedata",
+        "colorschememapping",
+        "datastore",
+        "latentstyles",
+        "pgdsctbl",
+        "xmlnstbl",
+        "rsidtbl",
+        "mmathPr",
+        "nesttableprops",
+        "bkmkstart",
+        "bkmkend",
+        "xe",
+        "tc",
+        "rxe",
     }
-)
-
-_TABLE_CONTINUATION_WORDS = frozenset(
-    {"trowd", "cellx", "intbl", "pard", "trgaph", "trleft"}
 )
 
 _MAX_PICT_BYTES = 16 * 1024 * 1024
 _MAX_TABLE_GROUP_CHARS = 256 * 1024
 _HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+_TWIPS_PER_PX = 15.0
 
 
 def is_rtf_document(data: bytes) -> bool:
@@ -112,8 +130,9 @@ def _parse_font_table(text: str) -> dict[int, str]:
     group = _extract_group(text, "fonttbl")
     if group is None:
         return {}
+    cleaned = re.sub(r"\{\\\*[^{}]*\}", "", group)
     fonts: dict[int, str] = {}
-    for match in re.finditer(r"\\f(\d+)([^;{}]*);", group):
+    for match in re.finditer(r"\\f(\d+)([^;{}]*);", cleaned):
         try:
             index = int(match.group(1))
         except ValueError:
@@ -181,6 +200,7 @@ class _State:
     link: str | None = None
     in_field_inst: bool = False
     in_pict: bool = False
+    in_nonshppict: bool = False
 
 
 def run_rtf_import(data: bytes) -> Document:
@@ -189,15 +209,21 @@ def run_rtf_import(data: bytes) -> Document:
     n = len(text)
     fonts = _parse_font_table(text)
     colors = _parse_color_table(text)
+    deff_match = re.search(r"\\deff(-?\d+)\b", text[:4096])
+    deff_index = int(deff_match.group(1)) if deff_match else 0
+    default_font = fonts.get(deff_index) or fonts.get(0) or "Times New Roman"
+    cpg_match = re.search(r"\\ansicpg(\d+)\b", text[:4096])
+    codepage = f"cp{cpg_match.group(1)}" if cpg_match else "cp1252"
+
     i = 0
+    brace_depth = 0
+    seen_root = False
     stack: list[_State] = []
     st = _State()
 
     base_doc = DocumentBuilder.create().paragraph("").build()
-    base_para = base_doc.blocks[0]
-    assert isinstance(base_para, Paragraph)
-    base_cs = base_para.runs[0].style if base_para.runs else CharStyle(
-        font_family="Georgia",
+    base_cs = CharStyle(
+        font_family=default_font,
         font_size_px=16.0,
         bold=False,
         italic=False,
@@ -205,7 +231,23 @@ def run_rtf_import(data: bytes) -> Document:
         strikethrough=False,
         color="#000000",
     )
-    base_ps = base_para.style
+    base_ps = ParaStyle(
+        align="left",
+        line_height=1.0,
+        space_before_px=0.0,
+        space_after_px=0.0,
+        indent_first_line_px=0.0,
+        indent_left_px=0.0,
+    )
+
+    # RTF 1.9.1 defaults: US Letter (12240 x 15840 twips), 1.25in L/R, 1in T/B.
+    page_w_twips = 12240
+    page_h_twips = 15840
+    marg_l_twips = 1800
+    marg_r_twips = 1800
+    marg_t_twips = 1440
+    marg_b_twips = 1440
+    landscape = False
 
     blocks: list[Block] = []
     cur_runs: list[Run] = []
@@ -219,6 +261,16 @@ def run_rtf_import(data: bytes) -> Document:
     cur_list_level = 0
     cur_list_kind: str | None = None
     cur_pn = False
+    cur_sb_px = 0.0
+    cur_sa_px = 0.0
+    cur_sl: int | None = None
+    cur_slmult = 0
+    cur_li_px = 0.0
+    cur_ri_px: float | None = None
+    cur_fi_px = 0.0
+    cur_keep_next = False
+    cur_keep_lines = False
+    cur_page_break = False
     list_defs: dict[str, str] = {}
 
     field_instr_buf: list[str] = []
@@ -229,6 +281,8 @@ def run_rtf_import(data: bytes) -> Document:
     pict_h: int | None = None
     pict_wgoal: int | None = None
     pict_hgoal: int | None = None
+    pict_scalex = 100
+    pict_scaley = 100
     pict_data = bytearray()
     pict_nibble: str | None = None
     pict_too_big = False
@@ -236,10 +290,15 @@ def run_rtf_import(data: bytes) -> Document:
     in_table = False
     in_cell = False
     after_row = False
-    table_rows: list[list[tuple[list[tuple[tuple[Run, ...], str]], str | None]]] = []
-    row_cells: list[tuple[list[tuple[tuple[Run, ...], str]], str | None]] = []
-    cell_paragraphs: list[tuple[tuple[Run, ...], str]] = []
+    table_rows: list[list[tuple[list[Paragraph], str | None]]] = []
+    table_row_cellx: list[tuple[int, list[int]]] = []
+    table_row_heights: list[int | None] = []
+    row_cells: list[tuple[list[Paragraph], str | None]] = []
+    cell_paragraphs: list[Paragraph] = []
     row_cell_shadings: list[str | None] = []
+    row_cellx: list[int] = []
+    row_trleft = 0
+    row_trrh: int | None = None
     pending_cell_shading: str | None = None
 
     def _next_paragraph_id() -> str:
@@ -262,6 +321,15 @@ def run_rtf_import(data: bytes) -> Document:
             update["color"] = st.color
         return replace(base_cs, **update)  # type: ignore[arg-type]
 
+    def _line_spacing() -> tuple[float, str | None, float | None]:
+        if cur_sl is None or cur_sl == 0:
+            return 1.0, None, None
+        if cur_sl < 0:
+            return 1.0, "exact", abs(cur_sl) / _TWIPS_PER_PX
+        if cur_slmult == 1:
+            return max(0.5, cur_sl / 240.0), None, None
+        return 1.0, "atLeast", cur_sl / _TWIPS_PER_PX
+
     def _make_paragraph(
         runs: tuple[Run, ...],
         align: str,
@@ -269,11 +337,24 @@ def run_rtf_import(data: bytes) -> Document:
         named_style: str | None = None,
         outline_level: int | None = None,
         list_ref: ParaListRef | None = None,
+        page_break_before: bool = False,
     ) -> Paragraph:
         align_val = align if align in ("left", "center", "right", "justify") else "left"
+        lh, lrule, lh_px = _line_spacing()
         ps: ParaStyle = replace(
             base_ps,
             align=align_val,  # type: ignore[arg-type]
+            line_height=lh,
+            line_rule=lrule,  # type: ignore[arg-type]
+            line_height_px=lh_px,
+            space_before_px=cur_sb_px,
+            space_after_px=cur_sa_px,
+            indent_left_px=cur_li_px,
+            indent_right_px=cur_ri_px,
+            indent_first_line_px=cur_fi_px,
+            keep_with_next=True if cur_keep_next else None,
+            keep_lines_together=True if cur_keep_lines else None,
+            page_break_before=True if page_break_before else None,
             named_style=named_style,
             outline_level=outline_level,
             list=list_ref,
@@ -281,7 +362,7 @@ def run_rtf_import(data: bytes) -> Document:
         return Paragraph(
             id=_next_paragraph_id(),
             revision=1,
-            runs=runs if runs else (Run(text="", style=base_cs),),
+            runs=runs if runs else (Run(text="", style=_make_style()),),
             style=ps,
         )
 
@@ -305,8 +386,10 @@ def run_rtf_import(data: bytes) -> Document:
         return ParaListRef(list_id=list_id, level=max(0, min(8, cur_list_level)))
 
     def _flush_para() -> None:
-        nonlocal cur_runs
+        nonlocal cur_runs, cur_page_break
         _flush_run()
+        pbb = cur_page_break
+        cur_page_break = False
         if (
             len(cur_runs) == 1
             and cur_runs[0].text == "\ufffc"
@@ -337,24 +420,36 @@ def run_rtf_import(data: bytes) -> Document:
                 named_style=f"Heading{heading_level}" if heading_level else None,
                 outline_level=cur_outline,
                 list_ref=_current_list_ref(),
+                page_break_before=pbb,
             )
         )
         cur_runs = []
 
     def _record_cell_paragraph() -> None:
-        nonlocal cur_runs
+        nonlocal cur_runs, cur_page_break
         _flush_run()
-        cell_paragraphs.append((tuple(cur_runs), cur_align))
+        cur_page_break = False
+        heading_level = (
+            cur_outline + 1 if cur_outline is not None and 0 <= cur_outline <= 5 else None
+        )
+        cell_paragraphs.append(
+            _make_paragraph(
+                tuple(cur_runs),
+                cur_align,
+                named_style=f"Heading{heading_level}" if heading_level else None,
+                outline_level=cur_outline,
+                list_ref=_current_list_ref(),
+            )
+        )
         cur_runs = []
 
     def _finish_cell() -> None:
         nonlocal cur_runs, cell_paragraphs, row_cells
         _flush_run()
         if cur_runs:
-            cell_paragraphs.append((tuple(cur_runs), cur_align))
-            cur_runs = []
+            _record_cell_paragraph()
         if not cell_paragraphs:
-            cell_paragraphs.append(((Run(text="", style=base_cs),), cur_align))
+            cell_paragraphs.append(_make_paragraph((), cur_align))
         shading = (
             row_cell_shadings[len(row_cells)]
             if len(row_cells) < len(row_cell_shadings)
@@ -370,29 +465,51 @@ def run_rtf_import(data: bytes) -> Document:
             in_cell = False
         if row_cells:
             table_rows.append(row_cells)
+            table_row_cellx.append((row_trleft, list(row_cellx)))
+            table_row_heights.append(row_trrh)
             row_cells = []
         after_row = True
 
+    def _col_fractions_for_table(max_cols: int) -> tuple[float, ...] | None:
+        if max_cols <= 0:
+            return None
+        for trleft, xs in table_row_cellx:
+            if len(xs) != max_cols:
+                continue
+            prev = trleft
+            widths: list[float] = []
+            valid = True
+            for edge in xs:
+                w = edge - prev
+                if w <= 0:
+                    valid = False
+                    break
+                widths.append(float(w))
+                prev = edge
+            total = sum(widths)
+            if valid and total > 0:
+                return tuple(w / total for w in widths)
+        return None
+
     def _finalize_table() -> None:
-        nonlocal in_table, in_cell, after_row, table_rows, row_cells
-        nonlocal cell_paragraphs, cur_runs
+        nonlocal in_table, in_cell, after_row, table_rows, table_row_cellx, table_row_heights
+        nonlocal row_cells, cell_paragraphs, cur_runs
         if in_cell:
             _finish_cell()
             in_cell = False
         if row_cells:
             table_rows.append(row_cells)
+            table_row_cellx.append((row_trleft, list(row_cellx)))
+            table_row_heights.append(row_trrh)
             row_cells = []
         table_index = len(blocks)
         rows_out: list[TableRow] = []
+        max_cols = 0
         for row_index, row in enumerate(table_rows):
             cells_out: list[TableCell] = []
+            max_cols = max(max_cols, len(row))
             for cell_index, (cell_paras, shading) in enumerate(row):
-                paragraphs = [
-                    _make_paragraph(runs_tuple, align)
-                    for runs_tuple, align in cell_paras
-                ]
-                if not paragraphs:
-                    paragraphs = [_make_paragraph((), "left")]
+                paragraphs = list(cell_paras) if cell_paras else [_make_paragraph((), "left")]
                 cells_out.append(
                     TableCell(
                         id=f"rtf-t{paragraph_counter}-r{row_index}-c{cell_index}",
@@ -400,16 +517,32 @@ def run_rtf_import(data: bytes) -> Document:
                         shading=shading,
                     )
                 )
-            rows_out.append(TableRow(cells=tuple(cells_out)))
+            trrh = (
+                table_row_heights[row_index]
+                if row_index < len(table_row_heights)
+                else None
+            )
+            row_props: RowProps | None = None
+            if trrh is not None and trrh != 0:
+                row_props = RowProps(
+                    height=RowHeight(
+                        value=abs(trrh) / _TWIPS_PER_PX,
+                        rule="exact" if trrh < 0 else "atLeast",
+                    )
+                )
+            rows_out.append(TableRow(cells=tuple(cells_out), props=row_props))
         if rows_out:
             blocks.append(
                 TableBlock(
                     id=f"rtf-tbl-{table_index}",
                     revision=1,
                     rows=tuple(rows_out),
+                    col_fractions=_col_fractions_for_table(max_cols),
                 )
             )
         table_rows = []
+        table_row_cellx = []
+        table_row_heights = []
         row_cells = []
         cell_paragraphs = []
         cur_runs = []
@@ -435,12 +568,20 @@ def run_rtf_import(data: bytes) -> Document:
             mime = "image/png"
         else:
             return
-        width = pict_w if pict_w is not None else (
-            round(pict_wgoal / 15.0) if pict_wgoal else 100
-        )
-        height = pict_h if pict_h is not None else (
-            round(pict_hgoal / 15.0) if pict_hgoal else 100
-        )
+        scale_x = pict_scalex / 100.0 if pict_scalex > 0 else 1.0
+        scale_y = pict_scaley / 100.0 if pict_scaley > 0 else 1.0
+        if pict_wgoal is not None and pict_wgoal > 0:
+            width = round((pict_wgoal / _TWIPS_PER_PX) * scale_x)
+        elif pict_w is not None and pict_w > 0:
+            width = pict_w
+        else:
+            width = 100
+        if pict_hgoal is not None and pict_hgoal > 0:
+            height = round((pict_hgoal / _TWIPS_PER_PX) * scale_y)
+        elif pict_h is not None and pict_h > 0:
+            height = pict_h
+        else:
+            height = 100
         width = max(1, min(100000, width))
         height = max(1, min(100000, height))
         src = "data:" + mime + ";base64," + base64.b64encode(picture).decode("ascii")
@@ -460,28 +601,32 @@ def run_rtf_import(data: bytes) -> Document:
         nonlocal cur_style
         if st.skip:
             return
+        if in_table and after_row and not in_cell:
+            _finalize_table()
         want = _make_style()
         if want != cur_style:
             _flush_run()
             cur_style = want
         cur_buf.append(ch)
 
-    def _maybe_end_table_for_content() -> None:
-        if in_table and after_row:
-            _finalize_table()
+    def _decode_hex_byte(val: int) -> str:
+        try:
+            return bytes([val]).decode(codepage, errors="replace")
+        except LookupError:
+            return bytes([val]).decode("cp1252", errors="replace")
 
     while i < n:
         ch = text[i]
         if ch == "{":
-            _maybe_end_table_for_content()
+            brace_depth += 1
+            seen_root = True
             stack.append(replace(st))
             i += 1
         elif ch == "}":
-            _maybe_end_table_for_content()
-            if st.in_pict:
+            if st.in_pict and (not stack or not stack[-1].in_pict):
                 _finish_pict()
                 st.in_pict = False
-            if st.in_field_inst:
+            if st.in_field_inst and (not stack or not stack[-1].in_field_inst):
                 instruction = "".join(field_instr_buf)
                 match = re.search(
                     r"HYPERLINK\s+(?:\"([^\"]+)\"|(\S+))", instruction, re.IGNORECASE
@@ -494,7 +639,10 @@ def run_rtf_import(data: bytes) -> Document:
             if stack:
                 st = stack.pop()
             cur_style = _make_style()
+            brace_depth = max(0, brace_depth - 1)
             i += 1
+            if seen_root and brace_depth == 0:
+                break
         elif ch in ("\r", "\n"):
             i += 1
         elif ch == "\\":
@@ -503,13 +651,14 @@ def run_rtf_import(data: bytes) -> Document:
                 break
             nxt = text[i]
             if st.in_pict and not nxt.isalpha():
-                if nxt == "'":
-                    i += 4
+                if nxt == "*":
+                    st.skip = True
+                    i += 1
+                elif nxt == "'":
+                    i += 3
                 else:
                     i += 1
                 continue
-            if not nxt.isalpha():
-                _maybe_end_table_for_content()
             if nxt in ("\\", "{", "}"):
                 if st.in_field_inst:
                     field_instr_buf.append(nxt)
@@ -532,9 +681,7 @@ def run_rtf_import(data: bytes) -> Document:
                 hex_part = text[i + 1 : i + 3]
                 if len(hex_part) == 2:
                     try:
-                        decoded = bytes([int(hex_part, 16)]).decode(
-                            "cp1252", errors="replace"
-                        )
+                        decoded = _decode_hex_byte(int(hex_part, 16))
                         if st.in_field_inst:
                             field_instr_buf.append(decoded)
                         else:
@@ -562,30 +709,49 @@ def run_rtf_import(data: bytes) -> Document:
                 if i < n and text[i] == " ":
                     i += 1
 
+                if word == "nonshppict":
+                    st.skip = True
+                    st.in_nonshppict = True
+                    continue
+                if word == "shppict":
+                    if not st.in_nonshppict:
+                        st.skip = False
+                    continue
                 if word == "pict":
-                    st.in_pict = True
-                    pict_blip = None
-                    pict_w = None
-                    pict_h = None
-                    pict_wgoal = None
-                    pict_hgoal = None
-                    pict_data = bytearray()
-                    pict_nibble = None
-                    pict_too_big = False
+                    if not st.in_nonshppict:
+                        st.skip = False
+                        st.in_pict = True
+                        pict_blip = None
+                        pict_w = None
+                        pict_h = None
+                        pict_wgoal = None
+                        pict_hgoal = None
+                        pict_scalex = 100
+                        pict_scaley = 100
+                        pict_data = bytearray()
+                        pict_nibble = None
+                        pict_too_big = False
                     continue
                 if st.in_pict:
-                    if word in ("pngblip", "jpegblip", "emfblip", "wmetafile", "macpict"):
-                        pict_blip = word
-                    elif word == "picw":
-                        pict_w = param
-                    elif word == "pich":
-                        pict_h = param
-                    elif word == "picwgoal":
-                        pict_wgoal = param
-                    elif word == "pichgoal":
-                        pict_hgoal = param
-                    elif word == "bin" and param is not None and param > 0:
-                        i += min(param, n - i)
+                    if word in _SKIP_GROUPS:
+                        st.skip = True
+                    elif not st.skip:
+                        if word in ("pngblip", "jpegblip", "emfblip", "wmetafile", "macpict"):
+                            pict_blip = word
+                        elif word == "picw":
+                            pict_w = param
+                        elif word == "pich":
+                            pict_h = param
+                        elif word == "picwgoal":
+                            pict_wgoal = param
+                        elif word == "pichgoal":
+                            pict_hgoal = param
+                        elif word == "picscalex" and param is not None:
+                            pict_scalex = param
+                        elif word == "picscaley" and param is not None:
+                            pict_scaley = param
+                        elif word == "bin" and param is not None and param > 0:
+                            i += min(param, n - i)
                     continue
                 if st.in_field_inst:
                     if word == "fldrslt":
@@ -601,63 +767,122 @@ def run_rtf_import(data: bytes) -> Document:
                     st.link = pending_link
                     continue
 
-                if (
-                    in_table
-                    and after_row
-                    and word not in _TABLE_CONTINUATION_WORDS
-                ):
-                    _finalize_table()
-
                 if word in _SKIP_GROUPS:
                     st.skip = True
+                elif st.skip:
+                    continue
+                elif word in ("paperw", "pgwsxn") and param is not None and param > 0:
+                    page_w_twips = param
+                elif word in ("paperh", "pghsxn") and param is not None and param > 0:
+                    page_h_twips = param
+                elif word in ("margl", "marglsxn") and param is not None and param >= 0:
+                    marg_l_twips = param
+                elif word in ("margr", "margrsxn") and param is not None and param >= 0:
+                    marg_r_twips = param
+                elif word in ("margt", "margtsxn") and param is not None and param >= 0:
+                    marg_t_twips = param
+                elif word in ("margb", "margbsxn") and param is not None and param >= 0:
+                    marg_b_twips = param
+                elif word in ("landscape", "lndscpsxn"):
+                    landscape = True
                 elif word == "trowd":
-                    if not st.skip:
-                        if not in_table:
-                            in_table = True
-                            table_rows = []
+                    # Word repeats {\trowd ... \row} at the end of a row after
+                    # \cell; do not discard cells already collected for this row.
+                    if not in_table:
+                        in_table = True
+                        table_rows = []
+                        table_row_cellx = []
+                        table_row_heights = []
+                    if after_row or not row_cells:
                         row_cells = []
                         cell_paragraphs = []
-                        row_cell_shadings = []
-                        pending_cell_shading = None
                         cur_runs = []
                         in_cell = False
                         after_row = False
                         cur_align = "left"
+                    row_cell_shadings = []
+                    row_cellx = []
+                    row_trleft = 0
+                    row_trrh = None
+                    pending_cell_shading = None
                 elif word == "intbl":
-                    if not st.skip:
-                        if not in_table:
-                            in_table = True
-                        in_cell = True
-                        after_row = False
+                    if not in_table:
+                        in_table = True
+                        table_rows = []
+                        table_row_cellx = []
+                        table_row_heights = []
+                    in_cell = True
+                    after_row = False
+                elif word == "trleft" and param is not None:
+                    row_trleft = param
+                elif word == "trrh" and param is not None:
+                    row_trrh = param if param != 0 else None
                 elif word == "clcbpat" or word == "clcfpat":
-                    if not st.skip and param is not None:
+                    if param is not None:
                         pending_cell_shading = colors.get(param)
                 elif word == "cellx":
-                    if not st.skip:
-                        row_cell_shadings.append(pending_cell_shading)
-                        pending_cell_shading = None
-                elif word == "trgaph" or word == "trleft":
+                    row_cell_shadings.append(pending_cell_shading)
+                    pending_cell_shading = None
+                    if param is not None:
+                        row_cellx.append(param)
+                elif word == "trgaph":
                     pass
                 elif word == "cell":
-                    if in_table and not st.skip:
+                    if in_table:
                         _finish_cell()
                         in_cell = False
                     else:
                         _emit_char("\t")
+                elif word == "nestcell":
+                    _emit_char("\t")
+                elif word == "nestrow":
+                    if in_table and in_cell:
+                        _record_cell_paragraph()
+                    else:
+                        _flush_para()
                 elif word == "row":
-                    if in_table and not st.skip:
+                    if in_table:
                         _finish_row()
-                    elif not st.skip:
+                    else:
                         _flush_para()
                 elif word == "par":
-                    if in_table and in_cell and not st.skip:
+                    if in_table and in_cell:
                         _record_cell_paragraph()
-                    elif not st.skip:
+                    else:
+                        if in_table and after_row:
+                            _finalize_table()
                         _flush_para()
+                elif word == "page":
+                    if in_table and not in_cell and after_row:
+                        _finalize_table()
+                    if not (in_table and in_cell):
+                        if cur_buf or cur_runs:
+                            _flush_para()
+                        cur_page_break = True
+                elif word == "pagebb":
+                    cur_page_break = True
+                elif word == "keepn":
+                    cur_keep_next = True
+                elif word == "keep":
+                    cur_keep_lines = True
+                elif word == "sb" and param is not None:
+                    cur_sb_px = max(0.0, param / _TWIPS_PER_PX)
+                elif word == "sa" and param is not None:
+                    cur_sa_px = max(0.0, param / _TWIPS_PER_PX)
+                elif word == "sl" and param is not None:
+                    cur_sl = param
+                elif word == "slmult" and param is not None:
+                    cur_slmult = param
+                elif word == "li" and param is not None:
+                    cur_li_px = max(0.0, param / _TWIPS_PER_PX)
+                elif word == "ri" and param is not None:
+                    cur_ri_px = max(0.0, param / _TWIPS_PER_PX) if param > 0 else None
+                elif word == "fi" and param is not None:
+                    cur_fi_px = param / _TWIPS_PER_PX
                 elif word == "tab":
                     _emit_char("\t")
                 elif word == "line":
-                    _emit_char("\n")
+                    _emit_char("\v")
                 elif word == "b":
                     st.bold = param != 0
                 elif word == "i":
@@ -706,6 +931,16 @@ def run_rtf_import(data: bytes) -> Document:
                     cur_list_level = 0
                     cur_list_kind = None
                     cur_pn = False
+                    cur_sb_px = 0.0
+                    cur_sa_px = 0.0
+                    cur_sl = None
+                    cur_slmult = 0
+                    cur_li_px = 0.0
+                    cur_ri_px = None
+                    cur_fi_px = 0.0
+                    cur_keep_next = False
+                    cur_keep_lines = False
+                    in_cell = False
                 elif word == "ql":
                     cur_align = "left"
                 elif word == "qc":
@@ -735,6 +970,9 @@ def run_rtf_import(data: bytes) -> Document:
                 i += 1
                 continue
             if st.in_pict:
+                if st.skip:
+                    i += 1
+                    continue
                 if pict_too_big:
                     close = text.find("}", i)
                     i = n if close == -1 else close
@@ -750,7 +988,6 @@ def run_rtf_import(data: bytes) -> Document:
                             pict_data.clear()
                 i += 1
                 continue
-            _maybe_end_table_for_content()
             _emit_char(ch)
             i += 1
 
@@ -759,7 +996,22 @@ def run_rtf_import(data: bytes) -> Document:
     if cur_buf or cur_runs or not blocks:
         _flush_para()
 
-    doc = replace(base_doc, blocks=tuple(blocks))
+    pw_px = page_w_twips / _TWIPS_PER_PX
+    ph_px = page_h_twips / _TWIPS_PER_PX
+    if landscape and pw_px < ph_px:
+        pw_px, ph_px = ph_px, pw_px
+    section = SectionProps(
+        page_width_px=pw_px,
+        page_height_px=ph_px,
+        margin_px=PageMargins(
+            top=marg_t_twips / _TWIPS_PER_PX,
+            right=marg_r_twips / _TWIPS_PER_PX,
+            bottom=marg_b_twips / _TWIPS_PER_PX,
+            left=marg_l_twips / _TWIPS_PER_PX,
+        ),
+    )
+
+    doc = replace(base_doc, blocks=tuple(blocks), section=section)
     if list_defs:
         definitions = {}
         for list_id, kind in list_defs.items():

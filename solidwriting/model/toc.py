@@ -796,9 +796,11 @@ def toc_options_from_existing(doc: Document) -> TocOptions:
                 char.pop("color", None)
                 char.pop("char_style_id", None)
             char.pop("link", None)
-        levels[entry.level] = TocLevelStyle(
-            char=char, para=_toc_style_patch(block.style)
-        )
+        para_patch = _toc_style_patch(block.style)
+        para_patch.pop("page_break_before", None)
+        para_patch.pop("column_break_before", None)
+        para_patch.pop("section_break", None)
+        levels[entry.level] = TocLevelStyle(char=char, para=para_patch)
     return TocOptions(
         title=title,
         levels=levels if len(levels) > 0 else None,
@@ -971,6 +973,21 @@ def refresh_toc_entries(
         ]
         if existing_indices:
             insert_at = existing_indices[0]
+            first_existing = blocks[insert_at]
+            if (
+                isinstance(first_existing, Paragraph)
+                and first_existing.style.page_break_before
+                and fresh
+                and isinstance(fresh[0], Paragraph)
+                and not fresh[0].style.page_break_before
+            ):
+                fresh = (
+                    replace(
+                        fresh[0],
+                        style=replace(fresh[0].style, page_break_before=True),
+                    ),
+                    *fresh[1:],
+                )
             kept = [
                 block for block in blocks if block.id not in existing_block_ids
             ]

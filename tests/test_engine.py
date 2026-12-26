@@ -3946,3 +3946,22 @@ def test_legacy_untyped_image_keeps_atomic_gaps() -> None:
     assert after_placed.y == pytest.approx(
         picture_placed.y + picture.height_px + 12.0
     )
+
+
+def test_empty_tiny_spacer_paragraph_keeps_small_line_box_height() -> None:
+    """An empty single-spaced paragraph with a tiny explicit spacer mark size
+    (e.g. 2pt after a full-page table) keeps its small height rather than
+    inflating to 12pt (16px)."""
+    spacer = Paragraph(
+        id=fresh(),
+        revision=0,
+        runs=(
+            Run(
+                text="",
+                style=replace(CHAR, font_family="Segoe UI Light, serif", font_size_px=2.67),
+            ),
+        ),
+        style=replace(PARA, line_height=1.0),
+    )
+    height, _ = engine_module._empty_line_metrics(spacer)
+    assert height == pytest.approx(2.67)

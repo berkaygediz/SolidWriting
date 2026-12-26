@@ -201,8 +201,11 @@ def _paragraph(
                     base_char.font_size_px * 1.15 * para_style.line_height, 4
                 ),
             )
+    pid = state.next_id("p")
+    if resolved.master_page_name:
+        state.block_master_pages[pid] = resolved.master_page_name
     return Paragraph(
-        id=state.next_id("p"),
+        id=pid,
         revision=0,
         runs=tuple(Run(text, style) for text, style in runs),
         style=para_style,

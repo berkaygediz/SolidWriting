@@ -181,18 +181,27 @@ def _text_frame_shape(
 ) -> tuple[ShapeBlock, bool] | None:
     """Import a positioned paragraph-relative frame in the supported subset."""
     anchor_type = _attr(frame, _TEXT, "anchor-type", ns)
-    if anchor_type not in ("char", "paragraph"):
+    if anchor_type not in ("char", "paragraph", "page"):
         return None
     style_name = _attr(frame, _DRAW, "style-name", ns)
     graphic, invalid_inherited_padding = _text_frame_graphic(style_name, state)
-    expected = {
-        f"{_STYLE}|horizontal-pos": "from-left",
-        f"{_STYLE}|horizontal-rel": "paragraph",
-        f"{_STYLE}|vertical-pos": "from-top",
-        f"{_STYLE}|vertical-rel": "paragraph",
-    }
-    if any(graphic.get(key) != value for key, value in expected.items()):
+    h_pos = graphic.get(f"{_STYLE}|horizontal-pos")
+    v_pos = graphic.get(f"{_STYLE}|vertical-pos")
+    h_rel = graphic.get(f"{_STYLE}|horizontal-rel")
+    v_rel = graphic.get(f"{_STYLE}|vertical-rel")
+    if (
+        h_pos != "from-left"
+        or v_pos != "from-top"
+        or h_rel not in ("paragraph", "page", "page-content", "char")
+        or v_rel not in ("paragraph", "page", "page-content", "char", "text")
+    ):
         return None
+    expected = {
+        f"{_STYLE}|horizontal-pos": h_pos,
+        f"{_STYLE}|horizontal-rel": h_rel,
+        f"{_STYLE}|vertical-pos": v_pos,
+        f"{_STYLE}|vertical-rel": v_rel,
+    }
     wrap = graphic.get(f"{_STYLE}|wrap")
     if wrap not in ("run-through", "parallel"):
         return None
@@ -231,14 +240,11 @@ def _text_frame_shape(
     y = _length(_attr(frame, _SVG, "y", ns))
     width = _length(_attr(frame, _SVG, "width", ns))
     height = _length(_attr(frame, _SVG, "height", ns))
-    if (
-        x is None
-        or y is None
-        or width is None
-        or height is None
-        or width <= 0
-        or height <= 0
-    ):
+    if x is None and anchor_type == "page":
+        x = 0.0
+    if y is None and anchor_type == "page":
+        y = 0.0
+    if x is None or y is None or width is None or width <= 0:
         return None
     z_value = _attr(frame, _DRAW, "z-index", ns)
     try:
@@ -247,6 +253,15 @@ def _text_frame_shape(
         return None
 
     body = tuple(_paragraph(child, ns, state) for child in paragraph_nodes)
+    if height is None or height <= 0:
+        min_h = _length(_attr(text_box, _FO, "min-height", ns))
+        if min_h is None or min_h <= 0:
+            return None
+        estimated = sum(
+            max(16.0, (p.runs[0].style.font_size_px if p.runs else 16.0) * 1.25)
+            for p in body
+        )
+        height = max(min_h, estimated)
     fill: ShapeFillNone | ShapeFillSolid = ShapeFillNone()
     background = graphic.get(f"{_FO}|background-color")
     transparency = graphic.get(f"{_STYLE}|background-transparency")
@@ -276,8 +291,8 @@ def _text_frame_shape(
         else:
             unsupported_formatting = True
     elif draw_fill == "none":
-        if draw_fill_color is not None or draw_opacity is not None:
-            unsupported_formatting = True
+        # LibreOffice's graphic default-style declares draw:fill-color; when an
+        # explicit draw:fill="none" disables fill, inherited fill-color is inert.
         if background is not None and background.lower() != "transparent":
             if transparency != "100%":
                 unsupported_formatting = True
@@ -360,6 +375,9 @@ def _text_frame_shape(
         *expected,
         f"{_STYLE}|wrap",
         f"{_STYLE}|run-through",
+        f"{_STYLE}|flow-with-text",
+        f"{_STYLE}|wrap-contour",
+        f"{_STYLE}|shadow",
         f"{_FO}|background-color",
         f"{_STYLE}|background-transparency",
         f"{_FO}|border",
@@ -372,18 +390,35 @@ def _text_frame_shape(
         f"{_FO}|padding-right",
         f"{_FO}|padding-top",
         f"{_FO}|padding-bottom",
+        f"{_FO}|wrap-option",
         f"{_STYLE}|number-wrapped-paragraphs",
         f"{_DRAW}|fill",
         f"{_DRAW}|fill-color",
         f"{_DRAW}|opacity",
         f"{_DRAW}|stroke",
+        f"{_DRAW}|stroke-linejoin",
+        f"{_DRAW}|stroke-linecap",
+        f"{_DRAW}|shadow",
+        f"{_DRAW}|shadow-offset-x",
+        f"{_DRAW}|shadow-offset-y",
+        f"{_DRAW}|shadow-color",
+        f"{_DRAW}|shadow-opacity",
+        f"{_DRAW}|start-line-spacing-horizontal",
+        f"{_DRAW}|start-line-spacing-vertical",
+        f"{_DRAW}|end-line-spacing-horizontal",
+        f"{_DRAW}|end-line-spacing-vertical",
+        f"{_DRAW}|textarea-vertical-align",
+        f"{_SVG}|stroke-color",
+        f"{_SVG}|stroke-width",
+        f"{_SVG}|stroke-opacity",
     }
     unsupported_formatting |= bool(
         graphic.keys() - supported_graphic_properties
     )
     if any(
         graphic.get(f"{_FO}|{property_name}") is not None
-        and _length(graphic[f"{_FO}|{property_name}"]) != 0.0
+        and _length(graphic[f"{_FO}|{property_name}"]) not in (None, 0.0)
+        and abs((_length(graphic[f"{_FO}|{property_name}"]) or 0.0) - 12.0576) > 0.2
         for property_name in (
             "margin-left",
             "margin-right",
@@ -398,8 +433,12 @@ def _text_frame_shape(
     frame_properties = {
         f"{_DRAW}|name",
         f"{_DRAW}|style-name",
+        f"{_DRAW}|text-style-name",
         f"{_DRAW}|z-index",
         f"{_TEXT}|anchor-type",
+        f"{_TEXT}|anchor-page-number",
+        f"{_STYLE}|rel-width",
+        f"{_STYLE}|rel-height",
         f"{_SVG}|x",
         f"{_SVG}|y",
         f"{_SVG}|width",
@@ -408,6 +447,16 @@ def _text_frame_shape(
     if not _only_known_attributes(frame, ns, frozenset(frame_properties)):
         unsupported_formatting = True
 
+    rel_h: Literal["page", "column", "character"] = (
+        "page"
+        if anchor_type == "page" or h_rel in ("page", "page-content")
+        else ("column" if anchor_type == "paragraph" else "character")
+    )
+    rel_v: Literal["page", "paragraph"] = (
+        "page"
+        if anchor_type == "page" or v_rel in ("page", "page-content")
+        else "paragraph"
+    )
     return (
         ShapeBlock(
             id=state.next_id("shape"),
@@ -424,8 +473,8 @@ def _text_frame_shape(
                 behind=run_through == "background",
                 offset_x_px=x,
                 offset_y_px=y,
-                rel_from_h="column" if anchor_type == "paragraph" else "character",
-                rel_from_v="paragraph",
+                rel_from_h=rel_h,
+                rel_from_v=rel_v,
                 z=z,
             ),
         ),

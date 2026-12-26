@@ -16,7 +16,6 @@ from solidwriting.formats.docx.types import WarningSink
 from solidwriting.formats.odt._import_impl.state import (
     _CHARACTER_IMAGE_GRAPHIC_PROPERTIES,
     _CHARACTER_IMAGE_IGNORED_PROPERTIES,
-    _CHARACTER_PAGE_IMAGE_GRAPHIC_PROPERTIES,
     _MAX_PICTURE_PART_BYTES,
     _PAGE_IMAGE_FRAME_PROPERTIES,
     _PAGE_IMAGE_GRAPHIC_PROPERTIES,
@@ -136,7 +135,7 @@ def _page_image_anchor(
     required_pos = {
         k: v for k, v in _PAGE_IMAGE_GRAPHIC_PROPERTIES.items() if k != wrap_key
     }
-    allowed_keys = {*required_pos, wrap_key, run_through_key}
+    allowed_keys = {*required_pos, wrap_key, run_through_key, *_CHARACTER_IMAGE_IGNORED_PROPERTIES}
     if not set(graphic) <= allowed_keys or any(
         graphic.get(key) != value for key, value in required_pos.items()
     ):
@@ -150,9 +149,13 @@ def _page_image_anchor(
 
     x = _length(_attr(frame, _SVG, "x", ns))
     y = _length(_attr(frame, _SVG, "y", ns))
+    if x is None:
+        x = 0.0
+    if y is None:
+        y = 0.0
     width = _length(_attr(frame, _SVG, "width", ns))
     height = _length(_attr(frame, _SVG, "height", ns))
-    if x is None or y is None or width is None or height is None:
+    if width is None or height is None:
         return None
     if width <= 0.0 or height <= 0.0:
         return None
@@ -263,7 +266,7 @@ def _paragraph_image_anchor(
 
 def _character_image_anchor(
     frame: XmlNode, image: XmlNode, ns: dict[str, str], state: _ImportState
-) -> tuple[ImageAnchor, bool] | None:
+) -> tuple[ImageAnchor, Literal["square"] | None, bool] | None:
     if (
         _attr(frame, _TEXT, "anchor-type", ns) != "char"
         or not _only_known_attributes(frame, ns, _PAGE_IMAGE_FRAME_PROPERTIES)
@@ -275,17 +278,20 @@ def _character_image_anchor(
     if style_name is None:
         return None
     graphic = _resolved_style(style_name, "graphic", state).graphic
-    if all(
-        graphic.get(key) == value
-        for key, value in _CHARACTER_IMAGE_GRAPHIC_PROPERTIES.items()
+    if (
+        graphic.get(f"{_STYLE}|horizontal-pos") != "from-left"
+        or graphic.get(f"{_STYLE}|vertical-pos") != "from-top"
+        or graphic.get(f"{_STYLE}|horizontal-rel") not in ("paragraph", "page", "char")
     ):
-        vertical_rel: Literal["paragraph", "page"] = "paragraph"
-    elif all(
-        graphic.get(key) == value
-        for key, value in _CHARACTER_PAGE_IMAGE_GRAPHIC_PROPERTIES.items()
-    ):
-        vertical_rel = "page"
-    else:
+        return None
+    v_rel_raw = graphic.get(f"{_STYLE}|vertical-rel")
+    if v_rel_raw not in ("paragraph", "page"):
+        return None
+    vertical_rel: Literal["paragraph", "page"] = (
+        "page" if v_rel_raw == "page" else "paragraph"
+    )
+    wrap_raw = graphic.get(f"{_STYLE}|wrap")
+    if wrap_raw not in ("run-through", "parallel", "none", "dynamic"):
         return None
     run_through = graphic.get(f"{_STYLE}|run-through", "foreground")
     if run_through not in ("background", "foreground"):
@@ -317,6 +323,9 @@ def _character_image_anchor(
         z = None if z_value is None else int(z_value)
     except ValueError:
         return None
+    wrap: Literal["square"] | None = (
+        "square" if wrap_raw in ("parallel", "dynamic") else None
+    )
     return (
         ImageAnchor(
             behind=run_through == "background",
@@ -326,6 +335,7 @@ def _character_image_anchor(
             rel_from_v=vertical_rel,
             z=z,
         ),
+        wrap,
         bool(extra_properties),
     )
 
@@ -428,7 +438,7 @@ def _image_frame_block(
                 "Floating image placement was imported as an inline image.",
             )
         else:
-            anchor, unsupported_formatting = mapped
+            anchor, wrap, unsupported_formatting = mapped
     elif anchor_type not in (None, "as-char"):
         state.warnings.add(
             "odt-image-anchor-flattened",

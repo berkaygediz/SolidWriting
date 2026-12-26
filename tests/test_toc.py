@@ -536,3 +536,40 @@ def test_dataclass_shapes() -> None:
     assert TocGeneration(doc=doc_of(), generated=0, headings=0).generated == 0
     assert TocSwitches().separator is None
     assert TocLevelStyle().char is None
+
+
+def test_refresh_toc_entries_does_not_clone_first_entry_page_break_to_all_entries() -> None:
+    """When rebuilding a TOC whose first entry carries page_break_before=True,
+    only the first rebuilt entry preserves the break, not every level-1 entry."""
+    from solidwriting.model.toc import refresh_toc_entries
+
+    base = para("e1", "One")
+    first_entry = replace(
+        base,
+        style=replace(
+            base.style,
+            toc_entry=TocEntry(target_id="h1", level=1),
+            page_break_before=True,
+        ),
+    )
+    doc = Document(
+        section=section(),
+        blocks=(
+            para("cover", "Cover"),
+            first_entry,
+            heading("h1", "One", 1),
+            heading("h2", "Two", 1),
+            heading("h3", "Three", 1),
+        ),
+        toc_instruction='TOC \\o "1-3"',
+    )
+    refreshed = refresh_toc_entries(doc)
+    entries = [
+        b
+        for b in refreshed.doc.blocks
+        if isinstance(b, Paragraph) and b.style.toc_entry is not None
+    ]
+    assert len(entries) == 3
+    assert entries[0].style.page_break_before is True
+    assert entries[1].style.page_break_before is None
+    assert entries[2].style.page_break_before is None

@@ -42,10 +42,13 @@ from solidwriting.model.document import (
     Block,
     CellBorders,
     CellMargin,
+    ColumnsSpec,
     Paragraph,
     ParaListRef,
     RowHeight,
     RowProps,
+    SectionBreak,
+    SectionPatch,
     TableBlock,
     TableCell,
     TablePreferredWidth,
@@ -87,7 +90,75 @@ def _parse_blocks(
                 out.extend(
                     _parse_blocks(node.children, ns, state, allow_lists=False)
                 )
-        elif _is(node, _TEXT, "section", ns) or _is(node, _TEXT, "list-item", ns):
+        elif _is(node, _TEXT, "section", ns):
+            sec_style_name = _attr(node, _TEXT, "style-name", ns)
+            sec_cols = (
+                _resolved_style(sec_style_name, "section", state).section_columns
+                if sec_style_name
+                else None
+            )
+            inner = list(_parse_blocks(node.children, ns, state, allow_lists=allow_lists))
+            if sec_cols is not None and sec_cols[0] > 1 and inner:
+                col_count, col_gap = sec_cols
+                state.has_continuous_section = True
+                for idx in range(len(out) - 1, -1, -1):
+                    prev = out[idx]
+                    if isinstance(prev, Paragraph):
+                        if prev.style.section_break is None:
+                            # SectionBreak.props describes the section being terminated
+                            # (1-column before entering the multi-column ODF section).
+                            out[idx] = replace(
+                                prev,
+                                style=replace(
+                                    prev.style,
+                                    section_break=SectionBreak(
+                                        type="continuous",
+                                        props=SectionPatch(),
+                                    ),
+                                ),
+                            )
+                        break
+                # Balance short multi-column sections across columns when no explicit
+                # column breaks exist inside the section.
+                para_indices = [i for i, b in enumerate(inner) if isinstance(b, Paragraph)]
+                if len(para_indices) >= col_count and not any(
+                    isinstance(b, Paragraph) and b.style.column_break_before
+                    for b in inner
+                ):
+                    per_col = math.ceil(len(para_indices) / col_count)
+                    for col_i in range(1, col_count):
+                        target_pos = col_i * per_col
+                        if target_pos < len(para_indices):
+                            p_idx = para_indices[target_pos]
+                            target_p = inner[p_idx]
+                            assert isinstance(target_p, Paragraph)
+                            inner[p_idx] = replace(
+                                target_p,
+                                style=replace(target_p.style, column_break_before=True),
+                            )
+                for idx in range(len(inner) - 1, -1, -1):
+                    last = inner[idx]
+                    if isinstance(last, Paragraph):
+                        if last.style.section_break is None:
+                            # SectionBreak.props describes this multi-column section
+                            # being terminated so following blocks return to doc.section.
+                            inner[idx] = replace(
+                                last,
+                                style=replace(
+                                    last.style,
+                                    section_break=SectionBreak(
+                                        type="continuous",
+                                        props=SectionPatch(
+                                            columns=ColumnsSpec(
+                                                count=col_count, gap_px=col_gap
+                                            )
+                                        ),
+                                    ),
+                                ),
+                            )
+                        break
+            out.extend(inner)
+        elif _is(node, _TEXT, "list-item", ns):
             out.extend(
                 _parse_blocks(node.children, ns, state, allow_lists=allow_lists)
             )
@@ -129,40 +200,66 @@ def _parse_list(
     node: XmlNode,
     ns: dict[str, str],
     state: _ImportState,
+    *,
+    list_level: int = 0,
+    parent_list_id: str | None = None,
 ) -> tuple[Block, ...]:
     style_name = _attr(node, _TEXT, "style-name", ns)
     definition = None if style_name is None else state.list_styles.get(style_name)
-    if definition is None:
+    if definition is None and parent_list_id is not None:
+        list_id: str | None = parent_list_id
+    elif definition is None:
         state.warnings.add(
             "odt-list-style-unsupported",
-            "An ODT list without a supported single-level list style was flattened.",
+            "An ODT list without a supported list style was flattened.",
         )
         return _parse_blocks(node.children, ns, state, allow_lists=False)
+    else:
+        continue_num = _attr(node, _TEXT, "continue-numbering", ns)
+        continue_id = _attr(node, _TEXT, "continue-list", ns)
+        xml_id = node.attributes.get("xml:id")
+        list_id = parent_list_id if list_level > 0 else None
+        if list_id is None and continue_id and continue_id in state.lists_by_xml_id:
+            list_id = state.lists_by_xml_id[continue_id]
+        elif (
+            list_id is None
+            and continue_num == "true"
+            and style_name
+            and style_name in state.last_list_by_style
+        ):
+            list_id = state.last_list_by_style[style_name]
+        elif list_id is None and (continue_num is not None or continue_id is not None):
+            state.warnings.add(
+                "odt-list-continuation-flattened",
+                "ODT list continuation target was not found and started a new list.",
+            )
 
-    continue_num = _attr(node, _TEXT, "continue-numbering", ns)
-    continue_id = _attr(node, _TEXT, "continue-list", ns)
-    xml_id = node.attributes.get("xml:id")
-    list_id: str | None = None
-    if continue_id and continue_id in state.lists_by_xml_id:
-        list_id = state.lists_by_xml_id[continue_id]
-    elif continue_num == "true" and style_name and style_name in state.last_list_by_style:
-        list_id = state.last_list_by_style[style_name]
-    elif continue_num is not None or continue_id is not None:
-        state.warnings.add(
-            "odt-list-continuation-flattened",
-            "ODT list continuation target was not found and started a new list.",
-        )
+        if list_id is None:
+            list_id = state.next_id("list")
+            state.lists[list_id] = replace(definition, id=list_id)
+        if style_name and list_level == 0:
+            state.last_list_by_style[style_name] = list_id
+        if xml_id:
+            state.lists_by_xml_id[xml_id] = list_id
 
-    if list_id is None:
-        list_id = state.next_id("list")
-        state.lists[list_id] = replace(definition, id=list_id)
-    if style_name:
-        state.last_list_by_style[style_name] = list_id
-    if xml_id:
-        state.lists_by_xml_id[xml_id] = list_id
-    reference = ParaListRef(list_id=list_id, level=0)
+    assert list_id is not None
+    effective_level = min(8, max(0, list_level))
+    existing_def = state.lists.get(list_id)
+    if existing_def is not None and effective_level >= len(existing_def.levels):
+        base_lvl = existing_def.levels[-1]
+        padded = list(existing_def.levels)
+        while len(padded) <= effective_level:
+            padded.append(
+                replace(base_lvl, indent_left_px=24.0 * (len(padded) + 1))
+            )
+        state.lists[list_id] = replace(existing_def, levels=tuple(padded))
+
+    reference = ParaListRef(list_id=list_id, level=effective_level)
     out: list[Block] = []
     for item in _elements(node.children):
+        if _is(item, _TEXT, "list-header", ns):
+            out.extend(_parse_blocks(item.children, ns, state, allow_lists=True))
+            continue
         if not _is(item, _TEXT, "list-item", ns):
             state.warnings.add(
                 "odt-list-form-unsupported",
@@ -198,6 +295,16 @@ def _parse_list(
                             )
                             marker_attached = True
                         out.append(block)
+            elif _is(child, _TEXT, "list", ns):
+                out.extend(
+                    _parse_list(
+                        child,
+                        ns,
+                        state,
+                        list_level=effective_level + 1,
+                        parent_list_id=list_id,
+                    )
+                )
             else:
                 out.extend(
                     _parse_blocks((child,), ns, state, allow_lists=False)
@@ -262,12 +369,26 @@ def _table_column_fractions(
             if match is not None and match.group(2) == "":
                 relative_width = float(match.group(1))
         if absolute_text is not None and relative_text is not None:
-            state.warnings.add(
-                "odt-table-column-width-unsupported",
-                "A table column declares both absolute and relative widths.",
-            )
-            return None
-        if absolute_text is not None:
+            # LibreOffice commonly emits both style:column-width and
+            # style:rel-column-width on every column; prefer the valid absolute
+            # width and fall back to the relative weight.
+            if absolute_width is not None and math.isfinite(absolute_width) and absolute_width > 0:
+                width_kind = "absolute"
+                width = absolute_width
+            elif (
+                relative_width is not None
+                and math.isfinite(relative_width)
+                and relative_width > 0
+            ):
+                width_kind = "relative"
+                width = relative_width
+            else:
+                state.warnings.add(
+                    "odt-table-column-width-unsupported",
+                    "A table-column width could not be represented.",
+                )
+                return None
+        elif absolute_text is not None:
             if absolute_width is None or not math.isfinite(absolute_width):
                 state.warnings.add(
                     "odt-table-column-width-unsupported",
@@ -342,6 +463,8 @@ def _table_row_properties(
         f"{_STYLE}|min-row-height",
         f"{_STYLE}|row-height",
         f"{_FO}|keep-together",
+        f"{_STYLE}|keep-together",
+        f"{_STYLE}|use-optimal-row-height",
     }
     if props.keys() - supported:
         warnings.add(
@@ -349,7 +472,9 @@ def _table_row_properties(
             "Some ODT table-row properties are not represented by the model.",
         )
 
-    keep_raw = _property(props, _FO, "keep-together")
+    keep_raw = _property(props, _FO, "keep-together") or _property(
+        props, _STYLE, "keep-together"
+    )
     cant_split: bool | None = None
     if keep_raw is not None:
         keep_val = keep_raw.lower()
@@ -399,14 +524,27 @@ def _table_properties(
 ]:
     supported = {
         f"{_STYLE}|width",
+        f"{_STYLE}|rel-width",
         f"{_TABLE}|align",
         f"{_TABLE}|border-model",
         f"{_FO}|margin-left",
+        f"{_FO}|margin-right",
+        f"{_FO}|margin-top",
+        f"{_FO}|margin-bottom",
+        f"{_FO}|keep-with-next",
+        f"{_FO}|break-before",
+        f"{_FO}|break-after",
+        f"{_FO}|background-color",
         f"{_STYLE}|writing-mode",
+        f"{_STYLE}|page-number",
+        f"{_STYLE}|may-break-between-rows",
     }
     border_model = _property(props, _TABLE, "border-model")
-    if props.keys() - supported or (
-        border_model is not None and border_model.lower() != "collapsing"
+    bg_color = _property(props, _FO, "background-color")
+    if (
+        props.keys() - supported
+        or (border_model is not None and border_model.lower() != "collapsing")
+        or (bg_color is not None and bg_color.lower() not in {"transparent", "none"})
     ):
         warnings.add(
             "odt-table-format-unsupported",
@@ -414,7 +552,7 @@ def _table_properties(
         )
 
     width: TablePreferredWidth | None = None
-    width_text = _property(props, _STYLE, "width")
+    width_text = _property(props, _STYLE, "width") or _property(props, _STYLE, "rel-width")
     if width_text is not None:
         if width_text.endswith("%"):
             match = _NUMBER_RE.match(width_text[:-1])
@@ -611,6 +749,7 @@ def _table_cell_properties(
         *(f"{_FO}|border-{edge}" for edge in ("top", "right", "bottom", "left")),
         f"{_FO}|padding",
         *(f"{_FO}|padding-{edge}" for edge in ("top", "right", "bottom", "left")),
+        f"{_FO}|wrap-option",
         f"{_STYLE}|vertical-align",
         f"{_STYLE}|writing-mode",
     }

@@ -447,3 +447,53 @@ def test_a17a_ext_docm_warning_and_normalized_export() -> None:
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
             in content_xml
         )
+
+
+def test_rtf_stops_at_root_group_close_and_preserves_word_tables_and_shppict() -> None:
+    """RTF import stops at the root closing brace, preserves Word's repeated
+    {\\trowd...\\row} cells with \\cellx/\\trrh, parses page setup/spacing, and
+    imports {\\*\\shppict{\\pict...}} using scaled \\picwgoal/\\pichgoal."""
+    png_hex = _png_hex()
+    rtf = (
+        "{\\rtf1\\ansi\\deff0"
+        "{\\fonttbl{\\f0 Times New Roman;}}"
+        "\\paperw11906\\paperh16838\\margl1134\\margr1134\\margt1134\\margb1134"
+        "\\pard\\sb120\\sa60\\sl288\\slmult1 Intro\\line Second line\\par"
+        "\\pard{\\*\\shppict{\\pict{\\*\\picprop{\\sp{\\sn wzDescription}{\\sv abc}}}"
+        "\\picscalex50\\picscaley50\\picw9000\\pich6000\\picwgoal6000\\pichgoal3000"
+        f"\\pngblip {png_hex}}}}}"
+        "{\\nonshppict{\\pict\\wmetafile8 01000900}}\\par"
+        "\\trowd\\trrh1500\\cellx3000\\cellx9000"
+        "\\pard\\intbl Cell A\\cell Cell B\\cell"
+        "{\\trowd\\trrh1500\\cellx3000\\cellx9000\\row}"
+        "\\pard\\page After table\\par"
+        "}\r\n\x00STALE GARBAGE AFTER ROOT CLOSE\\par"
+    ).encode("ascii")
+
+    doc = run_rtf_import(rtf)
+    assert abs(doc.section.page_width_px - 11906 / 15.0) < 0.1
+    assert abs(doc.section.margin_px.left - 1134 / 15.0) < 0.1
+
+    paras = _paragraphs(doc)
+    assert "".join(r.text for r in paras[0].runs) == "Intro\vSecond line"
+    assert abs(paras[0].style.line_height - 1.2) < 0.01
+    assert abs(paras[0].style.space_before_px - 8.0) < 0.1
+    assert abs(paras[0].style.space_after_px - 4.0) < 0.1
+    assert not any("STALE GARBAGE" in "".join(r.text for r in p.runs) for p in paras)
+
+    images = [b for b in doc.blocks if isinstance(b, ImageBlock)]
+    assert len(images) == 1
+    assert images[0].width_px == 200.0
+    assert images[0].height_px == 100.0
+
+    tables = _table_blocks(doc)
+    assert len(tables) == 1
+    assert _table_text(tables[0]) == [["Cell A", "Cell B"]]
+    assert tables[0].col_fractions is not None
+    assert abs(tables[0].col_fractions[0] - (1.0 / 3.0)) < 0.01
+    assert tables[0].rows[0].props is not None
+    assert tables[0].rows[0].props.height is not None
+    assert abs(tables[0].rows[0].props.height.value - 100.0) < 0.1
+
+    after = next(p for p in paras if "After table" in "".join(r.text for r in p.runs))
+    assert after.style.page_break_before is True

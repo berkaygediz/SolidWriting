@@ -339,10 +339,10 @@ def test_odt_import_warns_and_flattens_nested_lists() -> None:
     paragraphs = [block for block in result.doc.blocks if isinstance(block, Paragraph)]
     assert [paragraph.runs[0].text for paragraph in paragraphs] == ["Outer", "Inner"]
     assert paragraphs[0].style.list is not None
-    assert paragraphs[1].style.list is None
-    assert [warning.code for warning in result.warnings] == [
-        "odt-nested-lists-flattened"
-    ]
+    assert paragraphs[0].style.list.level == 0
+    assert paragraphs[1].style.list is not None
+    assert paragraphs[1].style.list.level == 1
+    assert result.warnings == ()
 
 
 def test_odt_import_maps_tables_and_page_dimensions() -> None:
@@ -2196,9 +2196,10 @@ def test_odt_import_custom_shape_carries_enclosing_paragraph_margins() -> None:
 
     layout = create_layout_engine().layout(result.doc)
     shape_pb, after_pb = layout.pages[0].blocks
-    # Starts at top margin (96 px) with no synthetic ATOMIC_GAP before it.
-    assert shape_pb.y == pytest.approx(96.0)
-    assert after_pb.y == pytest.approx(96.0 + shape.height_px + shape.space_after_px)
+    # Starts at ODF default top margin (2 cm = 75.59 px) with no synthetic ATOMIC_GAP before it.
+    default_top = 2.0 * 96 / 2.54
+    assert shape_pb.y == pytest.approx(default_top)
+    assert after_pb.y == pytest.approx(default_top + shape.height_px + shape.space_after_px)
 
 
 def test_odt_import_omitted_table_cell_padding_defaults_to_zero() -> None:
@@ -2482,6 +2483,174 @@ def test_odt_settings_add_para_table_spacing_false_collapses_margins() -> None:
     result = run_odt_import(buf.getvalue())
 
     assert result.doc.compat_do_not_use_html_paragraph_auto_spacing is False
+
+
+def test_odt_continuous_multicolumn_section_emits_section_break_and_balances_columns() -> None:
+    """An ODT <text:section> with multi-column <style:columns> emits continuous
+    SectionBreaks and rolls over within the column band on the same page."""
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<office:document-content '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+        'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+        "<office:automatic-styles>"
+        '<style:style style:name="Sect2Col" style:family="section">'
+        "<style:section-properties>"
+        '<style:columns fo:column-count="2" fo:column-gap="0.5cm"/>'
+        "</style:section-properties>"
+        "</style:style>"
+        "</office:automatic-styles>"
+        "<office:body><office:text>"
+        "<text:p>Banner title</text:p>"
+        '<text:section text:style-name="Sect2Col" text:name="Cols">'
+        "<text:p>Left column item one</text:p>"
+        "<text:p>Left column item two</text:p>"
+        "<text:p>Right column item three</text:p>"
+        "<text:p>Right column item four</text:p>"
+        "</text:section>"
+        "<text:p>Footer note</text:p>"
+        "</office:text></office:body></office:document-content>"
+    )
+    result = run_odt_import(_odt_package(content))
+    breaks = [
+        b.style.section_break
+        for b in result.doc.blocks
+        if isinstance(b, Paragraph) and b.style.section_break is not None
+    ]
+    assert any(sb.type == "continuous" for sb in breaks)
+    assert any(
+        getattr(sb.props.columns, "count", None) == 2 for sb in breaks
+    )
+    assert result.doc.section.break_type == "continuous"
+
+
+def test_odt_master_page_switch_emits_next_page_section_break() -> None:
+    """Switching style:master-page-name mid-document emits a nextPage SectionBreak
+    carrying the previous master page's geometry."""
+    styles = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<office:document-styles '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+        'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">'
+        "<office:automatic-styles>"
+        '<style:page-layout style:name="pm1">'
+        '<style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" '
+        'fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/>'
+        "</style:page-layout>"
+        '<style:page-layout style:name="pm2">'
+        '<style:page-layout-properties fo:page-width="29.7cm" fo:page-height="21cm" '
+        'fo:margin-top="1cm" fo:margin-bottom="1cm" fo:margin-left="1cm" fo:margin-right="1cm"/>'
+        "</style:page-layout>"
+        "</office:automatic-styles>"
+        "<office:master-styles>"
+        '<style:master-page style:name="Standard" style:page-layout-name="pm1"/>'
+        '<style:master-page style:name="Landscape" style:page-layout-name="pm2"/>'
+        "</office:master-styles>"
+        "</office:document-styles>"
+    )
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<office:document-content '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+        "<office:automatic-styles>"
+        '<style:style style:name="P1" style:family="paragraph" style:master-page-name="Standard"/>'
+        '<style:style style:name="P2" style:family="paragraph" style:master-page-name="Landscape"/>'
+        "</office:automatic-styles>"
+        "<office:body><office:text>"
+        '<text:p text:style-name="P1">Portrait page</text:p>'
+        '<text:p text:style-name="P2">Landscape page</text:p>'
+        "</office:text></office:body></office:document-content>"
+    )
+    result = run_odt_import(_odt_package(content, styles))
+    p1 = result.doc.blocks[0]
+    assert isinstance(p1, Paragraph)
+    assert p1.style.section_break is not None
+    assert p1.style.section_break.type == "nextPage"
+    assert p1.style.section_break.props.page_width_px is not None
+    assert p1.style.section_break.props.page_height_px is not None
+    assert p1.style.section_break.props.page_width_px < p1.style.section_break.props.page_height_px
+    assert result.doc.section.page_width_px > result.doc.section.page_height_px
+
+
+def test_odt_table_prefers_column_width_alongside_rel_column_width_without_warning() -> None:
+    """When an ODT column carries both style:column-width and style:rel-column-width,
+    the importer uses the absolute width without emitting a lossy warning."""
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<office:document-content '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+        'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+        "<office:automatic-styles>"
+        '<style:style style:name="T1.A" style:family="table-column">'
+        '<style:table-column-properties style:column-width="4cm" style:rel-column-width="1*"/>'
+        "</style:style>"
+        '<style:style style:name="T1.B" style:family="table-column">'
+        '<style:table-column-properties style:column-width="12cm" style:rel-column-width="3*"/>'
+        "</style:style>"
+        "</office:automatic-styles>"
+        "<office:body><office:text>"
+        '<table:table table:name="T1">'
+        '<table:table-column table:style-name="T1.A"/>'
+        '<table:table-column table:style-name="T1.B"/>'
+        "<table:table-row>"
+        "<table:table-cell><text:p>Left</text:p></table:table-cell>"
+        "<table:table-cell><text:p>Right</text:p></table:table-cell>"
+        "</table:table-row></table:table>"
+        "</office:text></office:body></office:document-content>"
+    )
+    result = run_odt_import(_odt_package(content))
+    assert not any(w.code == "odt-table-column-width-unsupported" for w in result.warnings)
+    tbl = next(b for b in result.doc.blocks if isinstance(b, TableBlock))
+    assert tbl.col_fractions is not None
+    assert tbl.col_fractions[0] == pytest.approx(0.25, abs=0.01)
+    assert tbl.col_fractions[1] == pytest.approx(0.75, abs=0.01)
+
+
+def test_odt_floating_image_accepts_loext_mime_type_and_draw_fill_none_without_warning() -> None:
+    """LibreOffice loext:mime-type on draw:image and inherited draw:fill-color with
+    draw:fill='none' do not trigger lossy ODT import warnings."""
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<office:document-content '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+        'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+        'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink" '
+        'xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+        "<office:automatic-styles>"
+        '<style:style style:name="fr1" style:family="graphic">'
+        '<style:graphic-properties style:wrap="parallel" style:horizontal-pos="from-left" '
+        'style:horizontal-rel="page" style:vertical-pos="from-top" style:vertical-rel="page" '
+        'draw:fill="none" draw:fill-color="#729fcf"/>'
+        "</style:style>"
+        "</office:automatic-styles>"
+        "<office:body><office:text>"
+        "<text:p>"
+        '<draw:frame draw:style-name="fr1" text:anchor-type="page" '
+        'svg:width="2cm" svg:height="2cm" svg:x="1cm" svg:y="1cm">'
+        '<draw:image xlink:href="Pictures/pic.png" loext:mime-type="image/png"/>'
+        "</draw:frame>"
+        "</text:p>"
+        "<text:p>Body text</text:p>"
+        "</office:text></office:body></office:document-content>"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        zf.writestr("content.xml", content)
+        zf.writestr("Pictures/pic.png", PNG_1PX)
+    result = run_odt_import(buf.getvalue())
+    assert not result.warnings
+    assert any(isinstance(b, ImageBlock) for b in result.doc.blocks)
 
 
 
