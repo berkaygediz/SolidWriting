@@ -19,6 +19,7 @@
   <url type="bugtracker">https://github.com/berkaygediz/solidwriting/issues</url>
   <url type="vcs-browser">https://github.com/berkaygediz/solidwriting</url>
   <releases>
+    <release version="2.2.0" date="2026-12-26"/>
     <release version="2.1.1" date="2026-12-26"/>
     <release version="2.1.0" date="2026-12-24"/>
   </releases>
