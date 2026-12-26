@@ -74,6 +74,7 @@ class _StyleBook:
         self.table_column_absolute_styles: dict[str, str] = {}
         self.table_row_styles: dict[tuple[float, str], str] = {}
         self.table_styles: dict[tuple[object, ...], str] = {}
+        self.section_styles: dict[tuple[int, float], str] = {}
         self.font_families: set[str] = set()
         self._next_paragraph = 1
         self._next_character = 1
@@ -83,7 +84,32 @@ class _StyleBook:
         self._next_table_column_style = 1
         self._next_table_row_style = 1
         self._next_table_style = 1
+        self._next_section_style = 1
         self._next_math_object = 1
+
+    def section_style(self, column_count: int, column_gap_px: float) -> str:
+        key = (column_count, round(column_gap_px, 2))
+        found = self.section_styles.get(key)
+        if found is not None:
+            return found
+        name = f"Sect{self._next_section_style}"
+        self._next_section_style += 1
+        self.section_styles[key] = name
+        definition = ET.SubElement(
+            self.automatic_styles,
+            _q(_STYLE, "style"),
+            {_q(_STYLE, "name"): name, _q(_STYLE, "family"): "section"},
+        )
+        props = ET.SubElement(definition, _q(_STYLE, "section-properties"))
+        ET.SubElement(
+            props,
+            _q(_STYLE, "columns"),
+            {
+                _q(_FO, "column-count"): str(column_count),
+                _q(_FO, "column-gap"): _points(max(0.0, column_gap_px)),
+            },
+        )
+        return name
 
     def next_math_object_name(self) -> str:
         name = f"Object {self._next_math_object}"
@@ -645,6 +671,7 @@ class _StyleBook:
             style.shading_cleared,
             style.borders,
             style.borders_cleared,
+            style.tab_stops,
             character_style,
             master_page_name,
         )
@@ -704,7 +731,36 @@ class _StyleBook:
                 )
         elif style.borders_cleared:
             attrs[_q(_FO, "border")] = "none"
-        ET.SubElement(definition, _q(_STYLE, "paragraph-properties"), attrs)
+        para_props = ET.SubElement(definition, _q(_STYLE, "paragraph-properties"), attrs)
+        if style.tab_stops:
+            active_stops = [
+                t
+                for t in style.tab_stops
+                if not t.cleared and isfinite(t.pos_px) and t.pos_px >= 0
+            ]
+            if active_stops:
+                stops_el = ET.SubElement(para_props, _q(_STYLE, "tab-stops"))
+                type_map = {
+                    "left": "left",
+                    "center": "center",
+                    "right": "right",
+                    "decimal": "char",
+                }
+                leader_map = {
+                    "dot": ("dotted", "."),
+                    "dash": ("dash", "-"),
+                    "underscore": ("solid", "_"),
+                }
+                for stop in active_stops:
+                    ts_attrs = {
+                        _q(_STYLE, "position"): _points(stop.pos_px),
+                        _q(_STYLE, "type"): type_map.get(stop.align or "left", "left"),
+                    }
+                    if stop.leader and stop.leader in leader_map:
+                        lstyle, ltext = leader_map[stop.leader]
+                        ts_attrs[_q(_STYLE, "leader-style")] = lstyle
+                        ts_attrs[_q(_STYLE, "leader-text")] = ltext
+                    ET.SubElement(stops_el, _q(_STYLE, "tab-stop"), ts_attrs)
         if character_style is not None:
             ET.SubElement(
                 definition,

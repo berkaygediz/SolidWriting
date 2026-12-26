@@ -57,7 +57,9 @@ def _paragraph(
         outline = None if level_text is None else max(0, int(level_text) - 1)
     except ValueError:
         outline = None
-    para_style = _para_style(resolved.paragraph, outline, state.warnings)
+    para_style = _para_style(
+        resolved.paragraph, outline, state.warnings, tab_stops=resolved.tab_stops
+    )
     base_char = CharStyle(
         font_family="Times New Roman, serif",
         font_size_px=16.0,

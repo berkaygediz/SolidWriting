@@ -714,6 +714,8 @@ def _table(node: XmlNode, ns: dict[str, str], state: _ImportState) -> TableBlock
     fractions = _table_column_fractions(node, ns, state, grid.cols)
     style_name = _attr(node, _TABLE, "style-name", ns)
     table_style = _resolved_style(style_name, "table", state)
+    if table_style.master_page_name:
+        state.block_master_pages[table.id] = table_style.master_page_name
     preferred_width, align, indent = _table_properties(
         table_style.table,
         state.warnings,

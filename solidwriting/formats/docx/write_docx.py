@@ -257,6 +257,7 @@ def _write_docx(
     # per document.
     seen_para_ids: set[str] = set()
     seen_drawing_ids: set[str] = set()
+    inherited_para_by_style = _inherited_para_by_style(doc)
     body_ctx = PartCtx(
         rels=body_rels,
         media=body_media,
@@ -273,6 +274,7 @@ def _write_docx(
         fields=doc.fields,
         comment_marks_by_block=comment_marks_by_block,
         revision_marks_by_block=revision_marks_by_block,
+        inherited_para_by_style=inherited_para_by_style,
     )
 
     # Header/footer part factory - each band part gets its own rels + media.
@@ -300,6 +302,7 @@ def _write_docx(
             # same map - a comment anchored in a band resolves here too
             comment_marks_by_block=comment_marks_by_block,
             revision_marks_by_block=revision_marks_by_block,
+            inherited_para_by_style=inherited_para_by_style,
         )
         parts[f"word/{file_name}"] = header_footer_xml(
             blocks,
@@ -635,6 +638,94 @@ def write_docm_to_path(
     )
     assert isinstance(result, ExportPathResult)
     return result
+
+
+def _doc_default_para_props(doc_defaults_xml: str | None) -> dict[str, object]:
+    """Extract inherited paragraph defaults from raw ``w:docDefaults`` XML."""
+    if not doc_defaults_xml:
+        return {}
+    try:
+        from solidwriting.formats.docx.xml import el as xml_el
+        from solidwriting.formats.docx.xml import parse_xml, root_el
+
+        wrapped = (
+            '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            f"{doc_defaults_xml}</w:styles>"
+        )
+        root = root_el(parse_xml(wrapped, "styles.xml"), "w:styles")
+        if root is None:
+            return {}
+        dd = xml_el(root, "w:docDefaults")
+        ppr_def = xml_el(dd, "w:pPrDefault") if dd is not None else None
+        ppr = xml_el(ppr_def, "w:pPr") if ppr_def is not None else None
+        if ppr is None:
+            return {}
+        out: dict[str, object] = {}
+        ind = xml_el(ppr, "w:ind")
+        if ind is not None:
+            for attr_name, key in (
+                ("w:left", "indent_left_px"),
+                ("w:start", "indent_left_px"),
+                ("w:right", "indent_right_px"),
+                ("w:end", "indent_right_px"),
+                ("w:firstLine", "indent_first_line_px"),
+                ("w:hanging", "indent_first_line_px"),
+            ):
+                raw = ind.attributes.get(attr_name)
+                if raw is not None:
+                    try:
+                        val = int(raw)
+                    except ValueError:
+                        continue
+                    if val != 0:
+                        out[key] = -val if attr_name == "w:hanging" else val
+        for tag, key in (
+            ("w:keepNext", "keep_with_next"),
+            ("w:keepLines", "keep_lines_together"),
+            ("w:pageBreakBefore", "page_break_before"),
+        ):
+            child = xml_el(ppr, tag)
+            if child is not None:
+                v = (child.attributes.get("w:val") or "1").lower()
+                out[key] = v not in ("0", "false", "off")
+        return out
+    except Exception:
+        return {}
+
+
+def _inherited_para_by_style(doc: Document) -> dict[str, dict[str, object]]:
+    """Resolve inherited paragraph defaults per style id (plus ``""`` for Normal)."""
+    sheet = doc.stylesheet
+    if sheet is None:
+        return {}
+    base_defaults = _doc_default_para_props(getattr(sheet, "doc_defaults_xml", None))
+    by_id = {s.id: s for s in sheet.styles if s.type in (None, "paragraph")}
+    resolved: dict[str, dict[str, object]] = {}
+
+    def _resolve(style_id: str, seen: set[str]) -> dict[str, object]:
+        hit = resolved.get(style_id)
+        if hit is not None:
+            return hit
+        if style_id in seen:
+            return dict(base_defaults)
+        node = by_id.get(style_id)
+        if node is None:
+            return dict(base_defaults)
+        seen.add(style_id)
+        merged = dict(_resolve(node.based_on, seen)) if node.based_on else dict(base_defaults)
+        if node.para:
+            merged.update(node.para)
+        resolved[style_id] = merged
+        return merged
+
+    for sid in by_id:
+        _resolve(sid, set())
+    normal = resolved.get("Normal") or next(
+        (resolved[s.id] for s in sheet.styles if s.id in resolved and s.name == "Normal"),
+        base_defaults,
+    )
+    resolved[""] = dict(normal)
+    return resolved
 
 
 def _zip_info(name: str) -> zipfile.ZipInfo:

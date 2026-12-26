@@ -273,7 +273,11 @@ def run_props_xml(s: CharStyle, text: str = "") -> str:
     return el("w:rPr", None, "".join(order_children(children, RPR_ORDER)))
 
 
-def para_core_xml(style: ParaStyle) -> list[str]:
+def para_core_xml(
+    style: ParaStyle,
+    *,
+    inherited: Mapping[str, object] | None = None,
+) -> list[str]:
     """
     The spacing/indent/jc/tabs core shared by every full ``w:pPr``: a LIST of
     child elements (NOT wrapped in ``w:pPr``) so the main exporter can
@@ -315,12 +319,18 @@ def para_core_xml(style: ParaStyle) -> list[str]:
     ind: dict[str, int] = {}
     if style.indent_left_px:
         ind["w:left"] = px_to_twips(style.indent_left_px)
+    elif inherited and inherited.get("indent_left_px"):
+        ind["w:left"] = 0
     if style.indent_right_px:
         ind["w:right"] = px_to_twips(style.indent_right_px)
+    elif inherited and inherited.get("indent_right_px"):
+        ind["w:right"] = 0
     if style.indent_first_line_px > 0:
         ind["w:firstLine"] = px_to_twips(style.indent_first_line_px)
     elif style.indent_first_line_px < 0:
         ind["w:hanging"] = px_to_twips(-style.indent_first_line_px)
+    elif inherited and inherited.get("indent_first_line_px"):
+        ind["w:firstLine"] = 0
     if len(ind) > 0:
         c.append(el("w:ind", ind))
     # w:contextualSpacing follows w:ind in the CT_PPr schema sequence. Emit an

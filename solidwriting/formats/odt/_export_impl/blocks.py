@@ -443,7 +443,84 @@ def _write_blocks(
     *,
     main_flow: bool = False,
     flat: bool = False,
+    _partition_sections: bool = True,
 ) -> None:
+    if main_flow and _partition_sections:
+        # Partition continuous multi-column section spans into <text:section> wrappers.
+        has_multi_col = any(
+            isinstance(b, Paragraph)
+            and b.style.section_break is not None
+            and b.style.section_break.type == "continuous"
+            and b.style.section_break.props.columns is not None
+            and getattr(b.style.section_break.props.columns, "count", 0) > 1
+            for b in blocks
+        )
+        if has_multi_col:
+            span_start = 0
+            sec_num = 0
+            first_span = True
+            for i, blk in enumerate(blocks):
+                if (
+                    isinstance(blk, Paragraph)
+                    and blk.style.section_break is not None
+                    and blk.style.section_break.type == "continuous"
+                ):
+                    span = blocks[span_start : i + 1]
+                    cols = blk.style.section_break.props.columns
+                    col_count = getattr(cols, "count", 0) if cols is not None else 0
+                    if col_count > 1:
+                        sec_num += 1
+                        gap_px = float(getattr(cols, "gap_px", 36.0))
+                        sect_style = styles.section_style(col_count, gap_px)
+                        sect_el = ET.SubElement(
+                            parent,
+                            _q(_TEXT, "section"),
+                            {
+                                _q(_TEXT, "style-name"): sect_style,
+                                _q(_TEXT, "name"): f"Section{sec_num}",
+                            },
+                        )
+                        _write_blocks(
+                            sect_el,
+                            span,
+                            styles,
+                            warnings,
+                            images,
+                            media,
+                            notes,
+                            main_flow=first_span,
+                            flat=flat,
+                            _partition_sections=False,
+                        )
+                    else:
+                        _write_blocks(
+                            parent,
+                            span,
+                            styles,
+                            warnings,
+                            images,
+                            media,
+                            notes,
+                            main_flow=first_span,
+                            flat=flat,
+                            _partition_sections=False,
+                        )
+                    first_span = False
+                    span_start = i + 1
+            if span_start < len(blocks):
+                _write_blocks(
+                    parent,
+                    blocks[span_start:],
+                    styles,
+                    warnings,
+                    images,
+                    media,
+                    notes,
+                    main_flow=first_span,
+                    flat=flat,
+                    _partition_sections=False,
+                )
+            return
     index = 0
     seen_list_ids: set[str] = set()
     first_flow_pending = main_flow

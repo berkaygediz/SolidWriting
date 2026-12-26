@@ -174,26 +174,81 @@ def _word_fitted_empty_text_frame_width(
     return minimum_width
 
 
+def _extract_textbox_paragraphs(
+    text_box: XmlNode,
+    ns: dict[str, str],
+    state: _ImportState,
+) -> tuple[Paragraph, ...] | None:
+    """Extract paragraphs (including lists and nested table paragraphs) from a text-box."""
+    from solidwriting.formats.odt._import_impl.blocks import _parse_blocks
+    from solidwriting.model.document import TableBlock
+
+    raw_children = [
+        child
+        for child in text_box.children
+        if not (isinstance(child, str) and not child.strip())
+    ]
+    if not raw_children:
+        return None
+    # Fast path: only paragraphs/headings (preserves exact existing behavior).
+    if all(
+        isinstance(child, XmlNode)
+        and (_is(child, _TEXT, "p", ns) or _is(child, _TEXT, "h", ns))
+        for child in raw_children
+    ):
+        return tuple(
+            _paragraph(child, ns, state)
+            for child in raw_children
+            if isinstance(child, XmlNode)
+        )
+    # General path: text-boxes containing lists, sections, or tables.
+    parsed = _parse_blocks(raw_children, ns, state)
+    out: list[Paragraph] = []
+
+    def _collect(blocks: tuple[Block, ...]) -> None:
+        for blk in blocks:
+            if isinstance(blk, Paragraph):
+                out.append(blk)
+            elif isinstance(blk, TableBlock):
+                for row in blk.rows:
+                    for cell in row.cells:
+                        _collect(cell.blocks)
+
+    _collect(parsed)
+    return tuple(out) if out else None
+
+
 def _text_frame_shape(
     frame: XmlNode,
     ns: dict[str, str],
     state: _ImportState,
+    *,
+    group_anchor_type: str | None = None,
+    group_graphic: dict[str, str] | None = None,
+    group_z: int | None = None,
 ) -> tuple[ShapeBlock, bool] | None:
-    """Import a positioned paragraph-relative frame in the supported subset."""
-    anchor_type = _attr(frame, _TEXT, "anchor-type", ns)
+    """Import a positioned paragraph- or page-relative text frame."""
+    anchor_type = _attr(frame, _TEXT, "anchor-type", ns) or group_anchor_type
     if anchor_type not in ("char", "paragraph", "page"):
         return None
     style_name = _attr(frame, _DRAW, "style-name", ns)
     graphic, invalid_inherited_padding = _text_frame_graphic(style_name, state)
+    if group_graphic:
+        graphic = {**group_graphic, **graphic}
     h_pos = graphic.get(f"{_STYLE}|horizontal-pos")
     v_pos = graphic.get(f"{_STYLE}|vertical-pos")
     h_rel = graphic.get(f"{_STYLE}|horizontal-rel")
     v_rel = graphic.get(f"{_STYLE}|vertical-rel")
+    if group_graphic is not None:
+        h_pos = h_pos or "from-left"
+        v_pos = v_pos or "from-top"
+        h_rel = h_rel or "paragraph"
+        v_rel = v_rel or "paragraph"
     if (
         h_pos != "from-left"
         or v_pos != "from-top"
-        or h_rel not in ("paragraph", "page", "page-content", "char")
-        or v_rel not in ("paragraph", "page", "page-content", "char", "text")
+        or h_rel not in ("paragraph", "paragraph-content", "page", "page-content", "char")
+        or v_rel not in ("paragraph", "paragraph-content", "page", "page-content", "char", "text")
     ):
         return None
     expected = {
@@ -203,7 +258,9 @@ def _text_frame_shape(
         f"{_STYLE}|vertical-rel": v_rel,
     }
     wrap = graphic.get(f"{_STYLE}|wrap")
-    if wrap not in ("run-through", "parallel"):
+    if wrap is None and group_graphic is not None:
+        wrap = "run-through"
+    if wrap not in ("run-through", "parallel", "dynamic", "none", "left", "right", "biggest"):
         return None
     run_through = graphic.get(f"{_STYLE}|run-through", "foreground")
     if run_through not in ("background", "foreground"):
@@ -213,6 +270,10 @@ def _text_frame_shape(
         child
         for child in frame.children
         if not (isinstance(child, str) and not child.strip())
+        and not (
+            isinstance(child, XmlNode)
+            and (_is(child, _SVG, "title", ns) or _is(child, _SVG, "desc", ns))
+        )
     ]
     if (
         len(frame_children) != 1
@@ -221,20 +282,9 @@ def _text_frame_shape(
     ):
         return None
     text_box = frame_children[0]
-    text_nodes = [
-        child
-        for child in text_box.children
-        if not (isinstance(child, str) and not child.strip())
-    ]
-    if not text_nodes or any(
-        not isinstance(child, XmlNode)
-        or not (_is(child, _TEXT, "p", ns) or _is(child, _TEXT, "h", ns))
-        for child in text_nodes
-    ):
+    body = _extract_textbox_paragraphs(text_box, ns, state)
+    if not body:
         return None
-    paragraph_nodes = [
-        child for child in text_nodes if isinstance(child, XmlNode)
-    ]
 
     x = _length(_attr(frame, _SVG, "x", ns))
     y = _length(_attr(frame, _SVG, "y", ns))
@@ -248,11 +298,10 @@ def _text_frame_shape(
         return None
     z_value = _attr(frame, _DRAW, "z-index", ns)
     try:
-        z = None if z_value is None else int(z_value)
+        z = group_z if z_value is None else int(z_value)
     except ValueError:
         return None
 
-    body = tuple(_paragraph(child, ns, state) for child in paragraph_nodes)
     if height is None or height <= 0:
         min_h = _length(_attr(text_box, _FO, "min-height", ns))
         if min_h is None or min_h <= 0:
@@ -270,7 +319,14 @@ def _text_frame_shape(
     draw_opacity = graphic.get(f"{_DRAW}|opacity")
     insets, invalid_padding = _text_frame_insets(graphic)
     unsupported_formatting = invalid_padding or invalid_inherited_padding
-    if draw_fill == "solid":
+    explicit_transparent = (
+        (background is not None and background.lower() == "transparent")
+        or transparency == "100%"
+        or draw_opacity == "0%"
+    )
+    if explicit_transparent:
+        fill = ShapeFillNone()
+    elif draw_fill == "solid":
         valid_draw_fill = (
             draw_fill_color is not None
             and re.fullmatch(r"#[0-9a-fA-F]{6}", draw_fill_color) is not None
@@ -278,39 +334,43 @@ def _text_frame_shape(
         )
         matching_background = (
             background is None
-            or background.lower() == "transparent"
             or (
                 draw_fill_color is not None
-                and transparency == "0%"
+                and transparency in (None, "0%")
                 and background.lower() == draw_fill_color.lower()
             )
         )
         if valid_draw_fill and matching_background:
             assert draw_fill_color is not None
             fill = ShapeFillSolid(color=draw_fill_color)
+        elif (
+            background is not None
+            and transparency in (None, "0%")
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", background) is not None
+        ):
+            fill = ShapeFillSolid(color=background)
         else:
             unsupported_formatting = True
     elif draw_fill == "none":
         # ODF's graphic default-style declares draw:fill-color; when an
         # explicit draw:fill="none" disables fill, inherited fill-color is inert.
         if background is not None and background.lower() != "transparent":
-            if transparency != "100%":
+            if transparency in (None, "0%") and re.fullmatch(r"#[0-9a-fA-F]{6}", background):
+                fill = ShapeFillSolid(color=background)
+            elif transparency != "100%":
                 unsupported_formatting = True
     elif draw_fill is not None:
         unsupported_formatting = True
     elif draw_fill_color is not None or draw_opacity is not None:
         unsupported_formatting = True
-    if draw_fill is None and background is not None:
-        if background.lower() != "transparent":
-            if transparency == "100%":
-                pass
-            elif (
-                transparency == "0%"
-                and re.fullmatch(r"#[0-9a-fA-F]{6}", background) is not None
-            ):
-                fill = ShapeFillSolid(color=background)
-            else:
-                unsupported_formatting = True
+    if not explicit_transparent and draw_fill is None and background is not None:
+        if (
+            transparency in (None, "0%")
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", background) is not None
+        ):
+            fill = ShapeFillSolid(color=background)
+        else:
+            unsupported_formatting = True
 
     stroke: ShapeStrokeNone | ShapeStrokeSolid = ShapeStrokeNone()
     border = graphic.get(f"{_FO}|border")
@@ -510,8 +570,10 @@ def _text_frame_paragraph_blocks(
     def inspect_inline(child: XmlNode | str) -> bool:
         if isinstance(child, str):
             return True
-        if _is(child, _DRAW, "frame", ns) or _is(
-            child, _DRAW, "custom-shape", ns
+        if (
+            _is(child, _DRAW, "frame", ns)
+            or _is(child, _DRAW, "custom-shape", ns)
+            or _is(child, _DRAW, "g", ns)
         ):
             if not _is_simple_as_char_image_frame(child, ns):
                 drawings.append(child)
@@ -537,30 +599,78 @@ def _text_frame_paragraph_blocks(
     mapped_custom_shapes: list[tuple[ShapeBlock, bool]] = []
     mapped_images: list[tuple[ImageBlock, bool]] = []
     unmapped_drawings = 0
-    for frame in drawings:
+
+    def _map_drawing(
+        frame: XmlNode,
+        *,
+        group_anchor_type: str | None = None,
+        group_graphic: dict[str, str] | None = None,
+        group_z: int | None = None,
+    ) -> None:
+        nonlocal unmapped_drawings
+        if _is(frame, _DRAW, "g", ns):
+            g_anchor = _attr(frame, _TEXT, "anchor-type", ns) or group_anchor_type
+            g_style = _attr(frame, _DRAW, "style-name", ns)
+            g_graphic = dict(group_graphic) if group_graphic else {}
+            if g_style:
+                own_g, _ = _text_frame_graphic(g_style, state)
+                g_graphic.update(own_g)
+            g_z_raw = _attr(frame, _DRAW, "z-index", ns)
+            try:
+                g_z = group_z if g_z_raw is None else int(g_z_raw)
+            except ValueError:
+                g_z = group_z
+            for sub in _elements(frame.children):
+                if _in_namespace(sub, _DRAW, ns):
+                    _map_drawing(
+                        sub,
+                        group_anchor_type=g_anchor,
+                        group_graphic=g_graphic or None,
+                        group_z=g_z,
+                    )
+            return
         if _is(frame, _DRAW, "custom-shape", ns):
             parsed_custom_shape = _in_flow_custom_shape(frame, ns, state)
+            if parsed_custom_shape is None:
+                parsed_custom_shape = _anchored_custom_shape(
+                    frame,
+                    ns,
+                    state,
+                    group_anchor_type=group_anchor_type,
+                    group_graphic=group_graphic,
+                    group_z=group_z,
+                )
             if parsed_custom_shape is not None:
                 mapped_custom_shapes.append(parsed_custom_shape)
                 mapped_objects.append(parsed_custom_shape[0])
-                continue
+                return
             unmapped_drawings += 1
-            continue
+            return
         parsed_math = _math_object_block(frame, ns, state)
         if parsed_math is not None:
             mapped_objects.append(parsed_math)
-            continue
-        parsed_shape = _text_frame_shape(frame, ns, state)
+            return
+        parsed_shape = _text_frame_shape(
+            frame,
+            ns,
+            state,
+            group_anchor_type=group_anchor_type,
+            group_graphic=group_graphic,
+            group_z=group_z,
+        )
         if parsed_shape is not None:
             mapped_text_frames.append(parsed_shape)
             mapped_objects.append(parsed_shape[0])
-            continue
+            return
         parsed_image = _image_frame_block(frame, ns, state)
         if parsed_image is not None:
             mapped_images.append(parsed_image)
             mapped_objects.append(parsed_image[0])
-            continue
+            return
         unmapped_drawings += 1
+
+    for frame in drawings:
+        _map_drawing(frame)
     if not mapped_objects:
         return None
     if unsupported_drawings or unmapped_drawings:
@@ -641,18 +751,153 @@ def _text_frame_paragraph_blocks(
         ignore_drawings=True,
         allow_inline_images=True,
     )
+    has_inline_image = any(r.style.inline_image is not None for r in anchor_paragraph.runs)
+    multi_anchored = len(mapped_objects) > 1
     leading_anchored = [
         block
         for block in mapped_objects
         if isinstance(block, (ImageBlock, ShapeBlock))
         and block.anchor is not None
-        and block.anchor.rel_from_h != "character"
         and block.anchor.rel_from_v == "paragraph"
+        and (block.anchor.rel_from_h != "character" or has_inline_image or multi_anchored)
     ]
     trailing_objects = [
         block for block in mapped_objects if block not in leading_anchored
     ]
     return (*leading_anchored, anchor_paragraph, *trailing_objects)
+
+
+def _anchored_custom_shape(
+    shape: XmlNode,
+    ns: dict[str, str],
+    state: _ImportState,
+    *,
+    group_anchor_type: str | None = None,
+    group_graphic: dict[str, str] | None = None,
+    group_z: int | None = None,
+) -> tuple[ShapeBlock, bool] | None:
+    """Import a positioned ODF custom-shape (rect/roundRect/ellipse/etc.) with optional text."""
+    anchor_type = _attr(shape, _TEXT, "anchor-type", ns) or group_anchor_type
+    if anchor_type not in ("char", "paragraph", "page"):
+        return None
+    width = _length(_attr(shape, _SVG, "width", ns))
+    height = _length(_attr(shape, _SVG, "height", ns))
+    if (
+        width is None
+        or height is None
+        or not math.isfinite(width)
+        or not math.isfinite(height)
+        or width <= 0
+        or height <= 0
+    ):
+        return None
+    x = _length(_attr(shape, _SVG, "x", ns)) or 0.0
+    y = _length(_attr(shape, _SVG, "y", ns)) or 0.0
+    z_value = _attr(shape, _DRAW, "z-index", ns)
+    try:
+        z = group_z if z_value is None else int(z_value)
+    except ValueError:
+        z = group_z
+
+    graphic, _ = _text_frame_graphic(_attr(shape, _DRAW, "style-name", ns), state)
+    if group_graphic:
+        graphic = {**group_graphic, **graphic}
+    h_rel = graphic.get(f"{_STYLE}|horizontal-rel")
+    v_rel = graphic.get(f"{_STYLE}|vertical-rel")
+    wrap = graphic.get(f"{_STYLE}|wrap")
+    run_through = graphic.get(f"{_STYLE}|run-through", "foreground")
+
+    fill: ShapeFillNone | ShapeFillSolid = ShapeFillNone()
+    fill_kind = graphic.get(f"{_DRAW}|fill")
+    fill_color = graphic.get(f"{_DRAW}|fill-color")
+    opacity = graphic.get(f"{_DRAW}|opacity")
+    if (
+        fill_kind == "solid"
+        and fill_color is not None
+        and re.fullmatch(r"#[0-9a-fA-F]{6}", fill_color) is not None
+        and opacity != "0%"
+    ):
+        fill = ShapeFillSolid(color=fill_color)
+
+    stroke: ShapeStrokeNone | ShapeStrokeSolid = ShapeStrokeNone()
+    stroke_kind = graphic.get(f"{_DRAW}|stroke")
+    stroke_color = graphic.get(f"{_SVG}|stroke-color")
+    stroke_width = _length(graphic.get(f"{_SVG}|stroke-width"))
+    if (
+        stroke_kind == "solid"
+        and stroke_color is not None
+        and re.fullmatch(r"#[0-9a-fA-F]{6}", stroke_color) is not None
+    ):
+        stroke = ShapeStrokeSolid(
+            color=stroke_color,
+            width_pt=(stroke_width * 0.75) if (stroke_width and stroke_width > 0) else 0.75,
+        )
+
+    geom_node = next(
+        (c for c in _elements(shape.children) if _is(c, _DRAW, "enhanced-geometry", ns)),
+        None,
+    )
+    odf_type = (
+        (_attr(geom_node, _DRAW, "type", ns) or "rectangle").lower()
+        if geom_node
+        else "rectangle"
+    )
+    from solidwriting.model.document import ShapePreset
+
+    preset_map: dict[str, ShapePreset] = {
+        "rectangle": "rect",
+        "ooxml-rect": "rect",
+        "round-rectangle": "roundRect",
+        "ooxml-roundrect": "roundRect",
+        "ellipse": "ellipse",
+        "ooxml-ellipse": "ellipse",
+        "circle": "ellipse",
+        "isosceles-triangle": "triangle",
+        "diamond": "diamond",
+        "right-arrow": "rightArrow",
+        "left-arrow": "leftArrow",
+        "up-arrow": "upArrow",
+        "down-arrow": "downArrow",
+    }
+    preset: ShapePreset = preset_map.get(odf_type, "rect")
+
+    body_paras = _extract_textbox_paragraphs(shape, ns, state)
+    insets, _ = _text_frame_insets(graphic)
+    text_body = ShapeTextBody(body_paras, insets_px=insets) if body_paras else None
+
+    rel_h: Literal["page", "column", "character"] = (
+        "page"
+        if anchor_type == "page" or h_rel in ("page", "page-content")
+        else ("column" if anchor_type == "paragraph" else "character")
+    )
+    rel_v: Literal["page", "paragraph"] = (
+        "page"
+        if anchor_type == "page" or v_rel in ("page", "page-content")
+        else "paragraph"
+    )
+    return (
+        ShapeBlock(
+            id=state.next_id("shape"),
+            revision=0,
+            geometry=ShapeGeometry(preset),
+            width_px=width,
+            height_px=height,
+            align="left",
+            fill=fill,
+            stroke=stroke,
+            text=text_body,
+            wrap="square" if wrap == "parallel" else None,
+            anchor=ImageAnchor(
+                behind=run_through == "background",
+                offset_x_px=x,
+                offset_y_px=y,
+                rel_from_h=rel_h,
+                rel_from_v=rel_v,
+                z=z,
+            ),
+        ),
+        False,
+    )
 
 
 def _in_flow_custom_shape(
