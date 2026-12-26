@@ -11,6 +11,16 @@ from typing import Any, Final, Literal
 
 from unified_libs.cfb.cfb import CfbError
 from unified_libs.msdoc.errors import DocError, EncryptedDocError
+from unified_libs.ooxml_crypto import (
+    EncryptedDocumentError,
+    EncryptionIntegrityError,
+    InvalidPasswordError,
+    UnsupportedEncryptionError,
+    decrypt_odt,
+    decrypt_ooxml,
+    is_encrypted_odt,
+    is_encrypted_ooxml,
+)
 from unified_libs.xml.emitter import stringify_verbatim
 from unified_libs.xml.model import XmlNode
 
@@ -236,16 +246,57 @@ def _run_import_impl(
         else None
     )
 
+    password = opts.password if opts is not None else None
+
     progress("unzip", 0)
-    # Legacy Word binary (.doc) has no zip container: sniff it BEFORE
-    # open_archive, which can only report a compound file as ENCRYPTED
-    # (its OLE branch stays put as the direct-call fallback - the zip test's
-    # contract, so tests/test_docx_zip.py is untouched by this dispatch).
+    # Encrypted OOXML packages live inside an OLE2/CFB envelope with
+    # EncryptionInfo + EncryptedPackage streams. Sniff and decrypt those BEFORE
+    # falling back to the legacy binary .doc importer so password-protected
+    # .docx files never get misclassified as broken .doc containers.
     if data[: len(_OLE_MAGIC)] == _OLE_MAGIC:
-        return _run_doc_import(data, progress, warnings, collector, media_records)
+        if is_encrypted_ooxml(data):
+            if password is None:
+                raise ImportError(
+                    "ENCRYPTED", "This document is password-protected."
+                ) from EncryptedDocumentError(
+                    "Password required to open encrypted OOXML document."
+                )
+            try:
+                data = decrypt_ooxml(data, password)
+            except InvalidPasswordError as exc:
+                raise ImportError(
+                    "INVALID_PASSWORD", "Incorrect password for this encrypted document."
+                ) from exc
+            except (
+                UnsupportedEncryptionError,
+                EncryptionIntegrityError,
+                EncryptedDocumentError,
+            ) as exc:
+                raise ImportError("ENCRYPTED", str(exc)) from exc
+        else:
+            return _run_doc_import(data, progress, warnings, collector, media_records)
     from solidwriting.formats.odt import is_odt_package, run_odt_import
 
     if is_odt_package(data):
+        if is_encrypted_odt(data):
+            if password is None:
+                raise ImportError(
+                    "ENCRYPTED", "This document is password-protected."
+                ) from EncryptedDocumentError(
+                    "Password required to open encrypted ODT document."
+                )
+            try:
+                data = decrypt_odt(data, password)
+            except InvalidPasswordError as exc:
+                raise ImportError(
+                    "INVALID_PASSWORD", "Incorrect password for this encrypted document."
+                ) from exc
+            except (
+                UnsupportedEncryptionError,
+                EncryptionIntegrityError,
+                EncryptedDocumentError,
+            ) as exc:
+                raise ImportError("ENCRYPTED", str(exc)) from exc
         result = run_odt_import(data, progress, collector)
         return replace(result, media=tuple(media_records))
     archive = open_archive(data)

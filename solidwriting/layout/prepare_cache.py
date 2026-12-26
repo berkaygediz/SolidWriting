@@ -10,7 +10,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Final, Literal
 
-from unified_libs.hyphenation import hyphenate_text
+from unified_libs.hyphenation import (
+    hyphenate_text,
+    is_language_supported,
+    normalize_language,
+)
 from unified_libs.math.layout import equation_box
 from unified_libs.textprep import layout_core as _textprep_layout_core
 from unified_libs.textprep.analysis import (
@@ -53,7 +57,7 @@ __all__ = [
     "set_active_hebrew_fallback",
 ]
 
-SMALL_CAPS_SCALE: float = 0.78
+SMALL_CAPS_SCALE: float = 0.80
 
 # ---------------------------------------------------------------------------
 # Script-fallback tuning for CJK, Arabic and Hebrew. The engine re-asserts the
@@ -422,15 +426,28 @@ def compact_inline_fractions(runs: Sequence[Run]) -> bool:
 #: paragraph's prepared items depend on it, and threading it through every table,
 #: band and text-box call site would touch far more code than it is worth.
 _active_auto_hyphenation: bool = False
+_active_do_not_hyphenate_caps: bool = False
+_active_hyphenation_zone_px: float | None = None
+_active_consecutive_hyphen_limit: int | None = None
 
-#: Languages whose words the committed break table can hyphenate.
-_HYPHENATION_LANGUAGES: Final = ("en",)
+#: Turkish-specific letters used as a fallback hint when a run omits ``w:lang``.
+_TURKISH_HINT_CHARS: Final = frozenset("ğĞşŞıİ")
 
 
-def set_active_auto_hyphenation(enabled: bool) -> None:
-    """Turn automatic hyphenation on or off for the next layout pass."""
-    global _active_auto_hyphenation
+def set_active_auto_hyphenation(
+    enabled: bool,
+    *,
+    do_not_hyphenate_caps: bool = False,
+    hyphenation_zone_px: float | None = None,
+    consecutive_hyphen_limit: int | None = None,
+) -> None:
+    """Configure automatic hyphenation state for the next layout pass."""
+    global _active_auto_hyphenation, _active_do_not_hyphenate_caps
+    global _active_hyphenation_zone_px, _active_consecutive_hyphen_limit
     _active_auto_hyphenation = enabled
+    _active_do_not_hyphenate_caps = do_not_hyphenate_caps
+    _active_hyphenation_zone_px = hyphenation_zone_px
+    _active_consecutive_hyphen_limit = consecutive_hyphen_limit
 
 
 def active_auto_hyphenation() -> bool:
@@ -438,22 +455,48 @@ def active_auto_hyphenation() -> bool:
     return _active_auto_hyphenation
 
 
-def _hyphenatable_run(run: Run) -> bool:
-    """Whether the break table may split this run's words.
+def active_do_not_hyphenate_caps() -> bool:
+    """Whether ALL-CAPS words are skipped by automatic hyphenation."""
+    return _active_do_not_hyphenate_caps
 
-    Only ordinary visible text in a language the table covers is considered:
-    hidden text, equations, inline images and ruby islands are atomic, and a
-    non-English run would be broken by the wrong dictionary.
+
+def active_hyphenation_zone_px() -> float | None:
+    """Active ``w:hyphenationZone`` width in px, or ``None`` when unset."""
+    return _active_hyphenation_zone_px
+
+
+def active_consecutive_hyphen_limit() -> int | None:
+    """Active ``w:consecutiveHyphenLimit`` count, or ``None`` when unset."""
+    return _active_consecutive_hyphen_limit
+
+
+def _hyphenation_lang_for_run(run: Run) -> str | None:
+    """Return the normalized hyphenation language for ``run``, or ``None`` to skip.
+
+    Only ordinary visible text in a supported language is hyphenated: hidden text,
+    equations, inline images and ruby/pict islands are atomic, and runs tagged with
+    an unsupported script (e.g. CJK) are left untouched. When a run carries no
+    ``w:lang`` tag, Turkish-specific letters select ``"tr"`` and otherwise English
+    remains the default.
     """
     style = run.style
     if style.hidden or style.equation is not None or style.inline_image is not None:
-        return False
+        return None
     if getattr(style, "ruby_xml", None) or getattr(style, "pict_xml", None):
-        return False
+        return None
     lang = style.lang
-    if lang is None or lang.val is None:
-        return True
-    return lang.val.lower().startswith(_HYPHENATION_LANGUAGES)
+    if lang is not None and lang.val is not None:
+        if is_language_supported(lang.val):
+            return normalize_language(lang.val)
+        return None
+    if any(ch in _TURKISH_HINT_CHARS for ch in run.text):
+        return "tr"
+    return "en"
+
+
+def _hyphenatable_run(run: Run) -> bool:
+    """Whether automatic hyphenation may split this run's words."""
+    return _hyphenation_lang_for_run(run) is not None
 
 
 def _to_items(
@@ -520,14 +563,19 @@ def _to_items(
                 )
             )
             continue
+        h_lang = _hyphenation_lang_for_run(run) if hyphenate and not run.style.hidden else None
         items.append(
             RichInlineItem(
                 text=(
                     ""
                     if run.style.hidden
                     else (
-                        hyphenate_text(run.text)
-                        if hyphenate and _hyphenatable_run(run)
+                        hyphenate_text(
+                            run.text,
+                            lang=h_lang,
+                            skip_all_caps=_active_do_not_hyphenate_caps,
+                        )
+                        if h_lang is not None
                         else run.text
                     )
                 ),
@@ -761,6 +809,7 @@ class PrepareCache:
             _active_hebrew_fallback,
             _last_locale,
             hyphenate,
+            _active_do_not_hyphenate_caps if hyphenate else False,
             tuple((id(r.style), r.text) for r in p.runs),
             WORD_PARA_WHITE_SPACE,
         )

@@ -142,6 +142,8 @@ def run_effects_xml(s: CharPartial) -> list[str]:
         out.append(el("w:w", {"w:val": _g(s, "width_scale_pct")}))
     if _g(s, "kerning_min_px") is not None:
         out.append(el("w:kern", {"w:val": px_to_half_points(_g(s, "kerning_min_px"))}))
+    if _g(s, "ligatures") is not None:
+        out.append(el("w14:ligatures", {"w14:val": str(_g(s, "ligatures"))}))
     if _g(s, "position_px") is not None:
         out.append(el("w:position", {"w:val": px_to_half_points(_g(s, "position_px"))}))
     run_border = _g(s, "run_border")

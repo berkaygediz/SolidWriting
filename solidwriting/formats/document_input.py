@@ -10,13 +10,17 @@ from pathlib import Path
 from solidwriting.formats.docx.types import ImportResult, RunImportOpts
 
 
-def load_document_bytes(data: bytes, name: str) -> ImportResult:
+def load_document_bytes(
+    data: bytes, name: str, *, password: str | None = None
+) -> ImportResult:
     """Return the document, warnings and embedded media for a named payload."""
     suffix = Path(name).suffix.lower()
     if suffix in {".doc", ".docx", ".docm", ".dotx", ".odt", ".ott", ".fodt"}:
         from solidwriting.formats.docx.pipeline import run_import
 
-        return run_import(data, None, RunImportOpts(collect_media_bytes=True))
+        return run_import(
+            data, None, RunImportOpts(collect_media_bytes=True, password=password)
+        )
     if suffix == ".rtf":
         from solidwriting.formats.rtf import run_rtf_import
 

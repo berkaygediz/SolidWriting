@@ -244,7 +244,7 @@ def test_case_small_caps_all_lower_single_reduced_run():
     out = apply_case_transforms((Run(text="hello", style=style),))
     assert len(out) == 1
     assert out[0].text == "HELLO"
-    assert out[0].style.font_size_px == pc._r2(20.0 * 0.78)  # 15.6
+    assert out[0].style.font_size_px == pc._r2(20.0 * pc.SMALL_CAPS_SCALE)  # 16.0
 
 
 def test_case_small_caps_keeps_combining_mark_with_base():
@@ -254,7 +254,7 @@ def test_case_small_caps_keeps_combining_mark_with_base():
     out = apply_case_transforms((Run(text="a\u0308", style=style),))
     assert len(out) == 1
     assert out[0].text == "A\u0308"
-    assert out[0].style.font_size_px == pc._r2(20.0 * 0.78)
+    assert out[0].style.font_size_px == pc._r2(20.0 * pc.SMALL_CAPS_SCALE)
 
 
 def test_case_small_caps_takes_precedence_over_caps():

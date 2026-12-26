@@ -14,6 +14,11 @@ from typing import Literal
 
 from fontTools.ttLib import TTFont as _TTFont  # type: ignore[import-untyped]
 from fontTools.unicodedata import script as _script_code  # type: ignore[import-untyped]
+from unified_libs.ooxml.symbol_fonts import (
+    decode_symbol_codepoint,
+    decode_symbol_text,
+    is_symbol_font,
+)
 
 from solidwriting.layout.clones import (
     ARABIC_FONT_FAMILY,
@@ -101,6 +106,7 @@ class FontFace:
     __slots__ = (
         "_cmap",
         "content_digest",
+        "_kern_pairs",
         "_metrics",
         "_notdef",
         "ascent",
@@ -126,9 +132,31 @@ class FontFace:
         metrics = tt["hmtx"].metrics
         self._metrics: dict[str, tuple[int, int]] = metrics
         self._notdef: int = int(metrics[".notdef"][0]) if ".notdef" in metrics else 0
+        kern_pairs: dict[tuple[str, str], int] = {}
+        if "kern" in tt:
+            try:
+                for subtable in tt["kern"].kernTables:
+                    table = getattr(subtable, "kernTable", None)
+                    if isinstance(table, dict):
+                        for pair, value in table.items():
+                            if value:
+                                kern_pairs[pair] = int(value)
+            except Exception:  # noqa: BLE001
+                kern_pairs = {}
+        self._kern_pairs: dict[tuple[str, str], int] = kern_pairs
 
     def has_glyph_for_code_point(self, cp: int) -> bool:
         return cp in self._cmap
+
+    def kerning_adjustment(self, left_cp: int, right_cp: int) -> int:
+        """Return horizontal kerning delta in font units for ``(left_cp, right_cp)``."""
+        if not self._kern_pairs:
+            return 0
+        left_glyph = self._cmap.get(left_cp)
+        right_glyph = self._cmap.get(right_cp)
+        if left_glyph is None or right_glyph is None:
+            return 0
+        return self._kern_pairs.get((left_glyph, right_glyph), 0)
 
     def layout(self, text: str) -> FontLayout:
         """Return unscaled advance width and glyph names for ``text``.
@@ -502,14 +530,24 @@ class FaceSegment:
     face: ResolvedFont
 
 
-def segment_by_face(text: str, primary: ResolvedFont) -> tuple[FaceSegment, ...]:
+def segment_by_face(
+    text: str,
+    primary: ResolvedFont,
+    *,
+    requested_family: str | None = None,
+) -> tuple[FaceSegment, ...]:
     """Split ``text`` into contiguous same-face segments.
 
-    ASCII-only text returns a single primary-face segment (the fast path);
-    variation selectors stay glued to their base character.
+    ASCII-only text returns a single primary-face segment (the fast path) unless
+    a proprietary legacy symbol font (Symbol, Wingdings, Webdings) was requested
+    and substituted by a fallback face, in which case its 8-bit/PUA code points
+    are translated to Unicode equivalents first.
     """
     if text == "":
         return ()
+
+    if requested_family and primary.substituted and is_symbol_font(requested_family):
+        text = decode_symbol_text(requested_family, text)
 
     # Fast path: ASCII-only text - no per-glyph checks needed.
     if all(ord(ch) <= 0x7F for ch in text):
@@ -528,6 +566,18 @@ def segment_by_face(text: str, primary: ResolvedFont) -> tuple[FaceSegment, ...]
             if cur_face is not None:
                 cur_text += ch
                 continue
+        if 0xF020 <= cp <= 0xF0FF and not primary.font.has_glyph_for_code_point(cp):
+            mapped: str | None = None
+            if requested_family and is_symbol_font(requested_family):
+                mapped = decode_symbol_codepoint(requested_family, cp)
+            if mapped is None:
+                for fallback_sym in ("Wingdings", "Symbol", "Webdings"):
+                    mapped = decode_symbol_codepoint(fallback_sym, cp)
+                    if mapped is not None:
+                        break
+            if mapped is not None:
+                ch = mapped
+                cp = ord(ch[0])
         face = _face_for_cp(cp, primary)
         if face is primary and not primary.font.has_glyph_for_code_point(cp):
             # No bundled face covers this symbol, so paint the nearest mark one

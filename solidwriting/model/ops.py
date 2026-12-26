@@ -746,6 +746,7 @@ def style_eq(a: CharStyle, b: CharStyle) -> bool:
         and bool(a.double_strikethrough) == bool(b.double_strikethrough)
         and or0(a.position_px) == or0(b.position_px)
         and or0(a.kerning_min_px) == or0(b.kerning_min_px)
+        and a.ligatures == b.ligatures
         and (100.0 if a.width_scale_pct is None else a.width_scale_pct)
         == (100.0 if b.width_scale_pct is None else b.width_scale_pct)
         and a.emphasis_mark == b.emphasis_mark
