@@ -30,7 +30,7 @@ def test_pdf_substitution_warns_after_shared_face_registered() -> None:
 def test_pdf_approximate_font_substitution_is_reported() -> None:
     result = run_pdf_export(doc_of(para("Text", {"font_family": "Verdana"})))
     warning = next(w for w in result.warnings if w.code == "font-approximate-substitution")
-    assert warning.detail == "Verdana -> Arimo"
+    assert warning.detail == "Verdana -> DejaVu Sans"
 
 
 def test_pdf_custom_font_does_not_warn_approximate_substitution() -> None:

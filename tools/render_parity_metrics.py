@@ -353,7 +353,11 @@ def _extract_page_structure(
                 parts.append(stext)
                 for ch in stext:
                     code = ord(ch)
-                    if code == 0xFFFD or (0 <= code < 32 and code not in (9, 10, 13)):
+                    if (
+                        code == 0xFFFD
+                        or (0 <= code < 32 and code not in (9, 10, 13))
+                        or 0xF0000 <= code <= 0x10FFFF
+                    ):
                         corrupt += 1
                 sz = float(span.get("size", 0.0))
                 if sz > 0.0 and stext.strip():

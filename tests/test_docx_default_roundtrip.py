@@ -323,7 +323,7 @@ def test_first_export_preserves_the_document_structural_census() -> None:
         "tables": 11,
         "cells": 203,
         "images": 5,
-        "chars": 25275,
+        "chars": 25294,
         "sectionBreaks": 2,
         "equations": 5,
         "shapes": 34,

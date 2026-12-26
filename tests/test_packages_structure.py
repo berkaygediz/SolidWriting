@@ -106,8 +106,8 @@ def test_legacy_library_and_format_paths_are_removed() -> None:
     for path in removed:
         assert not path.exists(), path
     fonts_dir = ROOT / "solidwriting" / "assets" / "fonts"
-    assert len(list(fonts_dir.glob("*.ttf"))) == 29
-    assert len(list(fonts_dir.glob("*-LICENSE.txt"))) == 11
+    assert len(list(fonts_dir.glob("*.ttf"))) == 42
+    assert len(list(fonts_dir.glob("*-LICENSE.txt"))) == 15
 
 
 def test_docx_and_odt_roundtrip_via_formats_entrypoints() -> None:

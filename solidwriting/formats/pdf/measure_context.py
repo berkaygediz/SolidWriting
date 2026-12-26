@@ -104,25 +104,15 @@ def word_advance(
     size_px: float,
     *,
     kerning_min_px: float | None = None,
+    ligatures: str | None = None,
 ) -> float:
-    """Sum of the glyph advances (raw ``hmtx``, scaled by ``size/upem``).
-
-    This is what OOXML's rendering tracks closely enough for visual parity: the
-    authoritative OASIS ``schema sample-schema.pdf`` (OOXML-produced) measures our
-    per-glyph-ceil widths ~6% WIDER over 6618 matched lines, while raw sums
-    line up (first-page title lines within +-1%). The ceil variant also left
-    visible gaps at face-switch boundaries because the inflated advance ran
-    ahead of the painted ink.
-
-    The paint path advances glyphs by the same amounts, so reserved widths
-    still match painted positions.
-    """
+    """Sum of the glyph advances (raw ``hmtx`` or HarfBuzz GPOS/GSUB, scaled by ``size/upem``)."""
     if not text:
         return 0.0
     apply_kern = kerning_min_px is not None and size_px >= kerning_min_px
-    return face_font.layout_advance(text, apply_kerning=apply_kern) * (
-        size_px / face_font.units_per_em
-    )
+    return face_font.layout_advance(
+        text, apply_kerning=apply_kern, ligatures=ligatures
+    ) * (size_px / face_font.units_per_em)
 
 
 #: Width entries kept per :class:`PdfMeasureContext` (same contract as

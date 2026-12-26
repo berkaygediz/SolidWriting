@@ -185,6 +185,10 @@ Bundled OFL fonts and their license file paths:
 | Noto Sans SC | `NotoSansSC-Regular.ttf` | `NotoSansSC-LICENSE.txt` | Copyright 2014-2021 Adobe (http://www.adobe.com/) | `Source` |
 | Noto Sans KR (instanced static derivative, see note below) | `NotoSansKR-Regular.ttf` | `NotoSansKR-LICENSE.txt` | Copyright 2014-2021 Adobe (http://www.adobe.com/) | `Source` |
 | STIX Two Math | `StixTwoMath-Regular.ttf` | `StixTwoMath-LICENSE.txt` | Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts). STIX Fonts™ is a trademark of The Institute of Electrical and Electronics Engineers, Inc. | `TM Math` |
+| Source Serif 4 | `SourceSerif4-Regular.ttf`, `SourceSerif4-Bold.ttf`, `SourceSerif4-Italic.ttf`, `SourceSerif4-BoldItalic.ttf` | `SourceSerif4-LICENSE.txt` | Copyright 2014-2024 Adobe (http://www.adobe.com/), with Reserved Font Name `Source`. | `Source` |
+| Inter | `Inter-Regular.ttf`, `Inter-Bold.ttf`, `Inter-Italic.ttf`, `Inter-BoldItalic.ttf` | `Inter-LICENSE.txt` | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) | - |
+| Noto Sans Symbols 2 | `NotoSansSymbols2-Regular.ttf` | `NotoSansSymbols2-LICENSE.txt` | Copyright 2010, 2012-2020 Google Inc. / Google LLC (https://github.com/notofonts/symbols) | - |
+| DejaVu Sans (Bitstream Vera / Public Domain) | `DejaVuSans-Regular.ttf`, `DejaVuSans-Bold.ttf`, `DejaVuSans-Italic.ttf`, `DejaVuSans-BoldItalic.ttf` | `DejaVuSans-LICENSE.txt` | Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. DejaVu changes are in public domain. | `Bitstream`, `Vera` |
 
 Where a reserved name applies, SolidWriting does not use it for any modified
 or renamed derivative.
@@ -207,8 +211,6 @@ reproduced at the start of this section applies to each record.
 | Family | Copyright (from upstream OFL license) | Reserved Font Name | Status |
 |---|---|---|---|
 | Source Sans 3 | Copyright 2010-2024 Adobe (http://www.adobe.com/), with Reserved Font Name `Source`. Source is a trademark of Adobe in the United States and/or other countries. | `Source` | License record only; not bundled |
-| Source Serif 4 | Copyright 2014-2024 Adobe (http://www.adobe.com/), with Reserved Font Name `Source`. Source is a trademark of Adobe in the United States and/or other countries. | `Source` | License record only; not bundled |
-| Inter | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) | - | License record only; not bundled |
 | JetBrains Mono | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) | - | License record only; not bundled |
 
 Where a reserved name applies, SolidWriting does not use it for any modified

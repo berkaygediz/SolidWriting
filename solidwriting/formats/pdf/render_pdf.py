@@ -207,12 +207,20 @@ def _run_pdf_export_inner(
             pdf.register_font(primary.file, primary.bytes)
             registered.add(primary.file)
         out: list[PaintTextSegment] = []
-        for seg in segment_by_face(text, primary, requested_family=family):
+        for seg in segment_by_face(
+            text, primary, requested_family=family, bold=bold, italic=italic
+        ):
             if seg.face.file not in registered:
                 pdf.register_font(seg.face.file, seg.face.bytes)
                 registered.add(seg.face.file)
             out.append(
-                PaintTextSegment(text=seg.text, pdf_font_name=seg.face.file, font=seg.face.font)
+                PaintTextSegment(
+                    text=seg.text,
+                    pdf_font_name=seg.face.file,
+                    font=seg.face.font,
+                    synth_bold=seg.face.synth_bold,
+                    synth_italic=seg.face.synth_italic,
+                )
             )
         return tuple(out)
 

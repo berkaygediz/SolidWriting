@@ -103,10 +103,10 @@ def test_doc_default_char_style_uses_ftc0():
 
 
 def test_palatino_linotype_maps_to_caladea_clone():
-    """Windows Palatino Linotype maps to the Caladea serif clone like Palatino."""
+    """Palatino Linotype maps to the bundled Source Serif 4 serif clone like Palatino."""
     from solidwriting.layout.clones import approximate_clone_for
 
-    assert approximate_clone_for("Palatino Linotype") == "Caladea"
+    assert approximate_clone_for("Palatino Linotype") == "Source Serif 4"
 
 
 def test_doc_form_feed_splits_into_page_break_before_paragraph():

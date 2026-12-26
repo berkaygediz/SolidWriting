@@ -70,9 +70,9 @@ def _make_frozen_bundle(tmp_path: Path, *, executable_name: str) -> Path:
     content = bundle / "_internal"
     fonts = content / "solidwriting" / "assets" / "fonts"
     fonts.mkdir(parents=True)
-    for index in range(29):
+    for index in range(42):
         (fonts / f"Face-{index}.ttf").write_bytes(bytes([index + 1]) * 32)
-    for index in range(11):
+    for index in range(15):
         (fonts / f"Face-{index}-LICENSE.txt").write_text("license\n", encoding="utf-8")
     icon = content / "solidwriting" / "assets" / "icon.png"
     shutil.copy2(REPO_ROOT / "branding" / "icon.png", icon)
@@ -293,7 +293,7 @@ def test_packaging_release_msix_stage_layout_and_identity_requirement(tmp_path: 
     assert (staging / "_internal/solidwriting/assets/icon.png").is_file()
     fonts = list(staging.rglob("*.ttf"))
     licenses = [path for path in staging.rglob("*-LICENSE.txt")]
-    assert len(fonts) == 29 and len(licenses) == 11
+    assert len(fonts) == 42 and len(licenses) == 15
     assets = staging / "Assets"
     for name, (width, height) in stage_msix.MSIX_LOGO_SIZES.items():
         assert (assets / name).is_file()
@@ -341,8 +341,8 @@ def test_packaging_release_msix_pack_invokes_makeappx_and_validates_blockmap(
     valid_msix = tmp_path / "prebuilt.msix"
     _write_msix_package(staging, valid_msix)
     report = build_msix.validate_msix_artifact(valid_msix)
-    assert report["ttf_count"] == 29
-    assert report["font_license_count"] == 11
+    assert report["ttf_count"] == 42
+    assert report["font_license_count"] == 15
 
     dist = tmp_path / "dist"
     output = dist / f"SolidWriting-{VERSION}-windows-x64.msix"
@@ -541,8 +541,8 @@ def test_packaging_release_linux_tarball_stages_legal_icons_fonts(tmp_path: Path
     prefix = f"SolidWriting-{VERSION}-linux-x86_64/"
     for required in (*LEGAL_ROOT_FILES, "VERSION", QT_LGPL_SOURCE_OFFER, "SolidWriting"):
         assert prefix + required in names
-    assert sum(name.endswith(".ttf") for name in names) == 29
-    assert sum(name.endswith("-LICENSE.txt") for name in names) == 11
+    assert sum(name.endswith(".ttf") for name in names) == 42
+    assert sum(name.endswith("-LICENSE.txt") for name in names) == 15
     assert any(name.endswith("solidwriting/assets/icon.png") for name in names)
     second = linux_release.build_tarball(
         repo_root=repo, bundle=bundle, dist_dir=dist, version=VERSION

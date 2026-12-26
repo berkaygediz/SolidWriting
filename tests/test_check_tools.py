@@ -75,14 +75,14 @@ def _legal_tree(root: Path, *, include_darkgarden: bool = True) -> None:
         'requires = ["setuptools>=68"]\n',
     )
     fonts = root / "solidwriting" / "assets" / "fonts"
-    counts = [4, 4, 4, 4, 4, 4, 1, 1, 1, 1, 1]
+    counts = [4, 4, 4, 4, 4, 4, 4, 4, 4, 1, 1, 1, 1, 1, 1]
     for index, count in enumerate(counts):
         family = f"Family{index}"
         _write(fonts / f"{family}-LICENSE.txt", "SIL Open Font License\n")
         for weight in range(count):
             _write(fonts / f"{family}-{weight}.ttf", "font")
-    assert sum(counts) == 29
-    assert len(counts) == 11
+    assert sum(counts) == 42
+    assert len(counts) == 15
 
 
 def test_check_licenses_valid_fixture_passes_and_reports_counts(
@@ -91,15 +91,15 @@ def test_check_licenses_valid_fixture_passes_and_reports_counts(
     _legal_tree(tmp_path)
     report = check_licenses(tmp_path)
     assert report.ok, [issue.format() for issue in report.issues]
-    assert report.ttf_count == 29
-    assert report.font_license_count == 11
+    assert report.ttf_count == 42
+    assert report.font_license_count == 15
 
     code = licenses_main(["--root", str(tmp_path), "--json"])
     assert code == 0
     payload = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
     assert payload["ok"] is True
-    assert payload["ttf_count"] == 29
-    assert payload["font_license_count"] == 11
+    assert payload["ttf_count"] == 42
+    assert payload["font_license_count"] == 15
     assert payload["issues"] == []
 
 

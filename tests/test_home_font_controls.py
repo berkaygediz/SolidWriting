@@ -31,7 +31,7 @@ TS_FONT_LABELS = (
     "Georgia (Gelasio)",
     "Arial (Arimo)",
     "Times New Roman",
-    "Verdana (Arimo)",
+    "Verdana (DejaVu Sans)",
     "Consolas (Cousine)",
     "Courier New (Cousine)",
 )

@@ -34,8 +34,8 @@ LEGAL_ROOT_FILES = (
 REQUIRED_LEGAL_FILES = LEGAL_ROOT_FILES
 OFFICIAL_COPYRIGHT = "Copyright 2026 Berkay Gediz and SolidWriting contributors"
 OFFICIAL_AUTHOR = "Berkay Gediz and SolidWriting contributors"
-EXPECTED_TTF_COUNT = 29
-EXPECTED_FONT_LICENSE_COUNT = 11
+EXPECTED_TTF_COUNT = 42
+EXPECTED_FONT_LICENSE_COUNT = 15
 
 # Production dependency metadata must not pull AGPL or removed PDF engines.
 # ``pymupdf`` is allowed in the development extra only.

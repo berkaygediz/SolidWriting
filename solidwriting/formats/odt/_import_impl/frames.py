@@ -67,7 +67,7 @@ def _word_fitted_text_frame_width(
     graphic: dict[str, str],
     width: float,
 ) -> float | None:
-    """Match Word's fitted width for the narrow transparent-label frame subset.
+    """Match OOXML reference fitted width for the narrow transparent-label frame subset.
 
     OOXML fits centered, one-line parallel frames with a fully transparent
     white background to the text plus their symmetric horizontal padding,
@@ -147,7 +147,7 @@ def _word_fitted_empty_text_frame_width(
     stroke: ShapeStrokeNone | ShapeStrokeSolid,
     wrap: str,
 ) -> float | None:
-    """Match Word's observed minimum width for empty white bordered frames."""
+    """Match OOXML reference minimum width for empty white bordered frames."""
     horizontal_padding = _symmetric_text_frame_padding(graphic)
     background = graphic.get(f"{_FO}|background-color", "").lower()
     if (

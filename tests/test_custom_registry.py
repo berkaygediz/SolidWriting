@@ -161,20 +161,21 @@ def test_registry_instances_are_isolated_resolvers_read_the_active_one():
     """registry instances are isolated; resolvers read the ACTIVE one"""
     a = create_font_registry()
     b = create_font_registry()
-    a.register(FontsConfig(fonts=(INTER,)))
+    custom_a = dataclasses.replace(INTER, family="CustomSans")
+    a.register(FontsConfig(fonts=(custom_a,)))
     b.register(
         FontsConfig(
             fonts=(dataclasses.replace(INTER, family="Roboto", sizing=FontSizing(0.7, 0.2)),)
         )
     )
     # Distinct synthetic face-key namespaces so two concurrent export jobs that both
-    # define "Inter" with different bytes can't collide in the loaded map.
-    assert a.face_key("Inter", "Regular") != b.face_key("Inter", "Regular")
+    # define the same custom family with different bytes can't collide in the loaded map.
+    assert a.face_key("CustomSans", "Regular") != b.face_key("CustomSans", "Regular")
 
     set_active_font_registry(a)
-    assert clone_family_for("Inter") == ("Inter", False)
+    assert clone_family_for("CustomSans") == ("CustomSans", False)
     assert clone_family_for("Roboto") == ("Arimo", True)  # not in A
 
     set_active_font_registry(b)
     assert clone_family_for("Roboto") == ("Roboto", False)
-    assert clone_family_for("Inter") == ("Arimo", True)  # not in B
+    assert clone_family_for("CustomSans") == ("Arimo", True)  # not in B

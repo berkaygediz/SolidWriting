@@ -27,7 +27,9 @@ from solidwriting.layout.clones import (
     HANGUL_FONT_FAMILY,
     HEBREW_FONT_FAMILY,
     MATH_FONT_FAMILY,
+    SYMBOLS_FONT_FAMILY,
     clone_family_for,
+    clone_font_file,
 )
 from solidwriting.layout.custom_registry import (
     CustomFontFaceBytes,
@@ -59,7 +61,7 @@ __all__ = [
     "segment_by_face",
 ]
 
-FALLBACK_FAMILIES: tuple[str, ...] = (MATH_FONT_FAMILY,)
+FALLBACK_FAMILIES: tuple[str, ...] = (MATH_FONT_FAMILY, SYMBOLS_FONT_FAMILY)
 
 SINGLE_FACE_FILES: dict[str, str] = {
     MATH_FONT_FAMILY: "StixTwoMath-Regular.ttf",
@@ -67,6 +69,7 @@ SINGLE_FACE_FILES: dict[str, str] = {
     HANGUL_FONT_FAMILY: "NotoSansKR-Regular.ttf",
     ARABIC_FONT_FAMILY: "NotoSansArabic-Regular.ttf",
     HEBREW_FONT_FAMILY: "NotoSansHebrew-Regular.ttf",
+    SYMBOLS_FONT_FAMILY: "NotoSansSymbols2-Regular.ttf",
 }
 
 MATH_FONT_FILE: str = SINGLE_FACE_FILES[MATH_FONT_FAMILY]
@@ -74,6 +77,7 @@ CJK_FONT_FILE: str = SINGLE_FACE_FILES[CJK_FONT_FAMILY]
 HANGUL_FONT_FILE: str = SINGLE_FACE_FILES[HANGUL_FONT_FAMILY]
 ARABIC_FONT_FILE: str = SINGLE_FACE_FILES[ARABIC_FONT_FAMILY]
 HEBREW_FONT_FILE: str = SINGLE_FACE_FILES[HEBREW_FONT_FAMILY]
+SYMBOLS_FONT_FILE: str = SINGLE_FACE_FILES[SYMBOLS_FONT_FAMILY]
 
 FALLBACK_FILE = "Arimo-Regular.ttf"
 
@@ -184,7 +188,25 @@ class FontFace:
                 prev_glyph = None
         return FontLayout(advance_width=float(total), glyphs=tuple(names))
 
-    def layout_advance(self, text: str, *, apply_kerning: bool = False) -> float:
+    def layout_advance(
+        self,
+        text: str,
+        *,
+        apply_kerning: bool = False,
+        ligatures: str | None = None,
+    ) -> float:
+        has_lig = bool(ligatures and ligatures != "none")
+        if (apply_kerning or has_lig) and text:
+            try:
+                from solidwriting.formats.pdf._shaped_text import (
+                    opentype_features,
+                    shaped_advance_units,
+                )
+
+                feats = opentype_features(apply_kerning=apply_kerning, ligatures=ligatures)
+                return shaped_advance_units(text, self.data, rtl=False, features=feats)
+            except Exception:  # noqa: BLE001
+                pass
         metrics = self._metrics
         cmap = self._cmap
         notdef = self._notdef
@@ -222,7 +244,8 @@ class ResolvedFont:
     """A face resolved for measurement and embedding.
 
     ``file`` is the bundled filename and the registration key used by the PDF
-    writer.
+    writer. ``synth_bold`` and ``synth_italic`` request synthetic emboldening
+    or slant when a single-face fallback could not supply the requested style.
     """
 
     file: str
@@ -230,6 +253,8 @@ class ResolvedFont:
     bytes: bytes
     #: True when the requested family had no mapping and the fallback was used.
     substituted: bool
+    synth_bold: bool = False
+    synth_italic: bool = False
 
 
 _LOADED: dict[str, FontFace] = {}
@@ -367,6 +392,7 @@ _SINGLE_FACE_WARN: tuple[tuple[str, str, str], ...] = (
     (HANGUL_FONT_FILE, "Hangul font", "Korean text will not render correctly"),
     (ARABIC_FONT_FILE, "Arabic font", "Arabic text will not render correctly"),
     (HEBREW_FONT_FILE, "Hebrew font", "Hebrew text will not render correctly"),
+    (SYMBOLS_FONT_FILE, "symbol font", "dingbat and symbol glyphs will fall back"),
 )
 
 
@@ -461,26 +487,53 @@ def _resolve_font_uncached(family: str, bold: bool, italic: bool) -> ResolvedFon
         regular = _loaded_face(regular_key)
         if regular is not None:
             return ResolvedFont(
-                file=regular_key, font=regular, bytes=regular.data, substituted=False
+                file=regular_key,
+                font=regular,
+                bytes=regular.data,
+                substituted=False,
+                synth_bold=bold,
+                synth_italic=italic,
             )
         # Registered as a custom family but its bytes never loaded: fall back to
         # the visible substitution path so a warning fires and the reported
         # file/flag stay honest.
         fb = _ensure(FALLBACK_FILE)
-        return ResolvedFont(file=FALLBACK_FILE, font=fb, bytes=fb.data, substituted=True)
+        return ResolvedFont(
+            file=FALLBACK_FILE,
+            font=fb,
+            bytes=fb.data,
+            substituted=True,
+            synth_bold=bold,
+            synth_italic=italic,
+        )
 
-    # Single-face built-ins (math, CJK/Hangul/Arabic/Hebrew fallback) ship only a Regular.
-    file = SINGLE_FACE_FILES.get(clone, f"{clone}-{style}.ttf")
+    # Single-face built-ins (math, symbol, CJK/Hangul/Arabic/Hebrew fallback) ship only Regular.
+    is_single_face = clone in SINGLE_FACE_FILES
+    file = SINGLE_FACE_FILES.get(clone) or clone_font_file(clone, style)
     try:
         hit = _ensure(file)
     except FileNotFoundError:
         hit = None
     if hit is not None:
-        return ResolvedFont(file=file, font=hit, bytes=hit.data, substituted=substituted)
+        return ResolvedFont(
+            file=file,
+            font=hit,
+            bytes=hit.data,
+            substituted=substituted,
+            synth_bold=bold if is_single_face else False,
+            synth_italic=italic if is_single_face else False,
+        )
     # The requested face isn't loaded - report the fallback's file +
     # substituted:true so the metadata describes the face actually used.
     fb = _ensure(FALLBACK_FILE)
-    return ResolvedFont(file=FALLBACK_FILE, font=fb, bytes=fb.data, substituted=True)
+    return ResolvedFont(
+        file=FALLBACK_FILE,
+        font=fb,
+        bytes=fb.data,
+        substituted=True,
+        synth_bold=bold,
+        synth_italic=italic,
+    )
 
 
 def _is_hangul_cp(cp: int) -> bool:
@@ -521,16 +574,18 @@ def _active_script_family_for_cp(cp: int) -> str | None:
     return active_fallback_for(script) if script is not None else None
 
 
-def _face_for_cp(cp: int, primary: ResolvedFont) -> ResolvedFont:
+def _face_for_cp(
+    cp: int, primary: ResolvedFont, *, bold: bool = False, italic: bool = False
+) -> ResolvedFont:
     if primary.font.has_glyph_for_code_point(cp):
         return primary
     family = _active_script_family_for_cp(cp)
     if family is not None:
-        fb = resolve_font(family, False, False)
+        fb = resolve_font(family, bold, italic)
         if not fb.substituted and fb.font.has_glyph_for_code_point(cp):
             return fb
     for fam in FALLBACK_FAMILIES:
-        fb = resolve_font(fam, False, False)
+        fb = resolve_font(fam, bold, italic)
         # Guard against a fallback that itself fell through to the Arimo default:
         # such a face would be substituted and still not have the glyph.
         if not fb.substituted and fb.font.has_glyph_for_code_point(cp):
@@ -550,6 +605,8 @@ def segment_by_face(
     primary: ResolvedFont,
     *,
     requested_family: str | None = None,
+    bold: bool = False,
+    italic: bool = False,
 ) -> tuple[FaceSegment, ...]:
     """Split ``text`` into contiguous same-face segments.
 
@@ -593,7 +650,7 @@ def segment_by_face(
             if mapped is not None:
                 ch = mapped
                 cp = ord(ch[0])
-        face = _face_for_cp(cp, primary)
+        face = _face_for_cp(cp, primary, bold=bold, italic=italic)
         if face is primary and not primary.font.has_glyph_for_code_point(cp):
             # No bundled face covers this symbol, so paint the nearest mark one
             # does have instead of leaving a .notdef box. Measure and paint both
@@ -602,7 +659,7 @@ def segment_by_face(
             if substitute is not None:
                 ch = substitute
                 cp = ord(ch)
-                face = _face_for_cp(cp, primary)
+                face = _face_for_cp(cp, primary, bold=bold, italic=italic)
         if cur_face is not None and cur_face.file == face.file:
             cur_text += ch
         else:

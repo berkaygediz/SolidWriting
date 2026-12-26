@@ -82,8 +82,8 @@ THIRD_PARTY_LIBRARIES: Final[tuple[tuple[str, str, str], ...]] = (
     ("libffi", "MIT", "Foreign function runtime for _ctypes"),
     ("Unicode Character Database", "Unicode-3.0", "Segmentation and bidi tables"),
     (
-        "Bundled fonts (11 families)",
-        "OFL-1.1",
+        "Bundled fonts (15 families)",
+        "OFL-1.1 / Bitstream Vera",
         "PDF export and UI fonts; see THIRD_PARTY_NOTICES.md",
     ),
     (

@@ -136,8 +136,8 @@ def test_release_contract_installer_specs_single_canonical_and_gated() -> None:
     assert "solidwriting/assets/fonts" in spec
     assert "version=str(version_file)" in spec
     audit_source = (REPO_ROOT / "tools/native_package_audit.py").read_text(encoding="utf-8")
-    assert "EXPECTED_TTF_COUNT = 29" in audit_source
-    assert "EXPECTED_FONT_LICENSE_COUNT = 11" in audit_source
+    assert "EXPECTED_TTF_COUNT = 42" in audit_source
+    assert "EXPECTED_FONT_LICENSE_COUNT = 15" in audit_source
 
 
 def test_release_contract_linux_and_macos_desktop_metadata() -> None:

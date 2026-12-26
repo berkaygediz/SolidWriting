@@ -27,15 +27,16 @@ def test_pdf_resolver_classifies_halfwidth_hangul_and_katakana_marks() -> None:
 
 
 def test_pdf_symbol_without_a_bundled_glyph_paints_a_close_mark() -> None:
-    """A dingbat no bundled face carries becomes its closest bundled mark."""
+    """Heavy check mark resolves natively via Noto Sans Symbols2 without .notdef."""
     from solidwriting.formats.pdf.font_resolver import resolve_font, segment_by_face
 
     primary = resolve_font("Arial", False, False)
     assert not primary.font.has_glyph_for_code_point(0x2714)
     segs = segment_by_face("a\u2714b", primary)
     painted = "".join(seg.text for seg in segs)
-    assert painted == "a\u2713b"
-    # Every chosen face must really draw the substituted character.
+    assert painted == "a\u2714b"
+    assert any(seg.face.file == "NotoSansSymbols2-Regular.ttf" for seg in segs)
+    # Every chosen face must really draw its characters.
     for seg in segs:
         for ch in seg.text:
             assert seg.face.font.has_glyph_for_code_point(ord(ch))

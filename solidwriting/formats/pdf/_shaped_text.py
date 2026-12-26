@@ -10,18 +10,89 @@ untouched.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, NamedTuple
 from weakref import WeakKeyDictionary
 
 _PLANE15_LOW = 0xF0000
 _PLANE15_HIGH = 0xFFFFD
+_HB_FONT_CACHE_MAX = 128
 
-#: ``doc -> {subset: {slot: sequence}}`` for runs shaped since the document
-#: started. Weak keys so a document that never calls addObjects releases the
-#: registry with its canvas.
-SEQUENCES: WeakKeyDictionary[object, dict[int, dict[int, tuple[int, ...]]]] = (
-    WeakKeyDictionary()
-)
+#: Cached ``(hb_face, hb_font, upem)`` per font-bytes identity so shaping
+#: reuses parsed OpenType tables instead of re-parsing the TTF on every run.
+_HB_FONT_CACHE: dict[tuple[int, int, bytes], tuple[Any, Any, int]] = {}
+
+
+def _hb_font_for(face_bytes: bytes) -> tuple[Any, int]:
+    """Return cached ``(uharfbuzz.Font, upem)`` for ``face_bytes``."""
+    import uharfbuzz  # type: ignore[import-untyped]
+
+    key = (len(face_bytes), hash(face_bytes[:64]), face_bytes[:32])
+    hit = _HB_FONT_CACHE.get(key)
+    if hit is not None:
+        return hit[1], hit[2]
+    hb_face = uharfbuzz.Face(face_bytes)
+    upem = int(hb_face.upem or 1000)
+    hb_font = uharfbuzz.Font(hb_face)
+    if len(_HB_FONT_CACHE) >= _HB_FONT_CACHE_MAX:
+        _HB_FONT_CACHE.clear()
+    _HB_FONT_CACHE[key] = (hb_face, hb_font, upem)
+    return hb_font, upem
+
+
+def opentype_features(
+    *,
+    apply_kerning: bool = False,
+    ligatures: str | None = None,
+) -> dict[str, int]:
+    """Build a HarfBuzz OpenType feature map for OOXML ``w:kern`` / ``w14:ligatures``."""
+    feats: dict[str, int] = {"kern": 1 if apply_kerning else 0}
+    if not ligatures or ligatures == "none":
+        feats["liga"] = 0
+        feats["clig"] = 0
+        feats["dlig"] = 0
+        feats["hlig"] = 0
+        return feats
+    norm = ligatures.strip().lower()
+    if norm == "all":
+        feats["liga"] = 1
+        feats["clig"] = 1
+        feats["dlig"] = 1
+        feats["hlig"] = 1
+    else:
+        feats["liga"] = 1 if "standard" in norm else 0
+        feats["clig"] = 1 if ("contextual" in norm or "standard" in norm) else 0
+        feats["dlig"] = 1 if "discretional" in norm else 0
+        feats["hlig"] = 1 if "historical" in norm else 0
+    return feats
+
+
+def shaped_advance_units(
+    text: str,
+    face_bytes: bytes,
+    *,
+    rtl: bool = False,
+    features: Mapping[str, int] | None = None,
+) -> float:
+    """Return total HarfBuzz x_advance in font units (GPOS kerning + GSUB ligatures)."""
+    if not text:
+        return 0.0
+    import uharfbuzz  # type: ignore[import-untyped]
+
+    font, _upem = _hb_font_for(face_bytes)
+    buffer = uharfbuzz.Buffer()
+    buffer.add_str(text)
+    buffer.guess_segment_properties()
+    buffer.direction = "rtl" if rtl else "ltr"
+    uharfbuzz.shape(font, buffer, dict(features) if features is not None else {})
+    return float(sum(pos.x_advance for pos in buffer.glyph_positions))
+
+#: ``doc -> {font_name -> {subset: {slot: sequence}}}`` for runs shaped since
+#: the document started. Weak keys so a document that never calls addObjects
+#: releases the registry with its canvas.
+SEQUENCES: WeakKeyDictionary[
+    object, dict[str, dict[int, dict[int, tuple[int, ...]]]]
+] = WeakKeyDictionary()
 
 
 class EmissionGlyph(NamedTuple):
@@ -42,7 +113,11 @@ class EmissionGlyph(NamedTuple):
 
 
 def shape_emission(
-    text: str, face_bytes: bytes, rtl: bool
+    text: str,
+    face_bytes: bytes,
+    rtl: bool,
+    *,
+    features: Mapping[str, int] | None = None,
 ) -> list[EmissionGlyph]:
     """Shape ``text`` with HarfBuzz MONOTONE_CHARACTERS.
 
@@ -56,10 +131,8 @@ def shape_emission(
     """
     import uharfbuzz  # type: ignore[import-untyped]
 
-    hb_face = uharfbuzz.Face(face_bytes)
-    upem = hb_face.upem or 1000
+    font, upem = _hb_font_for(face_bytes)
     scale = 1000.0 / upem
-    font = uharfbuzz.Font(hb_face)
     buffer = uharfbuzz.Buffer()
     buffer.cluster_level = uharfbuzz.BufferClusterLevel.MONOTONE_CHARACTERS
     buffer.add_str(text)
@@ -68,7 +141,7 @@ def shape_emission(
     # letting the buffer settle on Hebrew/Arabic/etc.
     buffer.guess_segment_properties()
     buffer.direction = "rtl" if rtl else "ltr"
-    uharfbuzz.shape(font, buffer, {})
+    uharfbuzz.shape(font, buffer, dict(features) if features is not None else {})
     infos = buffer.glyph_infos
     positions = buffer.glyph_positions
     cps = [ord(ch) for ch in text]
@@ -149,15 +222,59 @@ def alloc_vkeys(face: Any, count: int) -> list[int]:
     return keys
 
 
+def alloc_vkeys_for_glyphs(face: Any, glyphs: list[EmissionGlyph]) -> list[int]:
+    """Return Plane-15 virtual keys for ``glyphs``, reusing cached slots on ``face``.
+
+    Caching by ``(gid, round(x_advance, 3), sequence)`` avoids burning a new
+    subset slot for every occurrence of the same glyph in a document while
+    keeping kerning-adjusted advances and ligature Unicode sequences distinct.
+    """
+    if not glyphs:
+        return []
+    cache: dict[tuple[int, float, tuple[int, ...]], int] | None = getattr(
+        face, "_shaped_vkey_cache", None
+    )
+    if cache is None:
+        cache = {}
+        face._shaped_vkey_cache = cache
+    out: list[int] = []
+    missing_indices: list[int] = []
+    missing_keys: list[tuple[int, float, tuple[int, ...]]] = []
+    for idx, glyph in enumerate(glyphs):
+        gkey = (glyph.gid, round(glyph.x_advance, 3), glyph.sequence)
+        hit = cache.get(gkey)
+        if hit is not None:
+            out.append(hit)
+        else:
+            out.append(0)
+            missing_indices.append(idx)
+            missing_keys.append(gkey)
+    if missing_indices:
+        fresh = alloc_vkeys(face, len(missing_indices))
+        for idx, gkey, vkey in zip(missing_indices, missing_keys, fresh, strict=True):
+            cache[gkey] = vkey
+            out[idx] = vkey
+    return out
+
+
 def register_doc_sequences(
     doc: object,
+    font_name: str,
     entries: dict[int, dict[int, tuple[int, ...]]],
 ) -> None:
-    """Merge shaped-slot sequences for ``doc`` into the registry."""
-    dst = SEQUENCES.setdefault(doc, {})
+    """Merge shaped-slot sequences for ``(doc, font_name)`` into the registry."""
+    dst = SEQUENCES.setdefault(doc, {}).setdefault(font_name, {})
     for subset, slots in entries.items():
         dst.setdefault(subset, {}).update(slots)
 
 
-def purge_doc_sequences(doc: object) -> None:
-    SEQUENCES.pop(doc, None)
+def purge_doc_sequences(doc: object, font_name: str | None = None) -> None:
+    """Drop shaped-slot sequences for ``font_name`` (or the whole ``doc``)."""
+    if font_name is None:
+        SEQUENCES.pop(doc, None)
+        return
+    per_font = SEQUENCES.get(doc)
+    if per_font is not None:
+        per_font.pop(font_name, None)
+        if not per_font:
+            SEQUENCES.pop(doc, None)
