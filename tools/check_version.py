@@ -19,9 +19,19 @@ import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+_URL_RE = re.compile(r"https?://[^\s\"'<>`]+", re.IGNORECASE)
+
+
+def _has_forbidden_cdn_url(text: str) -> bool:
+    for raw_url in _URL_RE.findall(text):
+        host = (urlparse(raw_url).hostname or "").lower()
+        if host == "cdn.jsdelivr.net" or host.startswith("cdn."):
+            return True
+    return False
 
 
 def read_version(root: Path = REPO_ROOT) -> str:
@@ -51,7 +61,7 @@ def android_version_code(version: str, build: int = 0) -> int:
 def derived_versions(version: str, build: int = 0) -> dict[str, Any]:
     return {
         "version": version,
-        "tag": f"v{version}",
+        "tag": version,
         "msix_version": f"{version}.0",
         "android_version_code": android_version_code(version, build),
         "android_version_name": version,
@@ -72,8 +82,8 @@ def check_repository(root: Path = REPO_ROOT, tag: str | None = None) -> list[str
     except ValueError as exc:
         return [str(exc)]
 
-    if tag is not None and tag != f"v{version}":
-        errors.append(f"tag {tag!r} does not match VERSION v{version}")
+    if tag is not None and tag != version:
+        errors.append(f"tag {tag!r} does not match VERSION {version}")
 
     try:
         pyproject = tomllib.loads(_text(root, "pyproject.toml"))
@@ -104,14 +114,12 @@ def check_repository(root: Path = REPO_ROOT, tag: str | None = None) -> list[str
         errors.append(f"AppxManifest.xml version check failed: {exc}")
 
     try:
-        iss = _text(root, "packaging/desktop/windows/solidwriting.iss")
-        match = re.search(r'#define\s+MyAppVersion\s+"([^"]+)"', iss)
+        nsi = _text(root, "packaging/desktop/windows/solidwriting.nsi")
+        match = re.search(r'!define\s+MyAppVersion\s+"([^"]+)"', nsi)
         if match is None or match.group(1) != version:
             errors.append(
-                "packaging/desktop/windows/solidwriting.iss MyAppVersion must be " + version
+                "packaging/desktop/windows/solidwriting.nsi MyAppVersion must be " + version
             )
-        if (root / "packaging/desktop/solidwriting.iss").exists():
-            errors.append("duplicate root packaging/desktop/solidwriting.iss must be removed")
     except ValueError as exc:
         errors.append(str(exc))
 
@@ -134,9 +142,36 @@ def check_repository(root: Path = REPO_ROOT, tag: str | None = None) -> list[str
 
     try:
         appimage = _text(root, "packaging/desktop/linux/AppImageBuilder.yml")
-        match = re.search(r"^\s+version:\s*(\S+)\s*$", appimage, re.MULTILINE)
+        appdir_part = appimage.split("\nAppDir:\n", 1)[-1].split("\nAppImage:\n", 1)[0]
+        appimage_part = appimage.split("\nAppImage:\n", 1)[-1]
+        match = re.search(r"^\s+version:\s*(\S+)\s*$", appdir_part, re.MULTILINE)
         if match is None or match.group(1).strip("'\"") != version:
-            errors.append("AppImageBuilder.yml version must be " + version)
+            errors.append("AppImageBuilder.yml AppDir.app_info.version must be " + version)
+        expected_file = f"SolidWriting-{version}-x86_64.AppImage"
+        file_match = re.search(r"^\s+file_name:\s*(\S+)\s*$", appimage_part, re.MULTILINE)
+        if file_match is None or file_match.group(1).strip("'\"") != expected_file:
+            errors.append(f"AppImageBuilder.yml file_name must be {expected_file}")
+    except ValueError as exc:
+        errors.append(str(exc))
+
+    try:
+        snap = _text(root, "packaging/desktop/linux/snapcraft.yaml")
+        snap_match = re.search(r'^version:\s*["\']?([^"\'\s]+)["\']?\s*$', snap, re.MULTILINE)
+        if snap_match is None or snap_match.group(1) != version:
+            errors.append("snapcraft.yaml version must be " + version)
+    except ValueError as exc:
+        errors.append(str(exc))
+
+    try:
+        rpm_spec = _text(root, "packaging/desktop/linux/solidwriting.spec")
+        rpm_match = re.search(
+            r"%global\s+solidwriting_version\s+(\S+)\s*\}", rpm_spec
+        )
+        if rpm_match is None or rpm_match.group(1) != version:
+            errors.append(
+                "packaging/desktop/linux/solidwriting.spec solidwriting_version must be "
+                + version
+            )
     except ValueError as exc:
         errors.append(str(exc))
 
@@ -154,7 +189,7 @@ def check_repository(root: Path = REPO_ROOT, tag: str | None = None) -> list[str
         if "VERSION" not in wheel_builder or "read_text" not in wheel_builder:
             errors.append("solidwriting-web/build_wheel.py must derive version from root VERSION")
         worker = _text(root, "solidwriting-web/worker.js")
-        if "cdn.jsdelivr.net" in worker or "https://cdn." in worker:
+        if _has_forbidden_cdn_url(worker):
             errors.append("solidwriting-web/worker.js must not use a CDN Pyodide URL")
     except ValueError as exc:
         errors.append(str(exc))
@@ -165,7 +200,7 @@ def check_repository(root: Path = REPO_ROOT, tag: str | None = None) -> list[str
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="validate packaging drift")
-    parser.add_argument("--tag", default=None, help="release tag expected as vX.Y.Z")
+    parser.add_argument("--tag", default=None, help="release tag expected as X.Y.Z")
     parser.add_argument("--build", type=int, default=0, help="Android build component (0..99)")
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     parser.add_argument("--json", action="store_true", help="print derived values as JSON")

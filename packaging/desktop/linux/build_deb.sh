@@ -73,6 +73,10 @@ mkdir -p \
   "${PKG_ROOT}/usr/share/doc/solidwriting"
 
 cp -r "${SOURCE_DIR}/." "${PKG_ROOT}/opt/solidwriting/"
+for legal in "${LEGAL_FILES[@]}"; do
+  cp "${REPO_ROOT}/${legal}" "${PKG_ROOT}/opt/solidwriting/${legal}"
+done
+cp "${QT_OFFER}" "${PKG_ROOT}/opt/solidwriting/QT_LGPL_SOURCE_OFFER.md"
 ln -sf /opt/solidwriting/SolidWriting "${PKG_ROOT}/usr/local/bin/solidwriting"
 cp "${REPO_ROOT}/packaging/desktop/linux/io.github.berkaygediz.solidwriting.desktop" \
   "${PKG_ROOT}/usr/share/applications/"
@@ -122,3 +126,7 @@ EOF
 chmod 0755 "${PKG_ROOT}/DEBIAN/postinst" "${PKG_ROOT}/DEBIAN/prerm"
 
 dpkg-deb --build "${PKG_ROOT}" "${REPO_ROOT}/dist/solidwriting_${VERSION}_amd64.deb"
+(
+  cd "${REPO_ROOT}/dist"
+  sha256sum "solidwriting_${VERSION}_amd64.deb" > "solidwriting_${VERSION}_amd64.deb.sha256"
+)

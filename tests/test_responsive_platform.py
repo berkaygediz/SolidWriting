@@ -18,6 +18,7 @@ from solidwriting.ui.platform_profile import (
     DESKTOP_PROFILE,
     HYBRID_LAPTOP_PROFILE,
     _classify_pointing_device,
+    _detect_input_environment,
     detect_platform_profile,
 )
 from solidwriting.ui.responsive import classify_viewport
@@ -175,6 +176,59 @@ def test_linux_touchpad_finger_pointer_stays_desktop_fine_pointer() -> None:
     assert linux_desktop.platform == "desktop"
     assert linux_desktop.is_mobile is False
     assert linux_desktop.input_mode == "mouse"
+
+
+def test_detect_input_environment_touchpad_hybrid_and_touchscreen(
+    qapp: QApplication, monkeypatch: Any
+) -> None:
+    del qapp
+    from PySide6.QtGui import QPointingDevice
+
+    class _FakeDevice:
+        def __init__(self, dev_type: object, ptr_type: object) -> None:
+            self._dev_type = dev_type
+            self._ptr_type = ptr_type
+
+        def type(self) -> object:
+            return self._dev_type
+
+        def pointerType(self) -> object:
+            return self._ptr_type
+
+        def hasCapability(self, _cap: object) -> bool:
+            return False
+
+    touchpad = _FakeDevice(
+        QPointingDevice.DeviceType.TouchPad,
+        QPointingDevice.PointerType.Finger,
+    )
+    touchscreen = _FakeDevice(
+        QPointingDevice.DeviceType.TouchScreen,
+        QPointingDevice.PointerType.Finger,
+    )
+
+    # Touchpad-only Linux laptop stays desktop fine pointer without touch_available.
+    monkeypatch.setattr(QPointingDevice, "devices", staticmethod(lambda: [touchpad]))
+    monkeypatch.setattr(
+        QPointingDevice, "primaryPointingDevice", staticmethod(lambda: touchpad)
+    )
+    assert _detect_input_environment() == ("fine", True, False)
+
+    # Hybrid laptop with TouchScreen reported first stays desktop primary.
+    monkeypatch.setattr(
+        QPointingDevice, "devices", staticmethod(lambda: [touchscreen, touchpad])
+    )
+    monkeypatch.setattr(
+        QPointingDevice, "primaryPointingDevice", staticmethod(lambda: touchscreen)
+    )
+    assert _detect_input_environment() == ("fine", True, True)
+
+    # Pure touchscreen tablet without mouse or touchpad stays mobile touch.
+    monkeypatch.setattr(QPointingDevice, "devices", staticmethod(lambda: [touchscreen]))
+    monkeypatch.setattr(
+        QPointingDevice, "primaryPointingDevice", staticmethod(lambda: touchscreen)
+    )
+    assert _detect_input_environment() == ("coarse", False, True)
 
 
 def test_desktop_narrow_and_landscape_stay_desktop_platform() -> None:

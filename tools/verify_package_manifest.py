@@ -270,30 +270,30 @@ def verify_windows(
                 f"{name}: expected PNG {expected[0]}x{expected[1]}, got {size}",
             )
 
-    iss = manifest.parent / "solidwriting.iss"
-    report.check(iss.is_file(), f"missing {iss}")
-    if iss.is_file():
-        text = iss.read_text(encoding="utf-8")
+    nsi = manifest.parent / "solidwriting.nsi"
+    report.check(nsi.is_file(), f"missing {nsi}")
+    if nsi.is_file():
+        text = nsi.read_text(encoding="utf-8")
         configured_signtool = any(
-            line.strip().startswith("SignTool")
+            "signtool" in line.lower()
             for line in text.splitlines()
-            if not line.lstrip().startswith(";") and not line.lstrip().startswith("#")
+            if not line.lstrip().startswith(";")
         )
         report.check(
             not configured_signtool,
-            "solidwriting.iss must stay unsigned for the 1.0 non-Store lane",
+            "solidwriting.nsi must stay unsigned for the non-Store lane",
         )
         report.check(
-            "LicenseFile={#RepoRoot}\\LICENSE" in text,
-            "solidwriting.iss must ship LICENSE",
+            'MUI_PAGE_LICENSE "${RepoRoot}\\LICENSE"' in text,
+            "solidwriting.nsi must ship LICENSE",
         )
         report.check(
-            "InfoAfterFile={#RepoRoot}\\NOTICE" in text,
-            "solidwriting.iss must ship NOTICE",
+            'MUI_PAGE_LICENSE "${RepoRoot}\\NOTICE"' in text,
+            "solidwriting.nsi must ship NOTICE",
         )
         report.check(
-            "meshranium" in text and "assocdocs" in text,
-            "solidwriting.iss must gate protocol and file associations",
+            "SecMeshranium" in text and "SecAssocDocs" in text,
+            "solidwriting.nsi must gate protocol and file associations",
         )
 
 
@@ -398,8 +398,8 @@ def verify_android(root: Path, report: Report, apk: Path | None) -> None:
                     "APK missing SolidWriting Python payload",
                 )
                 report.check(
-                    not any(name.endswith((".pyd", ".pyd")) for name in lower),
-                    "APK must not contain Windows .pyd artifacts",
+                    not any(name.endswith((".pyd", ".dll")) for name in lower),
+                    "APK must not contain Windows .pyd/.dll artifacts",
                 )
                 # Release APK must not be signed with the publicly known debug key.
                 with zipfile.ZipFile(apk) as archive:

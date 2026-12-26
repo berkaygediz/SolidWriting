@@ -1,8 +1,8 @@
 # Deployment
 
 SolidWriting keeps a single source of version truth in `VERSION`, checked by
-`tools/check_version.py`. The technical version is `2.1.0`; derived values are
-the tag `v2.1.0`, MSIX version `2.1.0.0`, and Android version code `2010000`.
+`tools/check_version.py`. The technical version is `2.1.1`; derived values are
+the tag `2.1.1`, MSIX version `2.1.1.0`, and Android version code `2010100`.
 
 ## Preflight
 
@@ -24,7 +24,9 @@ artifacts.
 - `packaging/desktop/windows/build_msix.py` invokes MakeAppx and checks the
   resulting block map.
 - `packaging/desktop/windows/solidwriting.spec` builds the PyInstaller bundle.
-- `build_release.py` and the Inno Setup script produce installer artifacts.
+- `packaging/desktop/windows/build_portable_zip.py` creates the portable ZIP.
+- `packaging/desktop/windows/build_nsis.py` compiles `solidwriting.nsi` with
+  NSIS (zlib/libpng license) to produce the unsigned Windows setup executable.
 - Store identity values come only from environment variables at release time;
   no private identity is committed.
 
@@ -45,7 +47,7 @@ PDF export, the native PDF module directory. The application ID is
 
 ## GitHub Actions release settings
 
-The release workflow runs on `v*.*.*` tag pushes and on manual dispatch with a
+The release workflow runs on `X.Y.Z` tag pushes and on manual dispatch with a
 `tag` input. Configure optional release jobs in
 `Settings > Secrets and variables > Actions`.
 
@@ -56,7 +58,7 @@ The release workflow runs on `v*.*.*` tag pushes and on manual dispatch with a
 - `ENABLE_ANDROID_RELEASE`: set to `true` to run the Android debug APK job
   (debug-signed, no signing secrets required).
 - `REQUIRE_SIGNED_TAG`: set to `true` only when the release tag is GPG-signed.
-  Leave it unset or `false` for unsigned annotated tags such as `v2.1.0`.
+  Leave it unset or `false` for unsigned annotated tags such as `2.1.1`.
 
 ### Secrets
 
@@ -66,7 +68,7 @@ The release workflow runs on `v*.*.*` tag pushes and on manual dispatch with a
   `SOLIDWRITING_STORE_PUBLISHER`,
   `SOLIDWRITING_STORE_PUBLISHER_DISPLAY_NAME`, `SOLIDWRITING_STORE_PFN`, and
   `SOLIDWRITING_STORE_ID`. When all five are absent, the Windows job skips the
-  unsigned MSIX and still builds the portable ZIP and Inno Setup installer.
+  unsigned MSIX and still builds the portable ZIP and NSIS setup installer.
   Partial identity values fail with a clear error.
 - macOS signing and notarization: `MACOS_SIGN_IDENTITY`,
   `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID`, and
@@ -80,7 +82,7 @@ The `release`, `cloudflare-production`, and `microsoft-store` environments can
 require manual approval before artifacts are published or uploaded.
 
 To rerun the release for an existing tag, open `Actions > Release > Run
-workflow`, select `main`, and enter `v2.1.0` as the `tag` input. Pushing a new
+workflow`, select `main`, and enter `2.1.1` as the `tag` input. Pushing a new
 tag also starts the workflow.
 
 ## Release checklist

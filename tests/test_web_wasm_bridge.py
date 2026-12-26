@@ -36,6 +36,7 @@ from solidwriting.model.document import (
     ShapeFillSolid,
     ShapeStrokeSolid,
 )
+from tools.check_version import _has_forbidden_cdn_url
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WEB_ROOT = REPO_ROOT / "solidwriting-web"
@@ -119,16 +120,16 @@ def test_web_wheel_metadata_python312_exception_and_contents(
 ) -> None:
     build_wheel, whl = built_web_wheel
     assert whl.is_file()
-    assert whl.name == "solidwriting_web-2.1.0-py3-none-any.whl"
+    assert whl.name == "solidwriting_web-2.1.1-py3-none-any.whl"
     assert build_wheel.PYODIDE_VERSION == "314.0.8"
     assert build_wheel.PYODIDE_PYTHON_VERSION == "3.14.2"
     assert build_wheel.MIN_PYTHON_VERSION == "3.14"
 
     with zipfile.ZipFile(whl, "r") as zf:
         names = set(zf.namelist())
-        metadata = zf.read("solidwriting_web-2.1.0.dist-info/METADATA").decode("utf-8")
+        metadata = zf.read("solidwriting_web-2.1.1.dist-info/METADATA").decode("utf-8")
         assert "Name: solidwriting-web" in metadata
-        assert "Version: 2.1.0" in metadata
+        assert "Version: 2.1.1" in metadata
         assert "Requires-Python: >=3.14" in metadata
         assert "Requires-Python: >=3.12" not in metadata
         assert "Provides-Extra: pdf" in metadata
@@ -146,8 +147,8 @@ def test_web_wheel_metadata_python312_exception_and_contents(
             "COPYING.LESSER",
             "LICENSE.PYTHON",
         ):
-            assert f"License-File: solidwriting_web-2.1.0.dist-info/licenses/{legal}" in metadata
-            assert f"solidwriting_web-2.1.0.dist-info/licenses/{legal}" in names
+            assert f"License-File: solidwriting_web-2.1.1.dist-info/licenses/{legal}" in metadata
+            assert f"solidwriting_web-2.1.1.dist-info/licenses/{legal}" in names
         assert "solidwriting/__init__.py" in names
         assert "solidwriting/resources.py" in names
         assert "solidwriting/diagnostics.py" in names
@@ -577,7 +578,7 @@ def test_web_static_csp_sri_worker_manifest_and_pdf_ui_contract() -> None:
     assert "src/renderer.js" in index_text and "src/app.js" in index_text
     assert "src/styles.css" in index_text
     assert not any(
-        "https://cdn" in text or "cdn.jsdelivr.net" in text
+        _has_forbidden_cdn_url(text)
         for text in (index_text, worker_text, app_text, renderer_text)
     )
 

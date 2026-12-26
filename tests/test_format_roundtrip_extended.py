@@ -237,8 +237,7 @@ def test_a17a_ext_markdown_safe_links_and_autolink_rejection() -> None:
     doc = run_markdown_import(source.encode("utf-8"))
     paragraph = _paragraphs(doc)[0]
     links = [run.style.link for run in paragraph.runs if run.style.link]
-    assert "https://example.com" in links
-    assert "mailto:user@example.com" in links
+    assert set(links) == {"https://example.com", "mailto:user@example.com"}
     assert all("javascript:" not in (link or "") for link in links)
     exported = export_markdown(doc)
     assert b"javascript:alert(1))" not in exported

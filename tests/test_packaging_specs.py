@@ -30,7 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def test_desktop_packaging_specs_parse_and_declare_associations() -> None:
     root_version = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    assert root_version == "2.1.0"
+    assert root_version == "2.1.1"
     app_id = "io.github.berkaygediz.solidwriting"
     version = root_version
 
@@ -42,19 +42,18 @@ def test_desktop_packaging_specs_parse_and_declare_associations() -> None:
     assert (REPO_ROOT / "solidwriting" / "assets" / "icon.png").is_file()
     ET.fromstring(svg_path.read_text(encoding="utf-8"))
 
-    # Canonical Windows Inno Setup script (root duplicate removed) & MSIX manifest
-    iss_path = REPO_ROOT / "packaging" / "desktop" / "windows" / "solidwriting.iss"
-    assert iss_path.is_file()
-    assert not (REPO_ROOT / "packaging" / "desktop" / "solidwriting.iss").exists()
-    iss_text = iss_path.read_text(encoding="utf-8")
+    # Canonical Windows NSIS installer script & MSIX manifest
+    nsi_path = REPO_ROOT / "packaging" / "desktop" / "windows" / "solidwriting.nsi"
+    assert nsi_path.is_file()
+    nsi_text = nsi_path.read_text(encoding="utf-8")
     for ext in (".docx", ".doc", ".docm", ".odt", ".ott", ".fodt", ".rtf", ".md", ".html"):
-        assert ext in iss_text
-    assert "meshranium" in iss_text
-    assert f'#define MyAppVersion "{version}"' in iss_text
-    assert "LicenseFile=" in iss_text and "LICENSE" in iss_text
-    assert "ArchitecturesAllowed=x64compatible" in iss_text
-    assert "SignTool=" not in iss_text
-    assert '#define MyAppPublisher "Berkay Gediz"' in iss_text
+        assert ext in nsi_text
+    assert "meshranium" in nsi_text
+    assert f'!define MyAppVersion "{version}"' in nsi_text
+    assert 'MUI_PAGE_LICENSE "${RepoRoot}\\LICENSE"' in nsi_text
+    assert "RunningX64" in nsi_text
+    assert "SignTool" not in nsi_text
+    assert '!define MyAppPublisher "Berkay Gediz"' in nsi_text
 
     appx_path = REPO_ROOT / "packaging" / "desktop" / "windows" / "AppxManifest.xml"
     appx_root = ET.fromstring(appx_path.read_text(encoding="utf-8"))

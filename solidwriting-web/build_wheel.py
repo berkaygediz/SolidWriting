@@ -2,14 +2,13 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Build a deterministic pure-Python core wheel for browser Pyodide/WASM.
 
-The artifact is built as the separate ``solidwriting-web`` wheel
-(decision /) and is self-hosted on the site. Its version is derived from
-the root ``VERSION`` file (); native extensions and development files are
-excluded and the six root legal files are staged in dist-info/licenses.
+The artifact is built as the separate ``solidwriting-web`` wheel and is
+self-hosted on the site. Its version is derived from the root ``VERSION``
+file; native extensions and development files are excluded and the six root
+legal files are staged in dist-info/licenses.
 
-The metadata declares ``Requires-Python: >=3.14``; the latest stable Pyodide
-release (314.0.8) ships CPython 3.14.2, matching the shared desktop Python 3.14
-line () and keeping the web runtime current per .
+The metadata declares ``Requires-Python: >=3.14``; Pyodide 314.0.8 ships
+CPython 3.14.2, matching the shared desktop Python 3.14 runtime line.
 """
 
 from __future__ import annotations
