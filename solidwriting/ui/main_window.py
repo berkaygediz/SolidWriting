@@ -8876,11 +8876,29 @@ The print pipeline IS the PDF export - a real
         else:
             target = Path(other_path)
 
-        try:
-            loaded = load_document_bytes(target.read_bytes(), target.name, password=password)
-        except Exception as exc:  # noqa: BLE001
-            self.flash_status(f'Could not compare "{target.name}": {exc}')
-            return None
+        raw_bytes = target.read_bytes()
+        current_password = password
+        loaded: Any = None
+        while True:
+            try:
+                loaded = load_document_bytes(
+                    raw_bytes, target.name, password=current_password
+                )
+                break
+            except Exception as exc:  # noqa: BLE001
+                if self._can_retry_with_password(exc):
+                    entered = self.prompt_document_password(
+                        target.name, retry=current_password is not None
+                    )
+                    if entered is None:
+                        self.flash_status(
+                            f'Comparison with "{target.name}" cancelled (password required).'
+                        )
+                        return None
+                    current_password = entered
+                    continue
+                self.flash_status(f'Could not compare "{target.name}": {exc}')
+                return None
 
         base_doc = self.runtime.doc
         diff = diff_documents(base_doc, loaded.doc)
@@ -8893,12 +8911,34 @@ The print pipeline IS the PDF export - a real
             self.set_review_open(True)
             self.flash_status(f'Opened comparison with "{target.name}" as Track Changes.')
 
+        def _save_tracked() -> None:
+            from solidwriting.formats.export_pipeline import run_export
+
+            suggested = f"{self.doc_base_name()}_compared.docx"
+            out_path, _ = QFileDialog.getSaveFileName(
+                self.window,
+                "Save Track Changes DOCX",
+                suggested,
+                "Word Document (*.docx)",
+            )
+            if not out_path:
+                return
+            tracked_doc, _review = build_tracked_changes_document(base_doc, loaded.doc)
+            images = {
+                **registered_images(),
+                **{m.src: m.bytes for m in (getattr(loaded, "media", ()) or ())},
+            }
+            exported = run_export(tracked_doc, "docx", images=images)
+            Path(out_path).write_bytes(exported.bytes)
+            self.flash_status(f'Saved Track Changes comparison to "{Path(out_path).name}".')
+
         return show_compare_dialog(
             CompareDialogOptions(
                 base_label=self.doc_base_name(),
                 revised_label=target.name,
                 diff=diff,
                 on_open_tracked=_open_tracked,
+                on_save_tracked=_save_tracked,
                 theme=self.theme_name,
             )
         )

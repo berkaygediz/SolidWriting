@@ -360,3 +360,58 @@ def test_web_bridge_encrypted_docx_and_odt_password_flow() -> None:
 
     opened_odt = json.loads(bridge.open_bytes("secret.odt", enc_odt, password="Odt-Parola-2026!"))
     assert "Gizli Türkçe içerik" in json.dumps(opened_odt, ensure_ascii=False)
+
+
+def test_web_pwa_worker_wheel_version_sync_and_encrypted_export(tmp_path: Path) -> None:
+    from unified_libs.ooxml_crypto import is_encrypted_odt, is_encrypted_ooxml
+
+    from tools.check_version import check_repository
+
+    assert check_repository(REPO_ROOT) == []
+
+    # Copy minimal version-checked tree and verify worker.js wheel drift is caught.
+    repo = tmp_path / "repo"
+    for rel in (
+        "VERSION",
+        "pyproject.toml",
+        "setup.py",
+        "packaging/desktop/windows/AppxManifest.xml",
+        "packaging/desktop/windows/solidwriting.nsi",
+        "packaging/desktop/macos/Info.plist",
+        "packaging/desktop/linux/build_deb.sh",
+        "packaging/desktop/linux/AppImageBuilder.yml",
+        "packaging/desktop/linux/snapcraft.yaml",
+        "packaging/desktop/linux/solidwriting.spec",
+        "packaging/desktop/linux/io.github.berkaygediz.solidwriting.metainfo.xml",
+        "solidwriting-web/build_wheel.py",
+        "solidwriting-web/worker.js",
+    ):
+        dst = repo / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO_ROOT / rel, dst)
+
+    worker_copy = repo / "solidwriting-web/worker.js"
+    worker_copy.write_text(
+        worker_copy.read_text(encoding="utf-8").replace("2.1.1", "2.1.0"),
+        encoding="utf-8",
+    )
+    errors = check_repository(repo)
+    assert any("EXPECTED_WHEEL_BASENAME" in err for err in errors)
+
+    # Verify bridge.export_bytes encrypts DOCX/ODT and rejects unsupported formats.
+    bridge = _load_module("solidwriting_web_bridge_export_enc", WEB_ROOT / "bridge.py")
+    doc = DocumentBuilder.create().paragraph("Web şifreli kaydetme: ğüşıöç").build()
+    bridge.open_bytes("plain.docx", write_docx(doc).bytes)
+
+    enc_docx = bridge.export_bytes("docx", password="WebExport-2026!")
+    assert is_encrypted_ooxml(enc_docx)
+    reopened_docx = json.loads(bridge.open_bytes("enc.docx", enc_docx, password="WebExport-2026!"))
+    assert "Web şifreli kaydetme" in json.dumps(reopened_docx, ensure_ascii=False)
+
+    enc_odt = bridge.export_bytes("odt", password="WebOdt-2026!")
+    assert is_encrypted_odt(enc_odt)
+    reopened_odt = json.loads(bridge.open_bytes("enc.odt", enc_odt, password="WebOdt-2026!"))
+    assert "Web şifreli kaydetme" in json.dumps(reopened_odt, ensure_ascii=False)
+
+    with pytest.raises(bridge.WebExportError, match="Password encryption"):
+        bridge.export_bytes("txt", password="nope")

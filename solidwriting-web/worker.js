@@ -18,7 +18,7 @@
  *   new {template}                     -> layout
  *   edit {action, value}               -> layout (copy/cut include clipboard)
  *   replace {all?, query, replace}     -> layout
- *   export {fmt}                       -> export {bytes, metadata?}
+ *   export {fmt, password?}            -> export {bytes, metadata?}
  *   templates                          -> templates {templates}
  *   capabilities                       -> capabilities
  *   metadata / styles                  -> metadata / styles
@@ -28,7 +28,7 @@ const PYODIDE_BASE = "./vendor/pyodide/";
 const ASSET_MANIFEST_PATH = "./asset-manifest.json";
 const ASSET_MANIFEST_SHA256 = "__ASSET_MANIFEST_SHA256__";
 const EXPECTED_PYODIDE_VERSION = "314.0.8";
-const EXPECTED_WHEEL_BASENAME = "solidwriting_web-2.1.0-py3-none-any.whl";
+const EXPECTED_WHEEL_BASENAME = "solidwriting_web-2.1.1-py3-none-any.whl";
 
 let pyodide = null;
 let booted = false;
@@ -438,7 +438,11 @@ async function handleMessage(msg) {
       const fmt = String(msg.fmt || msg.format || "");
       try {
         pyodide.globals.set("_out_fmt", fmt);
-        const outProxy = pyodide.runPython("export_bytes(_out_fmt)");
+        pyodide.globals.set(
+          "_out_password",
+          typeof msg.password === "string" && msg.password.length > 0 ? msg.password : null,
+        );
+        const outProxy = pyodide.runPython("export_bytes(_out_fmt, _out_password)");
         let bytes;
         try {
           const converted = outProxy.toJs({ create_proxies: false });

@@ -31,6 +31,7 @@ class CompareDialogOptions:
     revised_label: str
     diff: DocumentDiff
     on_open_tracked: Callable[[], None] | None = None
+    on_save_tracked: Callable[[], None] | None = None
     on_close: Callable[[], None] | None = None
     theme: ThemeName = "light"
 
@@ -76,6 +77,16 @@ def show_compare_dialog(opts: CompareDialogOptions) -> CompareDialogHandle:
     close_btn.clicked.connect(shell.close)
     shell.foot_layout.addStretch(1)
     shell.foot_layout.addWidget(close_btn)
+
+    if opts.on_save_tracked is not None and not opts.diff.identical:
+        save_btn = QPushButton("Save Track Changes DOCX\u2026")
+
+        def _save() -> None:
+            assert opts.on_save_tracked is not None
+            opts.on_save_tracked()
+
+        save_btn.clicked.connect(_save)
+        shell.foot_layout.addWidget(save_btn)
 
     if opts.on_open_tracked is not None and not opts.diff.identical:
         open_btn = QPushButton("Open with Track Changes")
