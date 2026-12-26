@@ -2,19 +2,20 @@
 
 This file lists third-party components that SolidWriting depends on or
 bundles, together with their licenses. It is part of the project's
-provenance documentation; see `the project license and notice files` for how each component
+provenance documentation; see the project license and notice files for how each component
 is incorporated and what its distribution implications are.
 
 Nothing in this file grants rights beyond those granted by each component's
 own license. SolidWriting's own license is in `LICENSE`.
 
 Installed by extras:
-- `gui` (PySide6 desktop shell): `PySide6-Essentials>=6.12.1` (platform-resolved; locked to 6.12.0).
-- `pdf` (PDF export stack): `reportlab>=5.1.3` (locked to 5.1.0),
-  `fontTools>=4.69.1` (locked to 4.68.0), `Pillow` (pulled in by reportlab; locked to 13.0.0),
-  `uharfbuzz>=0.57.0` (locked to 0.57.0), and `charset-normalizer` (pulled in by reportlab; locked to 3.5.2).
-- Core package: `unified-libs[all]` 2.1.0 or newer, a standard-library-only runtime
+- `gui` (PySide6 desktop shell): `PySide6-Essentials>=6.12.1` and `fontTools>=4.69.1`.
+- `pdf` (PDF export stack): `reportlab>=5.1.3`, `Pillow>=13.0.0`
+  (pulled in by reportlab), `fontTools>=4.69.1`, `uharfbuzz>=0.57.0`, and
+  `charset-normalizer>=3.5.3` (pulled in by reportlab).
+- Core package: `unified-libs[all]>=2.1.1`, a standard-library-only runtime
   dependency maintained in the sibling `unified-libs` repository.
+- Windows setup installer: NSIS (zlib/libpng license, no commercial restrictions).
 - Native Windows artifacts additionally include Python's runtime components, OpenSSL,
   `libffi`, and Microsoft VC++/UCRT forwarders that are linked into the selected
   interpreter and PySide6 build. The notices below cover those components.

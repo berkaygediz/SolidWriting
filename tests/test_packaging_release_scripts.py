@@ -420,103 +420,81 @@ def test_packaging_release_msix_blockmap_accepts_compressed_or_missing_block_siz
         build_msix._validate_block_map(data, {"file.bin": payload})
 
 
-def test_packaging_release_inno_version_check_and_compile_invocation(tmp_path: Path) -> None:
-    build_inno = _load_script(
-        "build_inno_test_target",
-        "packaging/desktop/windows/build_inno.py",
+def test_packaging_release_nsis_version_check_and_compile_invocation(tmp_path: Path) -> None:
+    build_nsis = _load_script(
+        "build_nsis_test_target",
+        "packaging/desktop/windows/build_nsis.py",
     )
-    assert build_inno.parse_iscc_version(
-        "Inno Setup Command-Line Compiler 7.1.1 (7.1.1)"
-    ) == (7, 1, 1, 0)
-    assert build_inno.parse_iscc_version("7.1.1\n") == (7, 1, 1, 0)
-    assert build_inno.parse_iscc_version("Inno Setup 6.7.4") == (6, 7, 4, 0)
-    assert build_inno.parse_iscc_version("7.2.0-preview-1\n") == (7, 2, 0, 0)
-    assert build_inno.parse_iscc_version(
-        "Inno Setup Command-Line Compiler 7.2.0-preview-1"
-    ) == (7, 2, 0, 0)
-    assert build_inno.parse_iscc_version(
-        'Usage: ISCC.exe [options] script.iss -f"MyProgram-1.0"'
-    ) is None
-    assert build_inno.parse_iscc_version("not a version") is None
+    assert build_nsis.parse_makensis_version("v3.10\n") == (3, 10, 0, 0)
+    assert build_nsis.parse_makensis_version("v3.11-1\n") == (3, 11, 0, 0)
+    assert build_nsis.parse_makensis_version("3.09") == (3, 9, 0, 0)
+    assert build_nsis.parse_makensis_version("MakeNSIS v3.10") == (3, 10, 0, 0)
+    assert build_nsis.parse_makensis_version("not a version") is None
 
     repo = _make_temp_repo(tmp_path)
     bundle = _make_frozen_bundle(tmp_path, executable_name="SolidWriting.exe")
     prepare_legal_staging(repo, bundle)
-    iscc = tmp_path / "ISCC.exe"
-    iscc.write_bytes(b"MZ")
+    makensis = tmp_path / "makensis.exe"
+    makensis.write_bytes(b"MZ")
     dist = tmp_path / "dist"
-    iversion = tmp_path / "iver"
-    iversion.mkdir()
 
     version_runner = Runner(
-        lambda command, kwargs: subprocess.CompletedProcess(
-            command, 0, "Inno Setup Command-Line Compiler 7.1.1\n", ""
-        )
+        lambda command, kwargs: subprocess.CompletedProcess(command, 0, "v3.10\n", "")
     )
-    assert build_inno.verify_iscc_version(iscc, runner=version_runner) == (7, 1, 1, 0)
-    preview_runner = Runner(
-        lambda command, kwargs: subprocess.CompletedProcess(
-            command, 0, "7.2.0-preview-1\n", ""
-        )
+    assert build_nsis.verify_makensis_version(makensis, runner=version_runner) == (
+        3,
+        10,
+        0,
+        0,
     )
-    assert build_inno.verify_iscc_version(iscc, runner=preview_runner) == (7, 2, 0, 0)
     old_runner = Runner(
-        lambda command, kwargs: subprocess.CompletedProcess(
-            command, 0, "Inno Setup Command-Line Compiler 6.7.4.0\n", ""
-        )
+        lambda command, kwargs: subprocess.CompletedProcess(command, 0, "v2.51\n", "")
     )
-    with pytest.raises(PackagingError, match="older than required 7.1.1"):
-        build_inno.verify_iscc_version(iscc, runner=old_runner)
+    with pytest.raises(PackagingError, match="older than required 3.0"):
+        build_nsis.verify_makensis_version(makensis, runner=old_runner)
 
     def compile_handler(command: list[str], kwargs: dict[str, Any]) -> Any:
-        if "--version" in command or "/?" in command or len(command) == 1:
-            return subprocess.CompletedProcess(command, 0, "7.1.1\n", "")
+        if "-VERSION" in command or "/VERSION" in command:
+            return subprocess.CompletedProcess(command, 0, "v3.10\n", "")
         output = dist / f"SolidWriting-Setup-{VERSION}.exe"
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(b"MZ" + b"\0" * 16)
         return subprocess.CompletedProcess(command, 0, "compiled", "")
 
     runner = Runner(compile_handler)
-    built = build_inno.compile_inno(
+    built = build_nsis.compile_nsis(
         repo_root=repo,
         bundle=bundle,
         dist_dir=dist,
-        iscc=iscc,
+        makensis=makensis,
         runner=runner,
         version=VERSION,
     )
     assert built == dist / f"SolidWriting-Setup-{VERSION}.exe"
+    assert built.with_name(built.name + ".sha256").is_file()
     compile_command = runner.calls[-1][0]
-    assert compile_command[0] == str(iscc)
+    assert compile_command[0] == str(makensis)
     assert f"/DMyAppVersion={VERSION}" in compile_command
-    assert f"/O{dist.resolve()}" in compile_command
     assert f"/DBundleDir={bundle.resolve()}" in compile_command
-    assert compile_command[-1].endswith("solidwriting.iss")
-    iss_text = (
-        repo / "packaging/desktop/windows/solidwriting.iss"
-    ).read_text(encoding="utf-8")
-    assert "#define BundleDir" in iss_text
-    assert 'Source: "{#BundleDir}\\*"' in iss_text
-    assert "OutputDir={#RepoRoot}\\dist" in (
-        repo / "packaging/desktop/windows/solidwriting.iss"
-    ).read_text(encoding="utf-8")
+    assert f"/DOutDir={dist.resolve()}" in compile_command
+    assert compile_command[-1].endswith("solidwriting.nsi")
 
-    with pytest.raises(PackagingError, match="ISCC executable not found"):
-        build_inno.compile_inno(
+    with pytest.raises(PackagingError, match="makensis executable not found"):
+        build_nsis.compile_nsis(
             repo_root=repo,
             bundle=bundle,
-            iscc=tmp_path / "missing-ISCC.exe",
+            makensis=tmp_path / "missing-makensis.exe",
             runner=runner,
         )
     with pytest.raises(PackagingError, match="did not create expected installer"):
         failing_runner = Runner(
             lambda command, kwargs: subprocess.CompletedProcess(command, 0, "", "")
         )
-        build_inno.compile_inno(
+        build_nsis.compile_nsis(
             repo_root=repo,
             bundle=bundle,
             dist_dir=tmp_path / "empty-dist",
-            iscc=iscc,
+            makensis=makensis,
             runner=failing_runner,
             verify_version=False,
         )
@@ -818,6 +796,8 @@ def test_packaging_release_linux_manifests_and_macos_script_contract() -> None:
     assert "/usr/share/doc/solidwriting" in spec
     snap = (linux / "snapcraft.yaml").read_text(encoding="utf-8")
     assert "name: solidwriting" in snap and "confinement: strict" in snap
+    for plug in ("desktop", "desktop-legacy", "x11", "wayland", "opengl"):
+        assert f"- {plug}" in snap
     flatpak = (linux / "io.github.berkaygediz.solidwriting.yml").read_text(encoding="utf-8")
     assert "app-id: io.github.berkaygediz.solidwriting" in flatpak
     assert "/app/share/icons/hicolor/512x512/apps/io.github.berkaygediz.solidwriting.png" in flatpak

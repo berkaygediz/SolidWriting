@@ -45,7 +45,7 @@ def test_release_contract_msix_manifest_schema_and_gate_fields() -> None:
     assert identity.attrib == {
         "Name": PLACEHOLDER_VALUES["identity_name"],
         "Publisher": PLACEHOLDER_VALUES["publisher"],
-        "Version": "2.1.0.0",
+        "Version": "2.1.1.0",
         "ProcessorArchitecture": "x64",
     }
     assert root.findtext("f:Properties/f:DisplayName", namespaces=ns) == "SolidWriting"
@@ -109,35 +109,25 @@ def test_release_contract_msix_manifest_schema_and_gate_fields() -> None:
 
 
 def test_release_contract_installer_specs_single_canonical_and_gated() -> None:
-    root_iss = REPO_ROOT / "packaging/desktop/solidwriting.iss"
-    assert not root_iss.exists()
-    iss_path = REPO_ROOT / "packaging/desktop/windows/solidwriting.iss"
-    text = iss_path.read_text(encoding="utf-8")
-    assert '#define MyAppVersion "2.1.0"' in text
-    assert '#define MyAppPublisher "Berkay Gediz"' in text
-    assert "LicenseFile={#RepoRoot}\\LICENSE" in text
-    assert "InfoAfterFile={#RepoRoot}\\NOTICE" in text
-    assert "ArchitecturesAllowed=x64compatible" in text
-    assert "ArchitecturesInstallIn64BitMode=x64compatible" in text
-    assert "CloseApplications=yes" in text
-    assert "RestartApplications=no" in text
-    assert "UninstallDisplayName=" in text
-    assert "AppSupportURL=https://github.com/berkaygediz/solidwriting/issues" in text
-    assert "VersionInfoVersion={#MyAppVersion}.0" in text
+    nsi_path = REPO_ROOT / "packaging/desktop/windows/solidwriting.nsi"
+    assert nsi_path.is_file()
+    text = nsi_path.read_text(encoding="utf-8")
+    assert '!define MyAppVersion "2.1.1"' in text
+    assert '!define MyAppPublisher "Berkay Gediz"' in text
+    assert 'MUI_PAGE_LICENSE "${RepoRoot}\\LICENSE"' in text
+    assert 'MUI_PAGE_LICENSE "${RepoRoot}\\NOTICE"' in text
+    assert "RequestExecutionLevel user" in text
+    assert "RunningX64" in text
+    assert 'VIProductVersion "${MyAppVersion}.0"' in text
     assert "Copyright 2026 Berkay Gediz and SolidWriting contributors" in text
-    assert "SignTool=" not in text
+    assert "SignTool" not in text
     assert "unsigned" in text.lower()
+    assert "zlib/libpng" in text.lower()
 
     for ext in (".docx", ".doc", ".docm", ".odt", ".ott", ".fodt", ".rtf", ".md", ".html"):
-        assert f'Subkey: "Software\\Classes\\{ext}\\OpenWithProgids"' in text
-    registry_lines = [
-        line for line in text.splitlines() if line.startswith("Root: HKCU;")
-    ]
-    assert registry_lines
-    for line in registry_lines:
-        assert "Tasks: assocdocs" in line or "Tasks: meshranium" in line
-    assert "Tasks: meshranium" in text
-    assert "Flags: unchecked" in text
+        assert f'Software\\Classes\\{ext}\\OpenWithProgids' in text
+    assert "SecAssocDocs" in text
+    assert "Section /o" in text and "SecMeshranium" in text
 
     spec = (REPO_ROOT / "packaging/desktop/windows/solidwriting.spec").read_text(
         encoding="utf-8"
@@ -309,14 +299,14 @@ def test_release_contract_packaging_icon_paths_exist_and_resolve() -> None:
         assert (root / rel).is_file(), rel
     assert (root / "branding/icon.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
 
-    iss_path = root / "packaging/desktop/windows/solidwriting.iss"
-    iss_text = iss_path.read_text(encoding="utf-8")
-    match = re.search(r"^SetupIconFile=(.+)$", iss_text, re.MULTILINE)
+    nsi_path = root / "packaging/desktop/windows/solidwriting.nsi"
+    nsi_text = nsi_path.read_text(encoding="utf-8")
+    match = re.search(r'^!define MUI_ICON "(.+)"$', nsi_text, re.MULTILINE)
     assert match is not None
-    raw_icon = match.group(1).strip().replace("{#RepoRoot}", r"..\..\..")
-    resolved_iss_icon = (iss_path.parent / raw_icon.replace("\\", "/")).resolve()
-    assert resolved_iss_icon == (root / "branding/icon.ico").resolve()
-    assert resolved_iss_icon.is_file()
+    raw_icon = match.group(1).strip().replace("${RepoRoot}", r"..\..\..")
+    resolved_nsi_icon = (nsi_path.parent / raw_icon.replace("\\", "/")).resolve()
+    assert resolved_nsi_icon == (root / "branding/icon.ico").resolve()
+    assert resolved_nsi_icon.is_file()
 
     spec_text = (root / "packaging/desktop/windows/solidwriting.spec").read_text(
         encoding="utf-8"
@@ -423,7 +413,11 @@ def test_release_contract_ci_and_release_workflows_sanity() -> None:
     assert "solidwriting-web/build_wheel.py" in ci
     assert "cmp dist/web-a/*.whl dist/web-b/*.whl" in ci
 
-    assert '"v*.*.*"' in release
+    assert '"[0-9]*.[0-9]*.[0-9]*"' in release
+    assert '--title "${TAG}"' in release
+    assert "build_nsis.py" in release
+    assert "release-stage" in release
+    assert "! -name '*.sha256'" in release
     assert "environment: release" in release
     assert "environment: cloudflare-production" in release
     assert "environment: microsoft-store" in release

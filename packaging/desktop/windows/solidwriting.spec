@@ -4,7 +4,7 @@
 Version metadata (A26) is read from the root ``VERSION`` file. The canonical
 frozen output is ``dist/SolidWriting/SolidWriting.exe`` with the six root legal
 files, ``VERSION`` and the Qt LGPL source offer staged beside the executable;
-fonts ship as 29 TTF + 11 license files. 2.1.0 non-Store artifacts are
+fonts ship as 29 TTF + 11 license files. 2.1.1 non-Store artifacts are
 unsigned (A35).
 """
 

@@ -204,10 +204,18 @@ def build_appimage(
     if not recipe.is_file():
         raise PackagingError(f"missing AppImageBuilder recipe: {recipe}")
     recipe_text = recipe.read_text(encoding="utf-8")
-    match = re.search(r"^\s+version:\s*(\S+)\s*$", recipe_text, re.MULTILINE)
+    appdir_part = recipe_text.split("\nAppDir:\n", 1)[-1].split("\nAppImage:\n", 1)[0]
+    appimage_part = recipe_text.split("\nAppImage:\n", 1)[-1]
+    match = re.search(r"^\s+version:\s*(\S+)\s*$", appdir_part, re.MULTILINE)
     if match is None or match.group(1).strip("'\"") != version:
         raise PackagingError(
             "AppImageBuilder.yml version must match root VERSION " + version
+        )
+    expected_name = f"SolidWriting-{version}-x86_64.AppImage"
+    file_match = re.search(r"^\s+file_name:\s*(\S+)\s*$", appimage_part, re.MULTILINE)
+    if file_match is None or file_match.group(1).strip("'\"") != expected_name:
+        raise PackagingError(
+            "AppImageBuilder.yml file_name must match " + expected_name
         )
     for required in (
         "branding/icon.svg",

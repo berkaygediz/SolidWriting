@@ -1,10 +1,10 @@
 name: Release
 
 # Release flow:
-# - Tags must be signed annotated vX.Y.Z tags (owner creates the tag; CI checks
+# - Tags must be annotated X.Y.Z tags (owner creates the tag; CI checks
 #   the annotated-tag object and requires vars.REQUIRE_SIGNED_TAG == 'true'
 #   before forcing signature verification).
-# - Version comes from root VERSION and must equal vX.Y.Z.
+# - Version comes from root VERSION and must equal X.Y.Z.
 # - Publication/store uploads only run behind GitHub Environment protection
 #   (manual approval). No real secrets are committed; missing secrets stop
 #   publishing or take the documented dry guard.
@@ -13,11 +13,11 @@ name: Release
 on:
   push:
     tags:
-      - "v*.*.*"
+      - "[0-9]*.[0-9]*.[0-9]*"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Expected release tag vX.Y.Z (dry run uses current VERSION)"
+        description: "Expected release tag X.Y.Z (dry run uses current VERSION)"
         required: true
         type: string
 
@@ -84,7 +84,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.1.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install package and test dependencies
         run: |
@@ -114,34 +114,26 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.1.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install build dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[gui,pdf]" "pyinstaller==6.22.3"
 
-      - name: Install Inno Setup 7.1.1
+      - name: Ensure NSIS is installed
         shell: pwsh
         run: |
-          $url = "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe"
-          $installer = Join-Path $env:RUNNER_TEMP "innosetup-7.1.1-x64.exe"
-          Invoke-WebRequest -Uri $url -OutFile $installer
-          $expected = "8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0"
-          $actual = (Get-FileHash -Path $installer -Algorithm SHA256).Hash
-          if ($actual -ne $expected) {
-            throw "Inno Setup installer hash mismatch: $actual"
+          $makensis = Get-Command makensis -ErrorAction SilentlyContinue
+          if (-not $makensis) {
+            choco install nsis -y
           }
-          $dir = Join-Path $env:RUNNER_TEMP "Inno Setup 7"
-          $argsList = @(
-            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/CURRENTUSER",
-            "/DIR=`"$dir`""
-          )
-          $proc = Start-Process -FilePath $installer -ArgumentList $argsList -Wait -PassThru
-          if ($proc.ExitCode -ne 0) {
-            throw "Inno Setup installation failed with exit code $($proc.ExitCode)"
+          $nsisDir = "C:\Program Files (x86)\NSIS"
+          if (Test-Path $nsisDir) {
+            Add-Content -Path $env:GITHUB_PATH -Value $nsisDir
           }
-          Add-Content -Path $env:GITHUB_PATH -Value $dir
+          $nsisExe = if (Test-Path "$nsisDir\makensis.exe") { "$nsisDir\makensis.exe" } else { "makensis" }
+          & $nsisExe -VERSION
 
       - name: Build unsigned Windows artifacts
         shell: pwsh
@@ -154,7 +146,7 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean packaging/desktop/windows/solidwriting.spec
           python packaging/desktop/windows/build_portable_zip.py --bundle dist/SolidWriting
-          python packaging/desktop/windows/build_inno.py --bundle dist/SolidWriting
+          python packaging/desktop/windows/build_nsis.py --bundle dist/SolidWriting
           $storeSecrets = @(
             "SOLIDWRITING_STORE_IDENTITY_NAME",
             "SOLIDWRITING_STORE_PUBLISHER",
@@ -216,7 +208,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.1.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install build dependencies
         run: |
@@ -241,13 +233,31 @@ jobs:
             --add-data "branding/icon.png:branding" \
             --add-data "LICENSE:." --add-data "NOTICE:." --add-data "THIRD_PARTY_NOTICES.md:." \
             --add-data "COPYING:." --add-data "COPYING.LESSER:." --add-data "LICENSE.PYTHON:." \
-            --add-data "QT_LGPL_SOURCE_OFFER.md:." --add-data "VERSION:." run_solidwriting.py
+            --add-data "QT_LGPL_SOURCE_OFFER.md:." --add-data "VERSION:." \
+            --hidden-import unified_libs.xml --hidden-import unified_libs.xml.nodes \
+            --hidden-import unified_libs.cfb --hidden-import unified_libs.odttf \
+            --hidden-import unified_libs.table_formula --hidden-import unified_libs.unicode_text \
+            --hidden-import unified_libs.math --hidden-import unified_libs.math.mathml \
+            --hidden-import unified_libs.textprep --hidden-import unified_libs.hyphenation \
+            --hidden-import unified_libs.msdoc --hidden-import unified_libs.ooxml \
+            --hidden-import unified_libs.ooxml.wml --hidden-import unified_libs.opc \
+            --hidden-import unified_libs.ooxml_crypto \
+            --hidden-import solidwriting.formats.doc --hidden-import solidwriting.formats.docx \
+            --hidden-import solidwriting.formats.odt --hidden-import solidwriting.formats.rtf \
+            --hidden-import solidwriting.formats.markdown --hidden-import solidwriting.formats.html \
+            --hidden-import solidwriting.formats.pdf --hidden-import solidwriting.formats.builder \
+            --hidden-import solidwriting.formats.recalc \
+            --exclude-module pytest --exclude-module mypy --exclude-module ruff \
+            --exclude-module numpy --exclude-module PySide6.QtWebEngineCore \
+            --exclude-module PySide6.QtWebEngineWidgets \
+            run_solidwriting.py
           bash packaging/desktop/linux/build_linux_packages.sh
           test -f dist/solidwriting_*_amd64.deb
           ls -l dist/*.deb dist/*.rpm dist/*.AppImage dist/*.snap dist/*.flatpak dist/*.tar.gz
-          sha256sum \
-            dist/*.deb dist/*.rpm dist/*.AppImage dist/*.snap dist/*.flatpak dist/*.tar.gz \
-            > dist/SHA256SUMS-linux.txt
+          (
+            cd dist
+            sha256sum *.deb *.rpm *.AppImage *.snap *.flatpak *.tar.gz > SHA256SUMS-linux.txt
+          )
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v7
@@ -284,7 +294,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.1.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install build dependencies
         run: |
@@ -294,7 +304,7 @@ jobs:
       - name: Build universal DMG (signs/notarizes when gate secrets are present)
         run: |
           bash packaging/desktop/macos/build_macos_dmg.sh
-          shasum -a 256 dist/SolidWriting-*-macOS-universal.dmg > dist/SHA256SUMS-macos.txt
+          (cd dist && shasum -a 256 SolidWriting-*-macOS-universal.dmg > SHA256SUMS-macos.txt)
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v7
@@ -401,7 +411,7 @@ jobs:
           python-version: "3.14.11"
 
       - name: Clone unified-libs
-        run: git clone --depth 1 --branch v2.1.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+        run: git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
       - name: Build twice and compare
         run: |
           python solidwriting-web/build_wheel.py --output-dir dist/web-a
@@ -496,10 +506,15 @@ jobs:
       - name: Generate SHA-256 checksums
         shell: bash
         run: |
-          find release-assets -type f ! -name 'SHA256SUMS*' -print0 \
-            | sort -z \
-            | xargs -0 sha256sum > release-assets/SHA256SUMS.txt
-          cat release-assets/SHA256SUMS.txt
+          mkdir -p release-stage
+          find release-assets -type f -exec cp -f {} release-stage/ \;
+          (
+            cd release-stage
+            find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' ! -name '*.sha256' -printf '%f\n' \
+              | sort \
+              | xargs -r sha256sum > SHA256SUMS.txt
+          )
+          cat release-stage/SHA256SUMS.txt
 
       - name: Create or update GitHub Release
         env:
@@ -507,15 +522,16 @@ jobs:
           TAG: ${{ needs.verify.outputs.tag }}
         shell: bash
         run: |
-          mapfile -t files < <(find release-assets -type f | sort)
+          mapfile -t files < <(find release-stage -maxdepth 1 -type f | sort)
           if [[ ${#files[@]} -eq 0 ]]; then
             echo "error: no release artifacts downloaded" >&2
             exit 1
           fi
           if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" --title "${TAG}"
             gh release upload "${TAG}" "${files[@]}" --clobber
           else
-            gh release create "${TAG}" --title "SolidWriting ${TAG}" --generate-notes "${files[@]}"
+            gh release create "${TAG}" --title "${TAG}" --generate-notes "${files[@]}"
           fi
 
   store-upload:

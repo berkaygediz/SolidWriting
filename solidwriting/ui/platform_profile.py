@@ -333,13 +333,36 @@ def _classify_pointing_device(
     return ("unknown", True, touch_available)
 
 
+def _is_touch_screen_device(
+    device: object,
+    device_type: object,
+    pointer_type: object,
+) -> bool:
+    """Return True when ``device`` represents a direct touch surface."""
+    dev_type = getattr(device, "type", lambda: None)()
+    if dev_type == device_type.TouchScreen:  # type: ignore[attr-defined]
+        return True
+    if dev_type in (
+        device_type.Mouse,  # type: ignore[attr-defined]
+        device_type.TouchPad,  # type: ignore[attr-defined]
+    ):
+        return False
+    ptr_type = getattr(device, "pointerType", lambda: None)()
+    return ptr_type in (
+        pointer_type.Finger,  # type: ignore[attr-defined]
+        pointer_type.Palm,  # type: ignore[attr-defined]
+    )
+
+
 def _detect_input_environment() -> tuple[PointerKind, bool, bool]:
     """Detect the primary pointer/hover environment from Qt input devices.
 
     A mouse/touchpad is a fine hover pointer even on platforms where Qt omits
     the Hover capability flag; a touchscreen/finger primary pointer is coarse
-    with no hover.  Without a running Qt application the result stays neutral
-    (unknown pointer, hover assumed) so desktop callers remain desktop.
+    with no hover.  When a mouse or touchpad is present alongside a
+    touchscreen (hybrid laptop), the environment stays desktop primary with
+    ``touch_available=True``.  Without a running Qt application the result
+    stays neutral so desktop callers remain desktop.
     """
     try:
         from PySide6.QtGui import QGuiApplication, QPointingDevice
@@ -357,12 +380,15 @@ def _detect_input_environment() -> tuple[PointerKind, bool, bool]:
         device_type = QPointingDevice.DeviceType
         pointer_type = QPointingDevice.PointerType
         touch_available = any(
-            getattr(device, "type", lambda: None)() == device_type.TouchScreen
-            or getattr(device, "pointerType", lambda: None)()
-            in (pointer_type.Finger, pointer_type.Palm)
+            _is_touch_screen_device(device, device_type, pointer_type)
             for device in devices
         )
-        return _classify_pointing_device(
+        has_desktop_pointer = any(
+            getattr(device, "type", lambda: None)()
+            in (device_type.Mouse, device_type.TouchPad)
+            for device in devices
+        )
+        pointer_kind, has_hover, detected_touch = _classify_pointing_device(
             primary_type,
             primary_pointer,
             hover_capable=_has_capability(primary, "Hover"),
@@ -370,6 +396,9 @@ def _detect_input_environment() -> tuple[PointerKind, bool, bool]:
             device_type=device_type,
             pointer_type=pointer_type,
         )
+        if pointer_kind == "coarse" and has_desktop_pointer:
+            return ("fine", True, True)
+        return (pointer_kind, has_hover, detected_touch)
     except Exception:  # noqa: BLE001
         return ("unknown", True, False)
 
