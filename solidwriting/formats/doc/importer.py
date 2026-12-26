@@ -10,6 +10,7 @@ import re
 import struct
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from typing import Any, Literal, cast
 
 from unified_libs.cfb.cfb import CfbFile
 from unified_libs.msdoc.comments import (
@@ -38,14 +39,23 @@ from unified_libs.msdoc.footnotes import (
     read_plcffnd_txt,
 )
 from unified_libs.msdoc.hdd import BAND_FIELDS, LEAD_MARKERS, read_plcf_hdd, section_bands
+from unified_libs.msdoc.lists import read_plf_lfo, read_plf_lst
+from unified_libs.msdoc.officeart import (
+    OfficeArtInlineShape,
+    parse_dgg_picture_map,
+    parse_inline_officeart_shape,
+)
 from unified_libs.msdoc.pic import decode_picture
 from unified_libs.msdoc.piece import Piece, extract_range, read_pieces
 from unified_libs.msdoc.sepx import read_geometry, read_mirror_margins
 from unified_libs.msdoc.sprm import (
     SPRM_CCV,
     SPRM_CFBOLD,
+    SPRM_CFCAPS,
     SPRM_CFITALIC,
+    SPRM_CFSMALLCAPS,
     SPRM_CFSTRIKE,
+    SPRM_CFVANISH,
     SPRM_CHIGHLIGHT,
     SPRM_CHPS,
     SPRM_CICO,
@@ -53,10 +63,17 @@ from unified_libs.msdoc.sprm import (
     SPRM_CKUL,
     SPRM_CPICLOCATION,
     SPRM_CRGFTC0,
+    SPRM_CRGFTC2,
     SPRM_CRGFTC3,
+    SPRM_CRGLID0,
+    SPRM_CRGLID0_80,
+    SPRM_PCHGTABS_PAPX,
     SPRM_PDXALEFT,
     SPRM_PDXALEFT1,
+    SPRM_PDXALEFT80,
+    SPRM_PDXALEFT180,
     SPRM_PDXARIGHT,
+    SPRM_PDXARIGHT80,
     SPRM_PDYAAFTER,
     SPRM_PDYABEFORE,
     SPRM_PDYALINE,
@@ -66,6 +83,8 @@ from unified_libs.msdoc.sprm import (
     SPRM_PFPAGEBREAKBEFORE,
     SPRM_PFTTP,
     SPRM_PFWIDOWCONTROL,
+    SPRM_PILFO,
+    SPRM_PILVL,
     SPRM_PJC,
     SPRM_PJC80,
     SPRM_TDEFTABLE,
@@ -79,10 +98,20 @@ from unified_libs.msdoc.tap import Tap, effective_table_definition
 from unified_libs.msdoc.txbx import SpaAnchor, TxbxBox, pair_boxes, read_spa, read_txbx_boxes
 from unified_libs.ooxml.units import round2, twips_to_px
 
+from solidwriting.formats.doc._helpers import (
+    brc80_to_border,
+    build_doc_lists,
+    decode_chg_tabs_papx,
+    decode_row_props_and_styling,
+    lcid_to_bcp47,
+    normalize_variable_grid_rows,
+)
 from solidwriting.formats.doc.field import parse_fields
+from solidwriting.formats.metafile_shapes import metafile_to_shape_block
 from solidwriting.model.defaults import DEFAULT_CHAR_STYLE, DEFAULT_PARA_STYLE
 from solidwriting.model.document import (
     Block,
+    CellBorders,
     CharStyle,
     CommentDef,
     Document,
@@ -92,11 +121,17 @@ from solidwriting.model.document import (
     NoteBlock,
     PageMargins,
     Paragraph,
+    ParaListRef,
     ParaStyle,
     Run,
+    RunLang,
     SectionProps,
     ShapeBlock,
+    ShapeFillNone,
+    ShapeFillSolid,
     ShapeGeometry,
+    ShapeStrokeNone,
+    ShapeStrokeSolid,
     ShapeTextBody,
     SymbolGlyph,
     TableBlock,
@@ -104,6 +139,7 @@ from solidwriting.model.document import (
     TableRow,
 )
 from solidwriting.model.fields import parse_field_instruction
+from solidwriting.model.lists import ListDefinition
 from solidwriting.model.stylesheet import (
     NamedStyle,
     ResolvedStyle,
@@ -238,6 +274,12 @@ def _char_changes(prls: tuple[Prl, ...], font_names: tuple[str, ...]) -> dict[st
             changes["italic"] = _toggle(op[0])
         elif sprm == SPRM_CFSTRIKE:
             changes["strikethrough"] = _toggle(op[0])
+        elif sprm == SPRM_CFCAPS:
+            changes["caps"] = _toggle(op[0])
+        elif sprm == SPRM_CFSMALLCAPS:
+            changes["small_caps"] = _toggle(op[0])
+        elif sprm == SPRM_CFVANISH:
+            changes["hidden"] = _toggle(op[0])
         elif sprm == SPRM_CKUL:
             changes["underline"] = op[0] != 0
         elif sprm == SPRM_CHPS:
@@ -262,6 +304,14 @@ def _char_changes(prls: tuple[Prl, ...], font_names: tuple[str, ...]) -> dict[st
             idx = _le16(op)
             if idx < len(font_names) and font_names[idx]:
                 changes["font_family"] = font_names[idx]
+        elif sprm == SPRM_CRGFTC2 and "font_family" not in changes:
+            idx = _le16(op)
+            if idx < len(font_names) and font_names[idx]:
+                changes["font_family"] = font_names[idx]
+        elif sprm in (SPRM_CRGLID0, SPRM_CRGLID0_80) and len(op) >= 2:
+            bcp = lcid_to_bcp47(_le16(op))
+            if bcp is not None:
+                changes["lang"] = RunLang(val=bcp)
     return changes
 
 
@@ -327,12 +377,16 @@ def _para_changes(prls: tuple[Prl, ...]) -> dict[str, object]:
             changes["space_before_px"] = _le16_signed(op) / _TWIPS_PER_PX
         elif sprm == SPRM_PDYAAFTER:
             changes["space_after_px"] = _le16_signed(op) / _TWIPS_PER_PX
-        elif sprm == SPRM_PDXALEFT:
+        elif sprm in (SPRM_PDXALEFT, SPRM_PDXALEFT80):
             changes["indent_left_px"] = _le16_signed(op) / _TWIPS_PER_PX
-        elif sprm == SPRM_PDXALEFT1:
+        elif sprm in (SPRM_PDXALEFT1, SPRM_PDXALEFT180):
             changes["indent_first_line_px"] = _le16_signed(op) / _TWIPS_PER_PX
-        elif sprm == SPRM_PDXARIGHT:
+        elif sprm in (SPRM_PDXARIGHT, SPRM_PDXARIGHT80):
             changes["indent_right_px"] = _le16_signed(op) / _TWIPS_PER_PX
+        elif sprm == SPRM_PCHGTABS_PAPX:
+            stops = decode_chg_tabs_papx(op)
+            if stops:
+                changes["tab_stops"] = stops
         elif sprm == SPRM_PFKEEP:
             changes["keep_lines_together"] = _toggle(op[0])
         elif sprm == SPRM_PFKEEPFOLLOW:
@@ -501,17 +555,19 @@ class _Mark:
     merge_uncertain: bool = False
     merge_reliable: bool = False
     plain_cell_mark: bool = False
+    row_prls: tuple[Prl, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class _Picture:
-    """One decoded picture mark, ready to become an ``ImageBlock``."""
+    """One decoded picture or inline OfficeArt shape mark."""
 
     cp: int
     payload: bytes
     mime: str
-    width: int
-    height: int
+    width: float
+    height: float
+    shape: OfficeArtInlineShape | None = None
 
 
 class _Mint:
@@ -590,6 +646,7 @@ def _walk_marks(
                     (run is None or (isinstance(run, PapxRun) and run.istd == 0))
                     and all(p.sprm == SPRM_PFINTABLE for p in prls)
                 ),
+                row_prls=prls if is_row_end else (),
             )
         )
     return marks
@@ -680,6 +737,7 @@ def _runs_for_segment(
     notes: dict[int, str] | None = None,
     end_notes: dict[int, str] | None = None,
     char_base: CharStyle | None = None,
+    tokens: tuple[tuple[int, int, str], ...] = (),
 ) -> tuple[Run, ...]:
     """Split ``text[cp_start:cp_end]`` into runs sharing one CHPX record.
 
@@ -699,6 +757,8 @@ def _runs_for_segment(
     cur_style: CharStyle | None = None
     cur_sym_font: str | None = None  # ftcSym slot of the current CHPX record
     link_idx = 0  # links are sorted by start; result zones are disjoint
+    tok_idx = 0
+    tok_emitted: set[int] = set()
 
     def flush() -> None:
         if buf and cur_style is not None:
@@ -718,6 +778,23 @@ def _runs_for_segment(
             runs.append(Run(text=raw_text, style=style))
         buf.clear()
     for cp in range(cp_start, cp_end):
+        while tok_idx < len(tokens) and cp >= tokens[tok_idx][1]:
+            tok_idx += 1
+        if tok_idx < len(tokens) and tokens[tok_idx][0] <= cp < tokens[tok_idx][1]:
+            if tok_idx not in tok_emitted:
+                tok_emitted.add(tok_idx)
+                piece = piece_lookup.at(cp)
+                run_t: ChpxRun | None = (
+                    chpx_lookup.at(piece.byte_of(cp))  # type: ignore[assignment]
+                    if piece is not None
+                    else None
+                )
+                tok_style = _char_style(
+                    run_t.prls if run_t is not None else (), font_names, char_base
+                )
+                flush()
+                runs.append(Run(text=tokens[tok_idx][2], style=tok_style))
+            continue
         if hidden[cp]:
             continue
         while link_idx < len(links) and cp >= links[link_idx][1]:
@@ -732,7 +809,7 @@ def _runs_for_segment(
         if piece is not None:
             run = chpx_lookup.at(piece.byte_of(cp))  # type: ignore[assignment]
         key: object = (id(run) if run is not None else 0, url)
-        if key is not cur_key:
+        if key != cur_key:
             flush()
             cur_key = key
             prls: tuple[Prl, ...] = run.prls if run is not None else ()
@@ -758,8 +835,37 @@ def _runs_for_segment(
             continue
         buf.append(text[cp])
     flush()
-    # Drop all-whitespace runs that would render as nothing.
-    return tuple(r for r in runs if r.text)
+    # Coalesce adjacent runs with identical plain CharStyle so words stay intact
+    # across CHPX rsid/proof boundaries (preserving kerning and word wrapping).
+    merged: list[Run] = []
+    for r in runs:
+        if not r.text:
+            continue
+        if (
+            merged
+            and merged[-1].style == r.style
+            and r.style.symbol is None
+            and r.style.footnote_ref is None
+            and r.style.endnote_ref is None
+            and not r.text.startswith("{")
+            and not merged[-1].text.startswith("{")
+        ):
+            merged[-1] = Run(text=merged[-1].text + r.text, style=merged[-1].style)
+        else:
+            merged.append(r)
+    return tuple(merged)
+
+
+def _para_list_spec(prls: tuple[Prl, ...]) -> tuple[int | None, int]:
+    """Extract ``(ilfo, ilvl)`` from a paragraph's PAPX PRLs."""
+    ilfo: int | None = None
+    ilvl = 0
+    for prl in prls:
+        if prl.sprm == SPRM_PILFO and len(prl.operand) >= 2:
+            ilfo = _le16(prl.operand)
+        elif prl.sprm == SPRM_PILVL and len(prl.operand) >= 1:
+            ilvl = min(8, prl.operand[0])
+    return ilfo, ilvl
 
 
 def _paragraph(
@@ -777,6 +883,8 @@ def _paragraph(
     notes: dict[int, str] | None = None,
     end_notes: dict[int, str] | None = None,
     styles: _StyleCtx | None = None,
+    doc_lists: dict[str, ListDefinition] | None = None,
+    tokens: tuple[tuple[int, int, str], ...] = (),
 ) -> Paragraph:
     """Build one ``Paragraph`` for the segment ``text[cp_start:cp_end]``."""
     # The paragraph's properties live on the mark's PAPX record.
@@ -786,6 +894,7 @@ def _paragraph(
         if piece is not None:
             mark_byte = piece.byte_of(cp_end)
     mark_run = papx_lookup.at(mark_byte) if mark_byte is not None else None
+    mark_prls = mark_run.prls if mark_run is not None else ()
     # STSH layering: the style's resolved chain sits UNDER the file's own
     # prls (direct always wins - docx resolver.para/run parity), and the
     # paragraph carries its named_style ref whenever the PAPX names one.
@@ -796,7 +905,7 @@ def _paragraph(
         if style_id is not None:
             res = styles.resolved.get(mark_run.istd)
     para_style = _para_style(
-        mark_run.prls if mark_run is not None else (),
+        mark_prls,
         base=(
             replace(_DOC_DEFAULT_PARA_STYLE, **res.para)  # type: ignore[arg-type]
             if res is not None and res.para
@@ -805,6 +914,23 @@ def _paragraph(
     )
     if style_id is not None:
         para_style = replace(para_style, named_style=style_id)
+    if doc_lists:
+        ilfo, ilvl = _para_list_spec(mark_prls)
+        if ilfo is not None and ilfo > 0:
+            lid = str(ilfo)
+            defn = doc_lists.get(lid)
+            if defn is not None:
+                lvl = defn.levels[min(ilvl, len(defn.levels) - 1)]
+                has_explicit_left = any(
+                    p.sprm in (SPRM_PDXALEFT, SPRM_PDXALEFT80) for p in mark_prls
+                )
+                delta = round2(para_style.indent_left_px - lvl.indent_left_px)
+                para_style = replace(
+                    para_style,
+                    list=ParaListRef(list_id=lid, level=ilvl),
+                    indent_left_px=delta if has_explicit_left else max(0.0, delta),
+                    indent_first_line_px=0.0,
+                )
     doc_default_char = _doc_default_char_style(font_names)
     char_base: CharStyle | None = None
     if res is not None and res.char:
@@ -821,6 +947,7 @@ def _paragraph(
         notes,
         end_notes,
         char_base,
+        tokens=tokens,
     )
     runs = _autolink_runs(runs)  # plain-text URLs, paragraph level
     if not runs:
@@ -887,23 +1014,73 @@ def _collect_pictures(
                 )
             continue
         end = loc + total
-        decoded = decode_picture(data_stream[loc:end])
-        if decoded is None:
-            if warn is not None:
-                warn(
-                    "doc-inline-object-skipped",
-                    "An inline object could not be decoded and was omitted.",
-                )
+        record = data_stream[loc:end]
+        # PICF scaled display dimensions: dxaGoal/dyaGoal (twips) * mx/my / 1000.
+        pic_w_px: float | None = None
+        pic_h_px: float | None = None
+        if len(record) >= 36:
+            dxa_goal, dya_goal, mx, my = struct.unpack_from("<HHHH", record, 28)
+            if dxa_goal > 0 and dya_goal > 0 and mx > 0 and my > 0:
+                pic_w_px = round2(twips_to_px(dxa_goal * mx / 1000.0))
+                pic_h_px = round2(twips_to_px(dya_goal * my / 1000.0))
+        decoded = decode_picture(record)
+        if decoded is not None:
+            payload, mime, width, height = decoded
+            pics[cp] = _Picture(
+                cp=cp,
+                payload=payload,
+                mime=mime,
+                width=pic_w_px if (pic_w_px and pic_w_px > 0) else float(width),
+                height=pic_h_px if (pic_h_px and pic_h_px > 0) else float(height),
+            )
             continue
-        payload, mime, width, height = decoded
-        pics[cp] = _Picture(
-            cp=cp, payload=payload, mime=mime, width=width, height=height
-        )
+        oa_shape = parse_inline_officeart_shape(record)
+        if oa_shape is not None and pic_w_px and pic_h_px:
+            pics[cp] = _Picture(
+                cp=cp,
+                payload=b"",
+                mime="application/x-officeart-shape",
+                width=max(pic_w_px, 1.0),
+                height=max(pic_h_px, 1.0),
+                shape=oa_shape,
+            )
+            continue
+        if warn is not None:
+            warn(
+                "doc-inline-object-skipped",
+                "An inline object could not be decoded and was omitted.",
+            )
     return pics
 
 
-def _image_block(mint: _Mint, pic: _Picture, add_media: AddMedia | None) -> ImageBlock:
-    """One ``ImageBlock``; bytes go to the collector or a ``data:`` URL."""
+def _image_block(mint: _Mint, pic: _Picture, add_media: AddMedia | None) -> Block:
+    """One ``ImageBlock`` or vector ``ShapeBlock`` from a decoded picture mark."""
+    if pic.shape is not None:
+        oa = pic.shape
+        return ShapeBlock(
+            id=mint.next(),
+            revision=0,
+            geometry=ShapeGeometry(preset=cast(Any, oa.preset)),
+            width_px=float(pic.width),
+            height_px=float(pic.height),
+            align="left",
+            fill=ShapeFillSolid(color=oa.fill_color) if oa.fill_color else ShapeFillNone(),
+            stroke=(
+                ShapeStrokeSolid(color=oa.stroke_color, width_pt=oa.stroke_width_pt)
+                if oa.stroke_color
+                else ShapeStrokeNone()
+            ),
+        )
+    if pic.mime in ("image/x-wmf", "image/x-emf"):
+        vec = metafile_to_shape_block(
+            mint.next(),
+            pic.payload,
+            float(pic.width),
+            float(pic.height),
+            add_media=add_media,
+        )
+        if vec is not None:
+            return vec
     if add_media is not None:
         src = add_media(pic.payload, pic.mime)
     else:
@@ -1103,6 +1280,9 @@ def load_document(
     chpx_runs = read_chpx_fkp(word_document, table_stream, fib)
     papx_runs = read_papx_fkp(word_document, table_stream, fib)
     font_names = read_font_names(table_stream, fib)
+    doc_lists = build_doc_lists(
+        read_plf_lst(table_stream, fib), read_plf_lfo(table_stream, fib)
+    )
 
     # STSH named styles (STSH): decode guarded - a corrupt stylesheet
     # degrades to "no stylesheet" instead of killing the document.
@@ -1162,7 +1342,9 @@ def load_document(
     # custom fields are NOT registered in Document.fields (main-body
     # registry parity only) - a deliberate simplification. Slot order and
     # group selection: hdd.py (ODF 6/6 ground truth).
-    band_ranges: list[tuple[str, int, int, tuple[tuple[int, int, str], ...]]] = []
+    band_ranges: list[
+        tuple[str, int, int, tuple[tuple[int, int, str], ...], tuple[tuple[int, int, str], ...]]
+    ] = []
     if len(text) == story_end:  # sanitisation kept CP alignment (no stray NULs)
         group = section_bands(read_plcf_hdd(table_stream, fib))
         story_base = fib.ccp_text + fib.ccp_ftn
@@ -1177,7 +1359,7 @@ def load_document(
                 lead += 1
             if lead:
                 hidden[abs_a : abs_a + lead] = b"\x01" * lead
-            band_spans = parse_fields(band_text, len(band_text))
+            band_spans = parse_fields(band_text, len(band_text), field_tokens=True)
             for s, e in band_spans.hidden:
                 s = max(s, 0)
                 e = min(e, len(band_text))
@@ -1186,7 +1368,10 @@ def load_document(
             band_links = tuple(
                 (abs_a + s, abs_a + e, url) for s, e, url in band_spans.links
             )
-            band_ranges.append((field, abs_a, abs_b, band_links))
+            band_tokens = tuple(
+                (abs_a + s, abs_a + e, tok) for s, e, tok in band_spans.tokens
+            )
+            band_ranges.append((field, abs_a, abs_b, band_links, band_tokens))
 
     # Footnote stories: a "\x02" reference in the main story links to its body interval in the
     # footnote story. The i-th visible reference pairs with the i-th PlcffndTxt body (docx
@@ -1334,6 +1519,9 @@ def load_document(
     hdd_base = fib.ccp_text + fib.ccp_ftn
     txbx_base = hdd_base + fib.ccp_hdd + fib.reserved3 + fib.ccp_atn + fib.ccp_edn
     box_jobs: list[tuple[int, TxbxBox, SpaAnchor, tuple[tuple[int, int, str], ...]]] = []
+    main_spas: tuple[SpaAnchor, ...] = ()
+    hdr_spas: tuple[SpaAnchor, ...] = ()
+    paired_lids: set[int] = set()
     if len(text) == story_end:
         main_spas = read_spa(table_stream, fib, PAIR_PLC_SPA_MOM)
         hdr_spas = read_spa(table_stream, fib, PAIR_PLC_SPA_HDR)
@@ -1352,6 +1540,7 @@ def load_document(
             ),
             hdr_spas,
         )
+        paired_lids = {spa.lid for _box, spa in main_pairs} | {spa.lid for _box, spa in hdr_pairs}
         jobs: list[tuple[int, TxbxBox, SpaAnchor]] = [
             (spa.cp, box, spa) for box, spa in main_pairs
         ]
@@ -1372,14 +1561,67 @@ def load_document(
             box_jobs.append((anchor_cp, box, spa, box_links))
 
     pics = _collect_pictures(text, hidden, chpx_lookup, piece_lookup, cfb.read("Data"), warn)
+    dgg_pics = parse_dgg_picture_map(word_document, table_stream, fib)
 
     # Each paired box becomes one ShapeBlock sized from its anchor's rect
     # (twips -> px), assembled from its own story slice - docx
     # mapper parity: a standalone block carrying a ShapeTextBody of the
-    # box paragraphs. Placement is deferred to _assemble, which drops the
-    # block in right after the anchor's paragraph.
-    shapes_main: list[tuple[int, ShapeBlock]] = []
-    shapes_hdr: list[tuple[int, ShapeBlock]] = []
+    # box paragraphs. Floating OfficeArt picture shapes from DggInfo ride
+    # the same anchor channels.
+    shapes_main: list[tuple[int, Block]] = []
+    shapes_hdr: list[tuple[int, Block]] = []
+    if dgg_pics:
+        for is_hdr, spa_list in ((False, main_spas), (True, hdr_spas)):
+            for spa in spa_list:
+                if spa.lid in paired_lids:
+                    continue
+                blip = dgg_pics.get(spa.lid)
+                if blip is None or not blip.payload:
+                    continue
+                w_px = max(round2(twips_to_px(max(spa.right - spa.left, 0))), 1.0)
+                h_px = max(round2(twips_to_px(max(spa.bottom - spa.top, 0))), 1.0)
+                anchor_obj = ImageAnchor(
+                    behind=spa.below_text,
+                    offset_x_px=round2(twips_to_px(spa.left)),
+                    offset_y_px=round2(twips_to_px(spa.top)),
+                    rel_from_h=spa.rel_from_h,  # type: ignore[arg-type]
+                    rel_from_v=spa.rel_from_v,  # type: ignore[arg-type]
+                )
+                wrap_kind: Literal["square", "block"] = (
+                    "square" if spa.wrap_square else "block"
+                )
+                block: Block | None = None
+                if blip.mime in ("image/x-wmf", "image/x-emf"):
+                    block = metafile_to_shape_block(
+                        mint.next(),
+                        blip.payload,
+                        w_px,
+                        h_px,
+                        add_media=add_media,
+                        wrap=wrap_kind,
+                        anchor=anchor_obj,
+                    )
+                if block is None and blip.mime not in ("image/x-wmf", "image/x-emf"):
+                    if add_media is not None:
+                        src = add_media(blip.payload, blip.mime)
+                    else:
+                        b64 = base64.b64encode(blip.payload).decode("ascii")
+                        src = f"data:{blip.mime};base64,{b64}"
+                    block = ImageBlock(
+                        id=mint.next(),
+                        revision=0,
+                        src=src,
+                        width_px=w_px,
+                        height_px=h_px,
+                        align="left",
+                        wrap=wrap_kind,
+                        anchor=anchor_obj,
+                    )
+                if block is not None:
+                    if is_hdr:
+                        shapes_hdr.append((hdd_base + spa.cp, block))
+                    else:
+                        shapes_main.append((spa.cp, block))
     for anchor_cp, box, spa, box_links in box_jobs:
         box_marks = _walk_marks(
             text,
@@ -1452,6 +1694,7 @@ def load_document(
         shapes=tuple(shapes_main),
         styles=style_ctx,
         warn=warn,
+        doc_lists=doc_lists,
     )
 
     # Assemble each band story into SectionProps. Whitespace-only
@@ -1459,12 +1702,12 @@ def load_document(
     # nothing visible becomes None, like an absent docx header part.
     # Header-story shapes ride along: each lands in the band whose range
     # holds its anchor (nearest band when the anchor sits in a stub gap).
-    shapes_by_band: dict[str, list[tuple[int, ShapeBlock]]] = {
-        field: [] for field, _a, _b, _links in band_ranges
+    shapes_by_band: dict[str, list[tuple[int, Block]]] = {
+        field: [] for field, _a, _b, _links, _toks in band_ranges
     }
-    for anchor_cp, shape in shapes_hdr:
+    for anchor_cp, hdr_item in shapes_hdr:
         host = next(
-            (f for f, a, b, _ in band_ranges if a <= anchor_cp < b),
+            (f for f, a, b, _links, _toks in band_ranges if a <= anchor_cp < b),
             None,
         )
         if host is None and band_ranges:
@@ -1473,10 +1716,10 @@ def load_document(
                 key=lambda t: min(abs(t[1] - anchor_cp), abs(t[2] - anchor_cp)),
             )[0]
         if host is not None:
-            shapes_by_band[host].append((anchor_cp, shape))
+            shapes_by_band[host].append((anchor_cp, hdr_item))
 
     band_blocks: dict[str, tuple[Block, ...] | None] = {}
-    for field, abs_a, abs_b, band_links in band_ranges:
+    for field, abs_a, abs_b, band_links, band_tokens in band_ranges:
         band_marks = _walk_marks(
             text, piece_lookup, papx_lookup, fib, hidden, start=abs_a, limit=abs_b
         )
@@ -1498,6 +1741,8 @@ def load_document(
             shapes=tuple(shapes_by_band.get(field, ())),
             styles=style_ctx,
             warn=warn,
+            doc_lists=doc_lists,
+            tokens=band_tokens,
         )
         kept = tuple(
             block
@@ -1625,6 +1870,8 @@ def load_document(
             gutter_px=_twips(geom.gutter_twips, 0.0),
             header_distance_px=round2(twips_to_px(hw)) if hw is not None else None,
             footer_distance_px=round2(twips_to_px(fw)) if fw is not None else None,
+            title_pg=True if geom.title_pg else None,
+            page_number_start=geom.page_number_start,
             header=band_blocks.get("header"),
             header_even=band_blocks.get("header_even"),
             header_first=band_blocks.get("header_first"),
@@ -1633,6 +1880,7 @@ def load_document(
             footer_first=band_blocks.get("footer_first"),
         ),
         blocks=tuple(blocks),
+        lists=doc_lists or None,
         fields=field_defs or None,
         footnotes=footnote_blocks or None,
         endnotes=endnote_blocks or None,
@@ -1671,9 +1919,11 @@ def _assemble(
     end: int | None = None,
     notes: dict[int, str] | None = None,
     end_notes: dict[int, str] | None = None,
-    shapes: tuple[tuple[int, ShapeBlock], ...] = (),
+    shapes: tuple[tuple[int, Block], ...] = (),
     styles: _StyleCtx | None = None,
     warn: Callable[[str, str], None] | None = None,
+    doc_lists: dict[str, ListDefinition] | None = None,
+    tokens: tuple[tuple[int, int, str], ...] = (),
 ) -> list[Block]:
     r"""Walk the marks and emit Paragraph / ImageBlock / TableBlock blocks.
 
@@ -1696,6 +1946,7 @@ def _assemble(
     cell_paras: list[Block] = []
     table_rows: list[TableRow] = []
     row_details: list[tuple[Tap | None, bool, bool, tuple[bool, ...]]] = []
+    row_prls_list: list[tuple[Prl, ...]] = []
     row_empty_cells: list[bool] = []
     table_widths: tuple[int, ...] | None = None
 
@@ -1723,6 +1974,8 @@ def _assemble(
             notes,
             end_notes,
             styles,
+            doc_lists,
+            tokens,
         )
 
     def emit_segment(a: int, b: int) -> list[Block]:
@@ -1796,13 +2049,17 @@ def _assemble(
             cell_paras = []
 
     def flush_row(
-        tap: Tap | None, merge_uncertain: bool = False, merge_reliable: bool = False
+        tap: Tap | None,
+        merge_uncertain: bool = False,
+        merge_reliable: bool = False,
+        row_prls: tuple[Prl, ...] = (),
     ) -> None:
         nonlocal table_rows, table_widths
         flush_cell()
         if row_cells:
             table_rows.append(_row(mint, tuple(row_cells), tap))
             row_details.append((tap, merge_uncertain, merge_reliable, tuple(row_empty_cells)))
+            row_prls_list.append(row_prls)
             row_cells.clear()
             row_empty_cells.clear()
         if tap is not None and table_widths is None:
@@ -1815,6 +2072,59 @@ def _assemble(
             merged = updated is not None
             if updated is not None:
                 table_rows = list(updated)
+            else:
+                norm_rows, norm_widths = normalize_variable_grid_rows(
+                    table_rows, [d[0] for d in row_details]
+                )
+                if norm_widths is not None:
+                    table_rows = norm_rows
+                    table_widths = norm_widths
+            # Apply row heights, cell borders, vertical alignment, and cell shading.
+            styled_rows: list[TableRow] = []
+            for ri, row in enumerate(table_rows):
+                r_prls = row_prls_list[ri] if ri < len(row_prls_list) else ()
+                tap = row_details[ri][0] if ri < len(row_details) else None
+                r_props, tbl_bdr, shadings = decode_row_props_and_styling(r_prls, tap)
+                new_cells: list[TableCell] = []
+                cells_changed = False
+                for ci, cell in enumerate(row.cells):
+                    c_kw: dict[str, object] = {}
+                    if ci < len(shadings) and shadings[ci]:
+                        c_kw["shading"] = shadings[ci]
+                    if tap is not None and ci < len(tap.tc80s):
+                        tc = tap.tc80s[ci]
+                        if tc.vert_align == 1:
+                            c_kw["v_align"] = "center"
+                        elif tc.vert_align == 2:
+                            c_kw["v_align"] = "bottom"
+                        if any(tc.borders):
+                            cb = CellBorders(
+                                top=brc80_to_border(tc.borders[0:4]),
+                                left=brc80_to_border(tc.borders[4:8]),
+                                bottom=brc80_to_border(tc.borders[8:12]),
+                                right=brc80_to_border(tc.borders[12:16]),
+                            )
+                            if any((cb.top, cb.right, cb.bottom, cb.left)):
+                                c_kw["borders"] = cb
+                    if "borders" not in c_kw and tbl_bdr is not None:
+                        if any((tbl_bdr.top, tbl_bdr.right, tbl_bdr.bottom, tbl_bdr.left)):
+                            c_kw["borders"] = tbl_bdr
+                    if c_kw:
+                        new_cells.append(replace(cell, **c_kw))  # type: ignore[arg-type]
+                        cells_changed = True
+                    else:
+                        new_cells.append(cell)
+                if r_props is not None or cells_changed:
+                    styled_rows.append(
+                        replace(
+                            row,
+                            cells=tuple(new_cells) if cells_changed else row.cells,
+                            props=r_props if r_props is not None else row.props,
+                        )
+                    )
+                else:
+                    styled_rows.append(row)
+            table_rows = styled_rows
             if warn is not None and not merged:
                 for tap, uncertain, _reliable, _empty in row_details:
                     if uncertain:
@@ -1835,6 +2145,7 @@ def _assemble(
             blocks.append(_table(mint, tuple(table_rows), table_widths))
             table_rows = []
             row_details.clear()
+            row_prls_list.clear()
         table_widths = None
         in_table = False
 
@@ -1867,14 +2178,14 @@ def _assemble(
             cell_paras.extend(segment)
             in_table = True
             if mark.is_row_end:
-                flush_row(mark.tap, mark.merge_uncertain, mark.merge_reliable)
+                flush_row(mark.tap, mark.merge_uncertain, mark.merge_reliable, mark.row_prls)
             else:
                 flush_cell(empty_cell)
         else:  # paragraph mark
             if mark.is_row_end:
                 # Preserve text before an alternate paragraph row terminator.
                 cell_paras.extend(segment)
-                flush_row(mark.tap, mark.merge_uncertain, mark.merge_reliable)
+                flush_row(mark.tap, mark.merge_uncertain, mark.merge_reliable, mark.row_prls)
                 flush_table()
             elif mark.in_table:
                 cell_paras.extend(segment)

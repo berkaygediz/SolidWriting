@@ -392,7 +392,7 @@ def test_web_pwa_worker_wheel_version_sync_and_encrypted_export(tmp_path: Path) 
 
     worker_copy = repo / "solidwriting-web/worker.js"
     worker_copy.write_text(
-        worker_copy.read_text(encoding="utf-8").replace("2.2.0", "2.1.0"),
+        worker_copy.read_text(encoding="utf-8").replace("2.3.0", "2.1.0"),
         encoding="utf-8",
     )
     errors = check_repository(repo)

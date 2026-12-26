@@ -33,11 +33,14 @@ class FieldSpans:
 
     ``hidden`` - ``[start, end)`` spans the emitter must drop entirely (instruction zones +
     control marks); spans may overlap (nesting), which is harmless for the flag-fill consumer.
+    ``tokens`` - ``(start, end, token_str)`` live header/footer field replacements
+    (``{page}`` / ``{pages}``) when ``field_tokens=True``.
     """
 
     hidden: tuple[tuple[int, int], ...]
     links: tuple[tuple[int, int, str], ...]
     custom: tuple[tuple[int, str], ...]
+    tokens: tuple[tuple[int, int, str], ...] = ()
 
 
 def _clean_instruction(raw: str) -> str:
@@ -97,11 +100,13 @@ def _hyperlink_target(instr: str) -> str | None:
     return None
 
 
-def parse_fields(text: str, ccp_text: int) -> FieldSpans:
+def parse_fields(text: str, ccp_text: int, *, field_tokens: bool = False) -> FieldSpans:
     """Walk the main story's field characters into hidden/link spans.
 
     ``ccp_text`` caps the walk at the main story (the buffer may be longer
-    when a caller passes the whole piece decode).
+    when a caller passes the whole piece decode). When ``field_tokens`` is
+    True (header/footer bands), ``PAGE`` and ``NUMPAGES`` fields record live
+    ``{page}`` / ``{pages}`` replacements instead of keeping frozen cached text.
     """
     limit = min(len(text), max(ccp_text, 0))
     # Each frame: [begin_cp, separator_cp] (-1 = no separator yet).
@@ -112,6 +117,7 @@ def parse_fields(text: str, ccp_text: int) -> FieldSpans:
     hidden: list[tuple[int, int]] = []
     links: list[tuple[int, int, str]] = []
     custom: list[tuple[int, str]] = []
+    tokens: list[tuple[int, int, str]] = []
 
     for cp in range(limit):
         ch = text[cp]
@@ -145,10 +151,19 @@ def parse_fields(text: str, ccp_text: int) -> FieldSpans:
             instruction = _clean_instruction(_splice(text, raw_a, raw_b, cuts))
             completed.append((begin, sep, cp))
             if sep >= 0 and instruction:
-                if parse_field_instruction(instruction).name == "HYPERLINK":
+                fname = parse_field_instruction(instruction).name
+                if fname == "HYPERLINK":
                     url = _hyperlink_target(instruction)
                     if url is not None:
                         links.append((sep + 1, cp, url))
+                elif field_tokens and fname in ("PAGE", "NUMPAGES"):
+                    tok = "{page}" if fname == "PAGE" else "{pages}"
+                    tokens.append((sep + 1, cp, tok))
+            elif field_tokens and sep < 0 and instruction:
+                fname = parse_field_instruction(instruction).name
+                if fname in ("PAGE", "NUMPAGES"):
+                    tok = "{page}" if fname == "PAGE" else "{pages}"
+                    tokens.append((begin, cp + 1, tok))
             # Top-level non-built-ins become Document.fields entries
             # (docx decide_custom_field parity; nested frames are part of
             # the enclosing instruction, never separate definitions).
@@ -164,4 +179,7 @@ def parse_fields(text: str, ccp_text: int) -> FieldSpans:
     hidden.sort()
     links.sort()
     custom.sort()
-    return FieldSpans(hidden=tuple(hidden), links=tuple(links), custom=tuple(custom))
+    tokens.sort()
+    return FieldSpans(
+        hidden=tuple(hidden), links=tuple(links), custom=tuple(custom), tokens=tuple(tokens)
+    )

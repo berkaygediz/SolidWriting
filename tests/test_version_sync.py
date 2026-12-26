@@ -22,7 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_version_sync_root_version_pyproject_and_derived_values() -> None:
-    assert read_version(REPO_ROOT) == "2.2.0"
+    assert read_version(REPO_ROOT) == "2.3.0"
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
     assert project["dynamic"] == ["version"]
@@ -30,19 +30,19 @@ def test_version_sync_root_version_pyproject_and_derived_values() -> None:
     setup_text = (REPO_ROOT / "setup.py").read_text(encoding="utf-8")
     assert "VERSION" in setup_text and "version=_project_version()" in setup_text
 
-    derived = derived_versions("2.2.0")
-    assert derived["tag"] == "2.2.0"
-    assert derived["msix_version"] == "2.2.0.0"
-    assert derived["android_version_code"] == 2_020_000
+    derived = derived_versions("2.3.0")
+    assert derived["tag"] == "2.3.0"
+    assert derived["msix_version"] == "2.3.0.0"
+    assert derived["android_version_code"] == 2_030_000
     assert android_version_code("1.2.3") == 1_020_300
     assert android_version_code("1.2.3", build=7) == 1_020_307
 
 
 def test_version_sync_repository_has_no_drift_and_tag_mismatch_fails() -> None:
-    assert check_repository(REPO_ROOT, tag="2.2.0") == []
+    assert check_repository(REPO_ROOT, tag="2.3.0") == []
     errors = check_repository(REPO_ROOT, tag="9.9.9")
     assert any("does not match VERSION" in error for error in errors)
-    prefixed = check_repository(REPO_ROOT, tag="v2.2.0")
+    prefixed = check_repository(REPO_ROOT, tag="v2.3.0")
     assert any("does not match VERSION" in error for error in prefixed)
 
 
@@ -68,29 +68,29 @@ def test_version_sync_detects_linux_manifest_drift_and_cdn_hosts(tmp_path: Path)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO_ROOT / rel, target)
 
-    assert check_repository(repo, tag="2.2.0") == []
+    assert check_repository(repo, tag="2.3.0") == []
 
     appimage = repo / "packaging/desktop/linux/AppImageBuilder.yml"
     appimage.write_text(
         appimage.read_text(encoding="utf-8").replace(
-            "file_name: SolidWriting-2.2.0-x86_64.AppImage",
+            "file_name: SolidWriting-2.3.0-x86_64.AppImage",
             "file_name: SolidWriting-2.1.0-x86_64.AppImage",
         ),
         encoding="utf-8",
     )
     snap = repo / "packaging/desktop/linux/snapcraft.yaml"
     snap.write_text(
-        snap.read_text(encoding="utf-8").replace('version: "2.2.0"', 'version: "2.1.0"'),
+        snap.read_text(encoding="utf-8").replace('version: "2.3.0"', 'version: "2.1.0"'),
         encoding="utf-8",
     )
     rpm = repo / "packaging/desktop/linux/solidwriting.spec"
     rpm.write_text(
         rpm.read_text(encoding="utf-8").replace(
-            "solidwriting_version 2.2.0", "solidwriting_version 2.1.0"
+            "solidwriting_version 2.3.0", "solidwriting_version 2.1.0"
         ),
         encoding="utf-8",
     )
-    errors = check_repository(repo, tag="2.2.0")
+    errors = check_repository(repo, tag="2.3.0")
     assert any("AppImageBuilder.yml file_name" in err for err in errors)
     assert any("snapcraft.yaml version" in err for err in errors)
     assert any("solidwriting.spec solidwriting_version" in err for err in errors)
@@ -102,7 +102,7 @@ def test_version_sync_detects_linux_manifest_drift_and_cdn_hosts(tmp_path: Path)
 
 def test_version_sync_checker_cli_accepts_matching_tag_and_rejects_other() -> None:
     ok = subprocess.run(
-        [sys.executable, "tools/check_version.py", "--check", "--tag", "2.2.0"],
+        [sys.executable, "tools/check_version.py", "--check", "--tag", "2.3.0"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

@@ -46,7 +46,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.2.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.3.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install package and extras
         run: |
@@ -93,7 +93,7 @@ jobs:
           python-version: "3.14.11"
 
       - name: Clone unified-libs
-        run: git clone --depth 1 --branch v2.2.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+        run: git clone --depth 1 --branch v2.3.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
       - name: Build solidwriting-web wheel twice and compare
         run: |
           python solidwriting-web/build_wheel.py --output-dir dist/web-a

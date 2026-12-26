@@ -4,6 +4,45 @@ All notable changes to SolidWriting are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use
 [Semantic Versioning](https://semver.org/).
 
+## [2.3.0] - 2026-12-27
+
+### Added
+
+- Bundled 42 permissive open-licensed font clones (15 license files) with
+  HarfBuzz GPOS/GSUB shaping and deterministic cross-platform metric resolution
+  across desktop, Android, and Web builds.
+- Vector layout rendering for DrawingML charts, SmartArt diagram drawings, and
+  WMF/EMF metafiles (`metafile_shapes`) shared identically across the editor
+  canvas and PDF export.
+- Multi-metric PDF rendering parity analysis utilities (`tools/render_parity_metrics.py`)
+  and a local user-path hygiene rule in `tools/check_security.py`.
+
+### Changed
+
+- Updated SolidWriting to depend on `unified-libs` `2.3.0` (`metafile`,
+  `ooxml.charts`, and extended `msdoc` list, OfficeArt, and SPRM parsers).
+- Standardized source, tests, and documentation on neutral document format
+  terminology.
+
+### Fixed
+
+- Imported DOCX grouped pictures (`wpg:wgp`/`pic:pic`), row/cell-level table
+  SDTs, conditional table band styles without overriding `Normal` paragraph
+  spacing, explicit zero-indent overrides on list paragraphs, and Turkic
+  (`tr`/`az`) uppercase `i` -> `İ` transforms.
+- Fixed DOCX export schema validity (required `w:ptab` leader, valid `w14:docId`
+  hex identifiers, and clean round-tripping of inherited paragraph overrides)
+  and multi-font PDF `ToUnicode` CMap emission.
+- Imported ODT `<draw:g>` groups, legacy OpenDocument XML namespaces, explicit
+  tab stops, and hanging list indents.
+- Upgraded legacy binary `.doc` import with run coalescing across identical
+  character styles, `PlfLst`/`PlfLfo` numbering lists, legacy indents, caps,
+  LCID language tags, tab stops, modern 8-byte table borders and 10-byte cell
+  shading, row heights, variable-grid column span normalization, inline and
+  floating OfficeArt pictures/shapes, WMF/EMF vector rendering, live
+  header/footer `{page}`/`{pages}` fields, and section title-page/page-number
+  restart metadata.
+
 ## [2.2.0] - 2026-12-26
 
 ### Added
@@ -26,7 +65,7 @@ All notable changes to SolidWriting are documented here. The format follows
 ### Changed
 
 - Updated SolidWriting to depend on `unified-libs` `2.2.0` (pure-Python AES/Blowfish
-  crypto, multilingual hyphenation, symbol-font Unicode maps, Word 2024 line-break
+  crypto, multilingual hyphenation, symbol-font Unicode maps, document line-break
   exceptions, Arabic ZWJ bridging, and `MAX_ELEMENT_COUNT = 5_000_000`).
 - Aligned Small Caps scaling to 80%, wired PDF `w:kern`, symbol-font fallbacks, and
   Arabic cross-run ZWJ bridging in the PDF renderer.
@@ -42,10 +81,10 @@ All notable changes to SolidWriting are documented here. The format follows
 - Prevented TOC regeneration from cloning the first TOC entry's `page_break_before`
   to all level-1 entries and preserved tiny (`< 7.5pt`) single-spaced empty spacer
   paragraph heights after tables, achieving 100% exact page parity on the DOCX
-  verification corpus against Microsoft Word 2024 LTSC.
+  verification corpus.
 - Converted MS-DOC `\x0c` hard page breaks into paragraph `page_break_before`
   breaks instead of leaving raw form-feed characters in run text.
-- Hardened RTF import to stop at the root group closing brace, preserve Word's
+- Hardened RTF import to stop at the root group closing brace, preserve
   repeated `{\trowd...\row}` cells with `\cellx` column widths and `\trrh` row
   heights, import `{\*\shppict{\pict...}}` using scaled `\picwgoal`/`\pichgoal`,
   and honor RTF page geometry, paragraph spacing, indents, and `\page`/`\line`
