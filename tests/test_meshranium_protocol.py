@@ -303,18 +303,22 @@ def test_meshranium_export_moderation_report_builds_table_doc() -> None:
     assert len(bridge.opened_docs) == 1
 
 
-def test_meshranium_ipc_server_allows_current_user_roundtrip(tmp_path: Path) -> None:
+def test_meshranium_ipc_server_allows_current_user_roundtrip() -> None:
+    import shutil
     import sys
+    import tempfile
     from uuid import uuid4
 
     from solidwriting.integrations.meshranium.client import send_envelope_sync
     from solidwriting.integrations.meshranium.server import MeshraniumIpcServer
 
-    endpoint = (
-        rf"\\.\pipe\solidwriting-meshranium-test-{uuid4().hex}"
-        if sys.platform == "win32"
-        else str(tmp_path / f"meshranium-{uuid4().hex}.sock")
-    )
+    unix_dir: str | None = None
+    if sys.platform == "win32":
+        endpoint = rf"\\.\pipe\solidwriting-meshranium-test-{uuid4().hex}"
+    else:
+        # Keep Unix socket path well under Linux's 107-byte AF_UNIX sun_path limit.
+        unix_dir = tempfile.mkdtemp(prefix="swm-")
+        endpoint = str(Path(unix_dir) / "m.sock")
     policy = _policy()
 
     def _handler(env: MeshraniumEnvelope, transport: object) -> object:
@@ -345,3 +349,5 @@ def test_meshranium_ipc_server_allows_current_user_roundtrip(tmp_path: Path) -> 
         assert "prepare" in reply.data["capabilities"]
     finally:
         server.stop()
+        if unix_dir is not None:
+            shutil.rmtree(unix_dir, ignore_errors=True)
