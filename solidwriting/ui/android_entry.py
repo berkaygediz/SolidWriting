@@ -648,9 +648,15 @@ class AndroidLifecycleBridge(QObject):
             self._notify_user_error("Meshranium link path is invalid.")
             return False
         qs = parse_qs(parts.query, keep_blank_values=True)
-        if set(qs) != {"d"} or len(qs.get("d", ())) != 1 or not qs["d"][0]:
+        has_inline = set(qs) == {"d"} and len(qs.get("d", ())) == 1 and bool(qs["d"][0])
+        has_request_id = (
+            set(qs) == {"request_id"}
+            and len(qs.get("request_id", ())) == 1
+            and bool(qs["request_id"][0])
+        )
+        if not has_inline and not has_request_id:
             self._notify_user_error(
-                "Meshranium links must contain only the protocol d= envelope parameter."
+                "Meshranium links must contain only the protocol d= or request_id= parameter."
             )
             return False
         try:
@@ -664,11 +670,31 @@ class AndroidLifecycleBridge(QObject):
             )
             from solidwriting.integrations.meshranium.protocol import (
                 SUPPORTED_VERSIONS,
+                parse_meshranium_request_id,
                 parse_meshranium_url,
             )
+            from solidwriting.integrations.meshranium.relay import (
+                RELAY_PORT,
+                pull_stashed_request,
+            )
 
-            envelope = parse_meshranium_url(url)
-        except Exception as exc:  # noqa: BLE001 - malformed base64/json/envelope
+            if has_request_id:
+                parsed_req = parse_meshranium_request_id(url)
+                if parsed_req is None:
+                    self._notify_user_error("Invalid Meshranium request_id link.")
+                    return False
+                if not _meshranium_enabled(self.editor):
+                    self._notify_user_error(
+                        "Meshranium links are disabled. Turn on Meshranium in Settings "
+                        "before opening shared links."
+                    )
+                    return False
+                raw_port = os.environ.get("SOLIDWRITING_MESHRANIUM_RELAY_PORT", "").strip()
+                relay_port = int(raw_port) if raw_port else RELAY_PORT
+                envelope = pull_stashed_request(parsed_req[2], port=relay_port)
+            else:
+                envelope = parse_meshranium_url(url)
+        except Exception as exc:  # noqa: BLE001 - malformed base64/json/envelope/stash
             self._notify_user_error(f"Invalid Meshranium link: {exc}")
             return False
         if envelope.v not in SUPPORTED_VERSIONS:

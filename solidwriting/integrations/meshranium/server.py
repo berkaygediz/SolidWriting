@@ -486,6 +486,71 @@ class MeshraniumIpcServer:
                 pass
 
 
+def _current_win_user_sid(ctypes: Any) -> str | None:
+    """Return the current process token's string SID (e.g. ``S-1-5-21-...``)."""
+    from ctypes import wintypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.CloseHandle.restype = wintypes.BOOL
+    k32.LocalFree.argtypes = [ctypes.c_void_p]
+    k32.LocalFree.restype = ctypes.c_void_p
+    advapi32.OpenProcessToken.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.HANDLE),
+    ]
+    advapi32.OpenProcessToken.restype = wintypes.BOOL
+    advapi32.GetTokenInformation.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.GetTokenInformation.restype = wintypes.BOOL
+    advapi32.ConvertSidToStringSidW.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(wintypes.LPWSTR),
+    ]
+    advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+
+    token_query = 0x0008
+    token_user_class = 1
+    token_handle = wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(
+        k32.GetCurrentProcess(), token_query, ctypes.byref(token_handle)
+    ):
+        return None
+    try:
+        needed = wintypes.DWORD(0)
+        advapi32.GetTokenInformation(
+            token_handle, token_user_class, None, 0, ctypes.byref(needed)
+        )
+        if needed.value <= 0:
+            return None
+        buf = ctypes.create_string_buffer(needed.value)
+        if not advapi32.GetTokenInformation(
+            token_handle, token_user_class, buf, needed.value, ctypes.byref(needed)
+        ):
+            return None
+        # TOKEN_USER begins with PSID User.Sid pointer.
+        sid_ptr = ctypes.c_void_p.from_buffer(buf).value
+        if not sid_ptr:
+            return None
+        sid_wstr = wintypes.LPWSTR()
+        if not advapi32.ConvertSidToStringSidW(sid_ptr, ctypes.byref(sid_wstr)):
+            return None
+        try:
+            return str(sid_wstr.value) if sid_wstr.value else None
+        finally:
+            k32.LocalFree(ctypes.cast(sid_wstr, ctypes.c_void_p))
+    finally:
+        k32.CloseHandle(token_handle)
+
+
 def _win_user_only_security_attributes(ctypes: Any) -> Any:
     """Create a current-user-only DACL for Windows named pipes when available."""
     try:
@@ -508,9 +573,13 @@ def _win_user_only_security_attributes(ctypes: Any) -> Any:
                 ("bInheritHandle", wintypes.BOOL),
             ]
 
-        # Protected DACL: SYSTEM, Administrators, and the pipe creator/owner.
+        # Protected DACL: SYSTEM, Administrators, and the exact current user SID.
+        # Note: CO (Creator Owner) only applies to inheritable container ACEs and
+        # does not grant access to a non-elevated owner on a named pipe object.
+        user_sid = _current_win_user_sid(ctypes)
+        owner_ace = f"(A;;GA;;;{user_sid})" if user_sid else "(A;;GA;;;OW)"
         descriptor = ctypes.c_void_p()
-        sddl = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;CO)"
+        sddl = f"D:P(A;;GA;;;SY)(A;;GA;;;BA){owner_ace}"
         if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
             sddl, 1, ctypes.byref(descriptor), None
         ):

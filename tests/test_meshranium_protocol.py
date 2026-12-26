@@ -301,3 +301,47 @@ def test_meshranium_export_moderation_report_builds_table_doc() -> None:
     assert resp.data["title"] == "Lemmy Community Audit"
     assert resp.data["tables"] == 1
     assert len(bridge.opened_docs) == 1
+
+
+def test_meshranium_ipc_server_allows_current_user_roundtrip(tmp_path: Path) -> None:
+    import sys
+    from uuid import uuid4
+
+    from solidwriting.integrations.meshranium.client import send_envelope_sync
+    from solidwriting.integrations.meshranium.server import MeshraniumIpcServer
+
+    endpoint = (
+        rf"\\.\pipe\solidwriting-meshranium-test-{uuid4().hex}"
+        if sys.platform == "win32"
+        else str(tmp_path / f"meshranium-{uuid4().hex}.sock")
+    )
+    policy = _policy()
+
+    def _handler(env: MeshraniumEnvelope, transport: object) -> object:
+        source_app = getattr(transport, "source_app", "connect")
+        return dispatch_envelope(
+            env,
+            _Bridge(),
+            endpoint=endpoint,
+            policy=policy,
+            source_app=source_app,
+        )
+
+    server = MeshraniumIpcServer(_handler, endpoint=endpoint)
+    assert server.start(wait_ready_s=2.0), server.last_error
+    try:
+        ping = MeshraniumEnvelope(
+            v=2,
+            id=f"rt-{uuid4().hex[:8]}",
+            origin="desktop",
+            app="solidwriting",
+            action="capabilities",
+            payload={},
+        )
+        reply = send_envelope_sync(ping, endpoint=endpoint, timeout=3.0)
+        assert reply.status == "ok"
+        assert reply.v == 2
+        assert reply.data["protocol"] == "v2"
+        assert "prepare" in reply.data["capabilities"]
+    finally:
+        server.stop()

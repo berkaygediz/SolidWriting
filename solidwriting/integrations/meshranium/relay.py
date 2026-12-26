@@ -14,6 +14,12 @@ from threading import Thread
 from time import monotonic, perf_counter
 from urllib.parse import urlsplit
 
+from solidwriting.integrations.meshranium.protocol import (
+    MAX_FRAME_BYTES,
+    REQUEST_ID_RE,
+    MeshraniumEnvelope,
+)
+
 __all__ = [
     "RELAY_HOST",
     "RELAY_PORT",
@@ -21,6 +27,7 @@ __all__ = [
     "disable_relay_session",
     "enable_relay_session",
     "probe_relay",
+    "pull_stashed_request",
     "relay_session_active",
     "relay_session_remaining_s",
     "require_relay_session",
@@ -162,3 +169,49 @@ def summarize_at_loopback(endpoint: str, document: str) -> Future[str]:
 
     Thread(target=post, name="meshranium-summary", daemon=True).start()
     return result
+
+
+def pull_stashed_request(
+    request_id: str,
+    *,
+    host: str = RELAY_HOST,
+    port: int = RELAY_PORT,
+    timeout: float = 5.0,
+) -> MeshraniumEnvelope:
+    """Fetch a single-use Meshranium v2 stashed envelope from the local loopback relay."""
+    clean_id = str(request_id or "").strip()
+    if not REQUEST_ID_RE.match(clean_id):
+        raise ValueError("Meshranium request_id is invalid.")
+    if host != RELAY_HOST:
+        raise PermissionError("Meshranium stash lookup only accepts 127.0.0.1 loopback.")
+    if not isinstance(port, int) or not 1 <= port <= 65535:
+        raise ValueError("Relay port must be between 1 and 65535.")
+
+    connection = http.client.HTTPConnection(host, port, timeout=timeout)
+    try:
+        connection.request("GET", f"/stash/{clean_id}", headers={"Accept": "application/json"})
+        response = connection.getresponse()
+        raw = response.read(MAX_FRAME_BYTES + 1)
+        if len(raw) > MAX_FRAME_BYTES:
+            raise ValueError("Stashed Meshranium envelope exceeds frame size limit.")
+        decoded = json.loads(raw.decode("utf-8")) if raw else {}
+        if response.status == 404 or (
+            isinstance(decoded, dict) and decoded.get("code") == "preview_expired"
+        ):
+            raise ValueError("Stashed Meshranium request expired or was not found.")
+        if response.status != 200 or not isinstance(decoded, dict):
+            raise OSError(f"Local Meshranium stash returned HTTP {response.status}.")
+        if decoded.get("status") == "error":
+            msg = str(decoded.get("message") or decoded.get("code") or "stash error")
+            raise ValueError(msg)
+        envelope_obj = decoded.get("envelope")
+        if not isinstance(envelope_obj, dict):
+            if "action" in decoded and "app" in decoded:
+                envelope_obj = decoded
+            else:
+                raise ValueError("Local Meshranium stash response missing envelope object.")
+        return MeshraniumEnvelope.from_dict(envelope_obj)
+    except http.client.HTTPException as error:
+        raise OSError(str(error)) from error
+    finally:
+        connection.close()

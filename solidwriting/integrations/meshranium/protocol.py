@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import struct
 import sys
 from dataclasses import dataclass, field
@@ -21,15 +22,20 @@ __all__ = [
     "PIPE_NAME_WINDOWS",
     "PROTOCOL_VERSION",
     "PROTOCOL_VERSION_V2",
+    "REQUEST_ID_RE",
     "SUPPORTED_VERSIONS",
     "TYPED_TEMPLATES",
     "MeshraniumEnvelope",
     "MeshraniumResponse",
+    "build_meshranium_request_id_url",
     "build_meshranium_url",
     "decode_frame",
     "encode_frame",
+    "parse_meshranium_request_id",
     "parse_meshranium_url",
 ]
+
+REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 PROTOCOL_VERSION = 1
 PROTOCOL_VERSION_V2 = 2
@@ -199,3 +205,35 @@ def build_meshranium_url(envelope: MeshraniumEnvelope) -> str:
     raw = json.dumps(envelope.to_dict(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
     return f"meshranium://{envelope.app}/{envelope.action}?d={b64}"
+
+
+def parse_meshranium_request_id(url: str) -> tuple[str, str, str] | None:
+    """Parse ``meshranium://<app>/<action>?request_id=<id>`` when present."""
+    parts = urlsplit(url)
+    if parts.scheme.lower() != "meshranium":
+        raise ValueError(f"Expected meshranium:// URL scheme, got {parts.scheme!r}")
+    qs = parse_qs(parts.query, keep_blank_values=True)
+    if "request_id" not in qs:
+        return None
+    if set(qs) != {"request_id"} or len(qs["request_id"]) != 1:
+        raise ValueError("Meshranium request_id link must contain only request_id.")
+    req_id = qs["request_id"][0].strip()
+    if not REQUEST_ID_RE.match(req_id):
+        raise ValueError("Meshranium request_id contains invalid characters.")
+    app = parts.netloc.strip().lower()
+    action = parts.path.strip("/")
+    if not app or not action or "/" in action:
+        raise ValueError("Meshranium request_id link must specify app and single action.")
+    return app, action, req_id
+
+
+def build_meshranium_request_id_url(app: str, action: str, request_id: str) -> str:
+    """Build a Meshranium v2 short ``request_id`` handoff URL."""
+    clean_app = app.strip().lower()
+    clean_action = action.strip().strip("/")
+    clean_id = request_id.strip()
+    if not clean_app or not clean_action or "/" in clean_action:
+        raise ValueError("Meshranium request_id URL requires a valid app and action.")
+    if not REQUEST_ID_RE.match(clean_id):
+        raise ValueError("Meshranium request_id must be 1-128 ASCII alphanumeric/-/_ chars.")
+    return f"meshranium://{clean_app}/{clean_action}?request_id={clean_id}"

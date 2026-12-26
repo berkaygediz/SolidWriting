@@ -19,7 +19,9 @@ from solidwriting.formats.docx.write_docx import write_docx
 from solidwriting.integrations.meshranium.policy import MeshraniumConsentStore
 from solidwriting.integrations.meshranium.protocol import (
     MeshraniumEnvelope,
+    build_meshranium_request_id_url,
     build_meshranium_url,
+    parse_meshranium_request_id,
 )
 from solidwriting.model.change import UserInfo
 from solidwriting.model.document import Run
@@ -414,6 +416,7 @@ def test_android_java_activity_rejects_file_scheme_and_narrows_meshranium() -> N
         "rejectIntent",
         "Toast.makeText",
         "rawQuery.indexOf('&')",
+        'rawQuery.startsWith("request_id=")',
         "getContentResolver().openInputStream(uri)",
     ):
         assert token in template, token
@@ -421,3 +424,118 @@ def test_android_java_activity_rejects_file_scheme_and_narrows_meshranium() -> N
         'file".equalsIgnoreCase(scheme)) {\n'
         "                    resolvedPath = data.getPath();"
     ) not in template
+
+
+def test_android_meshranium_request_id_stash_handoff(
+    build: Any,
+    qapp: QApplication,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from threading import Thread
+
+    previous_preferences = preference_store()
+    memory_preferences = MemoryPreferenceStore()
+    set_preference_store(memory_preferences)
+    monkeypatch.setenv("SOLIDWRITING_CONFIG_HOME", str(tmp_path / "config"))
+
+    stashed: dict[str, dict[str, Any]] = {
+        "req-stash-42": {
+            "v": 2,
+            "id": "req-stash-42",
+            "origin": "mobile",
+            "app": "solidwriting",
+            "action": "documentize",
+            "payload": {
+                "source": {
+                    "title": "Stashed Mobile Draft",
+                    "content": "Pulled securely from loopback stash",
+                }
+            },
+        }
+    }
+    requested_paths: list[str] = []
+
+    class StashHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802 - stdlib callback
+            requested_paths.append(self.path)
+            req_id = self.path.removeprefix("/stash/")
+            env = stashed.pop(req_id, None)
+            if env is None:
+                body = json.dumps(
+                    {
+                        "v": 2,
+                        "status": "error",
+                        "code": "preview_expired",
+                        "message": "Stashed request_id expired or unknown",
+                    }
+                ).encode("utf-8")
+                self.send_response(404)
+            else:
+                body = json.dumps(
+                    {"v": 2, "status": "ok", "envelope": env}
+                ).encode("utf-8")
+                self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, _format: str, *_args: Any) -> None:
+            return
+
+    server = HTTPServer(("127.0.0.1", 0), StashHandler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setenv("SOLIDWRITING_MESHRANIUM_RELAY_PORT", str(server.server_port))
+    try:
+        editor = build(doc=doc_of("Before stash"), ribbon=True)
+        bridge = install_android_bridge(editor, qapp, force=True)
+        assert bridge is not None
+
+        short_url = build_meshranium_request_id_url(
+            "solidwriting", "documentize", "req-stash-42"
+        )
+        assert parse_meshranium_request_id(short_url) == (
+            "solidwriting",
+            "documentize",
+            "req-stash-42",
+        )
+
+        # Disabled by default: must not contact loopback relay at all.
+        assert bridge.dispatch_intent("android.intent.action.VIEW", url=short_url) is False
+        assert bridge.last_error and "disabled" in bridge.last_error.lower()
+        assert requested_paths == []
+
+        # Malformed request_id links are rejected before any HTTP call.
+        memory_preferences.set_item("sw-meshranium-enabled", "on")
+        for bad in (
+            "meshranium://solidwriting/documentize?request_id=../secret",
+            "meshranium://solidwriting/documentize?request_id=ok&d=abc",
+            "meshranium://solidwriting/documentize?request_id=",
+        ):
+            assert bridge.dispatch_intent("android.intent.action.VIEW", url=bad) is False
+        assert requested_paths == []
+
+        # Enabled + permitted + consented pulls single-use envelope and opens it.
+        memory_preferences.set_item(
+            "sw-meshranium-permissions",
+            json.dumps({"allowed_apps": {"scheme": True}}),
+        )
+        MeshraniumConsentStore().grant("scheme")
+        assert bridge.dispatch_intent("android.intent.action.VIEW", url=short_url) is True
+        assert requested_paths == ["/stash/req-stash-42"]
+        assert "Pulled securely from loopback stash" in editor.current_plain_text()
+
+        # Replaying the same single-use request_id fails cleanly (404 preview_expired).
+        before_replay = editor.current_plain_text()
+        bridge.last_error = None
+        assert bridge.dispatch_intent("android.intent.action.VIEW", url=short_url) is False
+        assert bridge.last_error and "expired" in bridge.last_error.lower()
+        assert editor.current_plain_text() == before_replay
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+        set_preference_store(previous_preferences)
