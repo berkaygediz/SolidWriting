@@ -1,8 +1,8 @@
 # Deployment
 
 SolidWriting keeps a single source of version truth in `VERSION`, checked by
-`tools/check_version.py`. The technical version is `2.1.1`; derived values are
-the tag `2.1.1`, MSIX version `2.1.1.0`, and Android version code `2010100`.
+`tools/check_version.py`. The technical version is `2.2.0`; derived values are
+the tag `2.2.0`, MSIX version `2.2.0.0`, and Android version code `2020000`.
 
 ## Preflight
 
@@ -58,7 +58,7 @@ The release workflow runs on `X.Y.Z` tag pushes and on manual dispatch with a
 - `ENABLE_ANDROID_RELEASE`: set to `true` to run the Android debug APK job
   (debug-signed, no signing secrets required).
 - `REQUIRE_SIGNED_TAG`: set to `true` only when the release tag is GPG-signed.
-  Leave it unset or `false` for unsigned annotated tags such as `2.1.1`.
+  Leave it unset or `false` for unsigned annotated tags such as `2.2.0`.
 
 ### Secrets
 
@@ -82,7 +82,7 @@ The `release`, `cloudflare-production`, and `microsoft-store` environments can
 require manual approval before artifacts are published or uploaded.
 
 To rerun the release for an existing tag, open `Actions > Release > Run
-workflow`, select `main`, and enter `2.1.1` as the `tag` input. Pushing a new
+workflow`, select `main`, and enter `2.2.0` as the `tag` input. Pushing a new
 tag also starts the workflow.
 
 ## Release checklist

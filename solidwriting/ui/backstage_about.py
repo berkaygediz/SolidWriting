@@ -114,7 +114,7 @@ def app_version() -> str:
 
         return metadata_version("solidwriting")
     except (PackageNotFoundError, ValueError):
-        return "2.1.1"
+        return "2.2.0"
 
 
 def display_version() -> str:

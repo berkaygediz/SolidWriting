@@ -84,7 +84,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.2.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install package and test dependencies
         run: |
@@ -114,7 +114,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.2.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install build dependencies
         run: |
@@ -208,7 +208,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.2.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install build dependencies
         run: |
@@ -294,7 +294,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.2.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install build dependencies
         run: |
@@ -411,7 +411,7 @@ jobs:
           python-version: "3.14.11"
 
       - name: Clone unified-libs
-        run: git clone --depth 1 --branch v2.1.1 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+        run: git clone --depth 1 --branch v2.2.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
       - name: Build twice and compare
         run: |
           python solidwriting-web/build_wheel.py --output-dir dist/web-a

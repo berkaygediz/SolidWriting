@@ -28,7 +28,7 @@ const PYODIDE_BASE = "./vendor/pyodide/";
 const ASSET_MANIFEST_PATH = "./asset-manifest.json";
 const ASSET_MANIFEST_SHA256 = "__ASSET_MANIFEST_SHA256__";
 const EXPECTED_PYODIDE_VERSION = "314.0.8";
-const EXPECTED_WHEEL_BASENAME = "solidwriting_web-2.1.1-py3-none-any.whl";
+const EXPECTED_WHEEL_BASENAME = "solidwriting_web-2.2.0-py3-none-any.whl";
 
 let pyodide = null;
 let booted = false;
