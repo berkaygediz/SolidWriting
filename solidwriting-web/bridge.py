@@ -62,6 +62,7 @@ from solidwriting.formats.builder.math_input import (
     equation_from_mathml,
 )
 from solidwriting.formats.document_input import load_document_bytes
+from solidwriting.formats.docx.types import ImportError as DocxImportError
 from solidwriting.formats.docx.write_docx import write_docm, write_docx
 from solidwriting.formats.export_images import collect_image_srcs
 from solidwriting.formats.html import export_html
@@ -143,6 +144,7 @@ __all__ = [
     "STARTER_TEMPLATES",
     "WebEditError",
     "WebExportError",
+    "WebPasswordRequiredError",
     "apply_edit",
     "apply_edit_json",
     "capabilities_json",
@@ -181,6 +183,14 @@ class PDFUnavailableError(WebExportError):
 
 class WebEditError(ValueError):
     """An edit request was invalid or could not be applied."""
+
+
+class WebPasswordRequiredError(RuntimeError):
+    """An encrypted document requires a password or a different password."""
+
+    def __init__(self, message: str, *, retry: bool = False) -> None:
+        super().__init__(message)
+        self.retry = retry
 
 
 # ---------------------------------------------------------------------------
@@ -1342,7 +1352,9 @@ def _title_from_doc(doc: Document, filename: str) -> str:
     return stem or "Untitled"
 
 
-def open_bytes(filename: str, raw_bytes: bytes) -> str:
+def open_bytes(
+    filename: str, raw_bytes: bytes, password: str | None = None
+) -> str:
     """Import any supported document format from bytes and return layout JSON."""
     global _RUNTIME
     global _FILENAME, _FORMAT, _TITLE, _DOC_REVISION, _SAVED_REVISION
@@ -1350,7 +1362,26 @@ def open_bytes(filename: str, raw_bytes: bytes) -> str:
     data = bytes(raw_bytes)
     original_name = str(filename or "document")
     effective_name = _sniff_document_filename(original_name, data)
-    result = load_document_bytes(data, effective_name)
+    try:
+        result = load_document_bytes(data, effective_name, password=password)
+    except DocxImportError as exc:
+        if exc.code in {"ENCRYPTED", "INVALID_PASSWORD"}:
+            from unified_libs.ooxml_crypto import (
+                EncryptedDocumentError,
+                EncryptionIntegrityError,
+                UnsupportedEncryptionError,
+            )
+
+            cause = exc.__cause__
+            if isinstance(cause, EncryptedDocumentError) and not isinstance(
+                cause, (UnsupportedEncryptionError, EncryptionIntegrityError)
+            ):
+                retry = exc.code == "INVALID_PASSWORD" or password is not None
+                marker = "INVALID_PASSWORD" if retry else "PASSWORD_REQUIRED"
+                raise WebPasswordRequiredError(
+                    f"{marker}: {exc}", retry=retry
+                ) from exc
+        raise
     _RUNTIME = EditorRuntime(result.doc)
     _reset_media(tuple(getattr(result, "media", ()) or ()))
     _reset_selection()

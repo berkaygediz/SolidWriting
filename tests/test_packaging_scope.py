@@ -58,6 +58,7 @@ def test_store_scope_ribbon_omits_deferred_feature_entry_points(build: Any) -> N
         "review.comments",
         "review.changes",
         "review.proofing",
+        "review.compare",
     )
 
     for node in controller.tabs_by_id.values():

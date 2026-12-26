@@ -126,6 +126,8 @@ class LiveMcpQtBridge(QObject):
             "live_read": self._act_read,
             "live_insert_text": self._act_insert_text,
             "live_replace_text": self._act_replace_text,
+            "live_preview_edit": self._act_preview_edit,
+            "live_apply_edit": self._act_apply_edit,
             "live_format_selection": self._act_format_selection,
             "live_apply_style": self._act_apply_style,
             "live_insert_table": self._act_insert_table,
@@ -217,12 +219,28 @@ class LiveMcpQtBridge(QObject):
         return {"inserted": True, "length": len(text)}
 
     def _act_replace_text(self, params: dict[str, Any]) -> dict[str, Any]:
-        self._require_edit_mode()
         query = str(params.get("query") or "")
         if not query:
             raise ValueError("query must not be empty.")
         replacement = str(params.get("replacement") or "")
         replace_all = bool(params.get("replace_all", True))
+        edit = {
+            "action": "replace",
+            "query": query,
+            "replacement": replacement,
+            "replace_all": replace_all,
+        }
+        if bool(params.get("preview", False)):
+            return self._act_preview_edit({"edits": [edit]})
+        if bool(params.get("as_suggestions", False)):
+            return self._act_apply_edit(
+                {
+                    "edits": [edit],
+                    "as_suggestions": True,
+                    "author": str(params.get("author") or "AI Assistant"),
+                }
+            )
+        self._require_edit_mode()
         search = self._editor._search
         res = search.search(query, match_case=True, whole_word=False)
         replaced = 0
@@ -235,6 +253,54 @@ class LiveMcpQtBridge(QObject):
         search.search_clear()
         self._editor.view.layer.set_search_rects(())
         return {"query": query, "replaced": replaced}
+
+    def _act_preview_edit(self, params: dict[str, Any]) -> dict[str, Any]:
+        from solidwriting.integrations.doc_patch import apply_edits_to_document
+        from solidwriting.model.diff import diff_documents
+
+        edits = params.get("edits")
+        if not isinstance(edits, list):
+            raise ValueError("'edits' must be a list of edit objects.")
+        current = self._editor.runtime.doc
+        proposed, applied = apply_edits_to_document(current, edits)
+        diff = diff_documents(current, proposed)
+        return {
+            "dry_run": True,
+            "applied_edits": applied,
+            "diff": diff.to_dict(),
+            "markdown": diff.to_markdown(),
+        }
+
+    def _act_apply_edit(self, params: dict[str, Any]) -> dict[str, Any]:
+        from solidwriting.integrations.doc_patch import apply_edits_to_document
+        from solidwriting.model.diff import build_tracked_changes_document, diff_documents
+
+        self._require_edit_mode()
+        edits = params.get("edits")
+        if not isinstance(edits, list):
+            raise ValueError("'edits' must be a list of edit objects.")
+        as_suggestions = bool(params.get("as_suggestions", True))
+        author = str(params.get("author") or "AI Assistant")
+        current = self._editor.runtime.doc
+        proposed, applied = apply_edits_to_document(current, edits)
+        diff = diff_documents(current, proposed)
+        if as_suggestions:
+            tracked_doc, review_layer = build_tracked_changes_document(
+                current, proposed, author=author
+            )
+            self._editor.replace_document(tracked_doc)
+            self._editor.runtime.review = review_layer
+            self._editor.refresh_review()
+            self._editor.set_review_open(True)
+        else:
+            self._editor.replace_document(proposed)
+        return {
+            "applied": True,
+            "as_suggestions": as_suggestions,
+            "applied_edits": applied,
+            "diff": diff.to_dict(),
+            "markdown": diff.to_markdown(),
+        }
 
     def _act_format_selection(self, params: dict[str, Any]) -> dict[str, Any]:
         self._require_edit_mode()

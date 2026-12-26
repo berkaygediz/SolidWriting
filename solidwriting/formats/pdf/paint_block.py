@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from unified_libs.math.layout.math_box import MathBox
+from unified_libs.textprep import bridge_arabic_runs
 
 from solidwriting.formats.pdf.canvas_to_pdf import WarnFn, render_custom_block_pdf
 from solidwriting.formats.pdf.font_resolver import FontFace, has_rtl_script, is_rtl_run
@@ -492,7 +493,12 @@ def paint_line(
     baseline_y: float,
 ) -> None:
     doc = ctx.doc
-    for frag in line.fragments:
+    frag_texts = (
+        bridge_arabic_runs([f.text for f in line.fragments])
+        if len(line.fragments) > 1
+        else tuple(f.text for f in line.fragments)
+    )
+    for frag_idx, frag in enumerate(line.fragments):
         inline = frag.style.inline_image
         if inline is not None:
             # Reuse the image block path for cropping, rotation and diagnostics.
@@ -581,7 +587,8 @@ def paint_line(
         # (measure_context) and paint use segment_by_face so reserved widths match
         # painted positions.
         if ctx.text_segments is not None:
-            segs = ctx.text_segments(frag.text, first_family(s.font_family), s.bold, s.italic)
+            frag_text = frag_texts[frag_idx]
+            segs = ctx.text_segments(frag_text, first_family(s.font_family), s.bold, s.italic)
             # Apply wScale once around all segments - the scale origin is the fragment's
             # left edge (x) so every segment's logical advance maps to the right visual x.
             if w_scale != 1:
@@ -596,7 +603,9 @@ def paint_line(
                 # word: every word starts at the ceil-ed cumulative pen (line
                 # ends land within intra-word drift of Word's), while RTL runs
                 # Word spacing keeps its dedicated pen path.
-                seg_advance = word_advance(seg.font, seg.text, size_px)
+                seg_advance = word_advance(
+                    seg.font, seg.text, size_px, kerning_min_px=s.kerning_min_px
+                )
                 if has_rtl_script(seg.text):
                     # ADR-0006: shape RTL segments in-tree and emit them
                     # pre-reordered through the ShapedStr path; reportlab's

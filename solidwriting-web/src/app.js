@@ -497,6 +497,32 @@
       pumpExportQueue();
       return;
     }
+    if (msg.type === "password_required") {
+      const finished = activeDocOp;
+      if (finished && msg.requestId != null && msg.requestId !== finished.id) return;
+      activeDocOp = null;
+      const pendingName =
+        (finished && finished.payload && finished.payload.name) || msg.name || state.filename || "document";
+      const pendingBytes = finished && finished.payload ? finished.payload.bytes : null;
+      const promptText = msg.retry
+        ? `Incorrect password for ${pendingName}. Enter password:`
+        : `${pendingName} is encrypted. Enter password to open:`;
+      const entered =
+        pendingBytes && typeof window !== "undefined" && typeof window.prompt === "function"
+          ? window.prompt(promptText, "")
+          : null;
+      if (typeof entered === "string") {
+        setStatus(`Decrypting ${pendingName}…`);
+        queueDocumentOperation("open", { name: pendingName, bytes: pendingBytes, password: entered });
+      } else {
+        state.pendingOperation = null;
+        setStatus(`Opening ${pendingName} cancelled (password required).`, "error");
+        pumpDocQueue();
+        onDocQueueIdle();
+        updateSaveState();
+      }
+      return;
+    }
     if (msg.type === "error") {
       const text = msg.message || "Unknown worker error";
       const requestId = msg.requestId == null ? null : msg.requestId;
@@ -4815,6 +4841,35 @@
   // Init
   // ------------------------------------------------------------------
 
+  function registerServiceWorker() {
+    if (
+      typeof navigator === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      typeof window === "undefined" ||
+      !window.location
+    ) {
+      return;
+    }
+    const isSecure =
+      window.location.protocol === "https:" ||
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1";
+    if (!isSecure) return;
+    navigator.serviceWorker
+      .register("./sw.js", { scope: "./" })
+      .then((registration) => {
+        state.swRegistered = true;
+        if (registration && typeof registration.addEventListener === "function") {
+          registration.addEventListener("updatefound", () => {
+            setStatus("Offline app update available. Reload to apply.");
+          });
+        }
+      })
+      .catch(() => {
+        state.swRegistered = false;
+      });
+  }
+
   function init() {
     docTitleInput.value = state.documentTitle;
     state.cleanLabel = "Starting runtime…";
@@ -4829,6 +4884,7 @@
     setPdfCapability({ available: false, reason: "Initializing Pyodide runtime..." });
     updateStatsUI();
     updateDiagnostics();
+    registerServiceWorker();
     setStatus("Initializing Pyodide runtime…");
     if (docTitleInput) docTitleInput.value = state.documentTitle;
   }

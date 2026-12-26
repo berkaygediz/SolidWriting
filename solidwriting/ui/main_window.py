@@ -8750,6 +8750,159 @@ The print pipeline IS the PDF export - a real
             )
         )
 
+    def apply_hyphenation_settings(
+        self,
+        *,
+        auto_hyphenation: bool,
+        do_not_hyphenate_caps: bool = False,
+        hyphenation_zone_px: float | None = None,
+        consecutive_hyphen_limit: int | None = None,
+    ) -> None:
+        """Update document-wide hyphenation settings and relayout."""
+        updated = replace(
+            self.runtime.doc,
+            auto_hyphenation=bool(auto_hyphenation),
+            do_not_hyphenate_caps=bool(do_not_hyphenate_caps),
+            hyphenation_zone_px=hyphenation_zone_px,
+            consecutive_hyphen_limit=consecutive_hyphen_limit,
+        )
+        self.replace_document(updated)
+        self.flash_status(
+            "Automatic hyphenation enabled."
+            if auto_hyphenation
+            else "Automatic hyphenation disabled."
+        )
+
+    def open_hyphenation_dialog(self) -> Any:
+        """Open the native Hyphenation dialog for document-wide hyphenation settings."""
+        from solidwriting.ui.hyphenation_dialog import (
+            HyphenationDialogOptions,
+            show_hyphenation_dialog,
+        )
+
+        doc = self.runtime.doc
+
+        def _apply(
+            auto: bool,
+            skip_caps: bool,
+            zone_px: float | None,
+            limit: int | None,
+        ) -> None:
+            self.apply_hyphenation_settings(
+                auto_hyphenation=auto,
+                do_not_hyphenate_caps=skip_caps,
+                hyphenation_zone_px=zone_px,
+                consecutive_hyphen_limit=limit,
+            )
+            self.focus_editor()
+
+        return show_hyphenation_dialog(
+            HyphenationDialogOptions(
+                auto_hyphenation=doc.auto_hyphenation is True,
+                do_not_hyphenate_caps=doc.do_not_hyphenate_caps is True,
+                hyphenation_zone_px=doc.hyphenation_zone_px,
+                consecutive_hyphen_limit=doc.consecutive_hyphen_limit,
+                on_apply=_apply,
+                theme=self.theme_name,
+            )
+        )
+
+    def save_protected_document(
+        self,
+        path: str | Path,
+        password: str,
+        *,
+        fmt: ExportFormat | None = None,
+    ) -> bool:
+        """Export and atomically save the current document encrypted with ``password``."""
+        if not password:
+            self.flash_status("Password cannot be empty.")
+            return False
+        from tempfile import NamedTemporaryFile
+
+        from unified_libs.ooxml_crypto import encrypt_odt, encrypt_ooxml_agile
+
+        from solidwriting.formats.export_pipeline import run_export
+        from solidwriting.formats.export_types import export_format_for_suffix
+
+        target = Path(path)
+        chosen = fmt or export_format_for_suffix(target.suffix) or "docx"
+        if chosen not in ("docx", "docm", "odt", "ott"):
+            self.flash_status(
+                "Password protection is supported for DOCX, DOCM, ODT, and OTT files."
+            )
+            return False
+        images = registered_images()
+        exported = run_export(self.runtime.doc, chosen, images=images)
+        if chosen in ("docx", "docm"):
+            payload = encrypt_ooxml_agile(exported.bytes, password)
+        else:
+            payload = encrypt_odt(exported.bytes, password)
+        tmp: Path | None = None
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile(dir=target.parent, suffix=".part", delete=False) as handle:
+                tmp = Path(handle.name)
+                handle.write(payload)
+            tmp.replace(target)
+            tmp = None
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
+        self.flash_status(f'Saved password-protected "{target.name}".')
+        return True
+
+    def compare_documents(
+        self,
+        other_path: str | Path | None = None,
+        *,
+        password: str | None = None,
+    ) -> Any:
+        """Compare the active document against another file and preview Track Changes."""
+        from solidwriting.formats.document_input import load_document_bytes
+        from solidwriting.model.diff import build_tracked_changes_document, diff_documents
+        from solidwriting.ui.compare_dialog import CompareDialogOptions, show_compare_dialog
+
+        if other_path is None:
+            chosen, _ = QFileDialog.getOpenFileName(
+                self.window,
+                "Compare With Document",
+                "",
+                "Documents (*.docx *.docm *.odt *.ott *.fodt *.doc *.rtf *.md *.html *.txt)",
+            )
+            if not chosen:
+                return None
+            target = Path(chosen)
+        else:
+            target = Path(other_path)
+
+        try:
+            loaded = load_document_bytes(target.read_bytes(), target.name, password=password)
+        except Exception as exc:  # noqa: BLE001
+            self.flash_status(f'Could not compare "{target.name}": {exc}')
+            return None
+
+        base_doc = self.runtime.doc
+        diff = diff_documents(base_doc, loaded.doc)
+
+        def _open_tracked() -> None:
+            tracked_doc, review_layer = build_tracked_changes_document(base_doc, loaded.doc)
+            self.replace_document(tracked_doc)
+            self.runtime.review = review_layer
+            self.refresh_review()
+            self.set_review_open(True)
+            self.flash_status(f'Opened comparison with "{target.name}" as Track Changes.')
+
+        return show_compare_dialog(
+            CompareDialogOptions(
+                base_label=self.doc_base_name(),
+                revised_label=target.name,
+                diff=diff,
+                on_open_tracked=_open_tracked,
+                theme=self.theme_name,
+            )
+        )
+
     def open_columns_dialog(self) -> Any:
         """Open the native Columns dialog (1/2/3 presets + custom count & spacing)."""
         from solidwriting.editor.commands import apply_page_setup

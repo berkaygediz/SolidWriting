@@ -14,7 +14,7 @@
  * and loaded from the same origin under CSP (no CDN is ever requested).
  *
  * Protocol messages:
- *   open {name, bytes}                 -> layout
+ *   open {name, bytes, password?}      -> layout | password_required
  *   new {template}                     -> layout
  *   edit {action, value}               -> layout (copy/cut include clipboard)
  *   replace {all?, query, replace}     -> layout
@@ -340,10 +340,35 @@ async function handleMessage(msg) {
       if (!bytes) bytes = new Uint8Array(0);
       pyodide.globals.set("_in_name", name);
       pyodide.globals.set("_in_bytes", bytes);
-      const layout = parseJson(pyodide.runPython("open_bytes(_in_name, bytes(_in_bytes))"));
-      self.postMessage(
-        publicMessage({ type: "layout", layout, filename: name, metadata: layout.metadata || null }, requestId),
-      );
+      pyodide.globals.set("_in_password", typeof msg.password === "string" ? msg.password : null);
+      try {
+        const layout = parseJson(
+          pyodide.runPython("open_bytes(_in_name, bytes(_in_bytes), _in_password)"),
+        );
+        self.postMessage(
+          publicMessage({ type: "layout", layout, filename: name, metadata: layout.metadata || null }, requestId),
+        );
+      } catch (err) {
+        const detail = cleanError(err);
+        const match = /WebPasswordRequiredError:\s*(PASSWORD_REQUIRED|INVALID_PASSWORD):\s*(.*)$/.exec(
+          detail,
+        );
+        if (match) {
+          self.postMessage(
+            publicMessage(
+              {
+                type: "password_required",
+                name,
+                retry: match[1] === "INVALID_PASSWORD",
+                message: match[2] || "Document is password-protected.",
+              },
+              requestId,
+            ),
+          );
+          return;
+        }
+        throw err;
+      }
     } else if (msg.type === "new") {
       const template = String(msg.template || msg.name || "blank");
       pyodide.globals.set("_tpl_name", template);

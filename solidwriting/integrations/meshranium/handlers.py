@@ -494,7 +494,10 @@ def build_documentize_doc(
         )
         from solidwriting.formats.document_input import load_document_bytes
 
-        imported = load_document_bytes(fpath.read_bytes(), fpath.name)
+        pw = source.get("password") or payload.get("password")
+        imported = load_document_bytes(
+            fpath.read_bytes(), fpath.name, password=str(pw) if pw is not None else None
+        )
         return replace(imported.doc, properties=props), fpath.stem or title
 
     markdown = source.get("body_markdown")
@@ -577,7 +580,12 @@ def _convert_and_return(
         src_path = _validate_read_path(
             file_path_str, policy, source_app, extensions=_DOCUMENT_EXTENSIONS
         )
-        loaded = load_document_bytes(src_path.read_bytes(), src_path.name)
+        pw = source.get("password") or payload.get("password")
+        loaded = load_document_bytes(
+            src_path.read_bytes(),
+            src_path.name,
+            password=str(pw) if pw is not None else None,
+        )
         doc = loaded.doc
         images = {m.src: m.bytes for m in loaded.media}
         stem = src_path.stem

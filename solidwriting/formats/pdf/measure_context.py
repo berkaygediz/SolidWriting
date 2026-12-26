@@ -98,7 +98,13 @@ def parse_font(spec: str) -> _ParsedFont:
     return parsed
 
 
-def word_advance(face_font: FontFace, text: str, size_px: float) -> float:
+def word_advance(
+    face_font: FontFace,
+    text: str,
+    size_px: float,
+    *,
+    kerning_min_px: float | None = None,
+) -> float:
     """Sum of the glyph advances (raw ``hmtx``, scaled by ``size/upem``).
 
     This is what Word's rendering tracks closely enough for visual parity: the
@@ -113,7 +119,10 @@ def word_advance(face_font: FontFace, text: str, size_px: float) -> float:
     """
     if not text:
         return 0.0
-    return face_font.layout_advance(text) * (size_px / face_font.units_per_em)
+    apply_kern = kerning_min_px is not None and size_px >= kerning_min_px
+    return face_font.layout_advance(text, apply_kerning=apply_kern) * (
+        size_px / face_font.units_per_em
+    )
 
 
 #: Width entries kept per :class:`PdfMeasureContext` (same contract as
@@ -180,7 +189,7 @@ class PdfMeasureContext:
             else:
                 # Split by face so fallback-face advances are used for characters
                 # the primary face lacks - this must agree with the PDF paint path.
-                segs = segment_by_face(text, resolved)
+                segs = segment_by_face(text, resolved, requested_family=parsed.family)
                 width = 0.0
                 for seg in segs:
                     width += word_advance(seg.face.font, seg.text, parsed.size_px)

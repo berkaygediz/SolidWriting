@@ -207,7 +207,7 @@ def _run_pdf_export_inner(
             pdf.register_font(primary.file, primary.bytes)
             registered.add(primary.file)
         out: list[PaintTextSegment] = []
-        for seg in segment_by_face(text, primary):
+        for seg in segment_by_face(text, primary, requested_family=family):
             if seg.face.file not in registered:
                 pdf.register_font(seg.face.file, seg.face.bytes)
                 registered.add(seg.face.file)
