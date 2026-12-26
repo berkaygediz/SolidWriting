@@ -31,7 +31,7 @@ from solidwriting.ui.main_window import EditorApp
 
 #: ``tools/fixtures/docx`` - the real .docx corpus.
 INPUTS = Path(__file__).resolve().parents[1] / "tools" / "fixtures" / "docx"
-#: A real Word-produced file (the same one ``test_e2e_file_tab_storage`` opens).
+#: A real OOXML-produced file (the same one ``test_e2e_file_tab_storage`` opens).
 REAL_DOCX = INPUTS / "00_real_word_basic.docx"
 
 
@@ -143,7 +143,7 @@ def test_the_drop_reader_takes_a_local_docx_and_ignores_every_other_flavor(
 
 
 def test_the_drop_reader_accepts_a_local_odt_package(tmp_path: Path) -> None:
-    """A local .odt file uses the same native import route as Word documents."""
+    """A local .odt file uses the same native import route as OOXML documents."""
     path = tmp_path / "sample.odt"
     path.write_bytes(b"package bytes")
 

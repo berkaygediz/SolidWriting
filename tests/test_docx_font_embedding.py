@@ -3,7 +3,7 @@
 """Tests for DOCX font embedding (Axis B).
 
 No Qt, no I/O beyond in-memory zip read/write through :mod:`zipfile`.
-Word compatibility of the produced package cannot be verified locally and
+OOXML compatibility of the produced package cannot be verified locally and
 is not claimed; these tests pin the package shape the exporter emits.
 """
 

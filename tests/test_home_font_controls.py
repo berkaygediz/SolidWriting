@@ -106,7 +106,7 @@ def test_the_font_family_combo_is_editable_so_any_family_can_be_typed(
     assert combo.lineEdit().placeholderText() == "Font family"
     labels = tuple(combo.itemText(i) for i in range(combo.count()))
     assert labels[: len(TS_FONT_LABELS)] == TS_FONT_LABELS
-    # The tail is the installed system families (Word's own behaviour).
+    # The tail is the installed system families (OOXML's own behaviour).
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
         _system = QFontDatabase().families()

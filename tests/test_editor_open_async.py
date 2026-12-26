@@ -18,7 +18,7 @@ from typing import Any
 from e2e_helpers import build as build
 from PySide6.QtWidgets import QApplication
 
-#: The same real Word-produced file the drop/open e2e test uses.
+#: The same real OOXML-produced file the drop/open e2e test uses.
 REAL_DOCX = (
     Path(__file__).resolve().parents[1]
     / "tools"

@@ -58,10 +58,10 @@ def build_stylesheet(data: StylesData) -> Stylesheet | None:
     """
     ALL defined paragraph and character styles are carried over (not just the
     ones in use) so a style authored in the editor survives a save→reopen even
-    before it's applied to any content - matching Word, which keeps style
+    before it's applied to any content - matching OOXML, which keeps style
     definitions regardless of use. Display names come from ``w:name``.
 
-    A file that marks no style ``w:qFormat`` (LibreOffice) also gets the usual
+    A file that marks no style ``w:qFormat`` (ODF) also gets the usual
     Quick Styles gallery appended.
     """
     include: dict[str, None] = {}
@@ -134,7 +134,7 @@ def build_stylesheet(data: StylesData) -> Stylesheet | None:
         doc_defaults_xml=data.doc_defaults_xml,
         latent_styles_xml=data.latent_styles_xml,
     )
-    # A producer that never writes w:qFormat (LibreOffice) still gets Word's
+    # A producer that never writes w:qFormat (ODF) still gets OOXML's
     # usual gallery. A file that marks even one
     # gallery style knows what its gallery is, so it is left alone.
     if not any(s.quick for s in styles):
@@ -146,7 +146,7 @@ def build_stylesheet(data: StylesData) -> Stylesheet | None:
     return sheet
 
 
-# Word's conditional-border priority, HIGH -> LOW. First definition wins, so
+# OOXML's conditional-border priority, HIGH -> LOW. First definition wins, so
 # the caller merges in this order with the accumulated record as `over` (see
 # the merge in _map_table). The charter's Medium List 2 proves firstRow beats
 # firstCol: its header keeps firstRow's bottom single (firstCol nils it) and

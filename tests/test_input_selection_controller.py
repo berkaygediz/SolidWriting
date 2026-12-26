@@ -1450,7 +1450,7 @@ def test_an_outer_edge_grip_drag_clamps_to_the_page_and_to_the_minimum() -> None
     assert preview is not None and preview.x == 262.0
 
 
-# ---- table move handle (Word's top-left corner icon) -------------------
+# ---- table move handle (OOXML's top-left corner icon) -------------------
 
 
 def _move_doc() -> tuple[Paragraph, TableBlock, Paragraph]:
@@ -1540,7 +1540,7 @@ def test_the_corner_handle_survives_a_press_that_never_crosses_a_grip() -> None:
     assert hit_test_column_boundary(h.tree, 0, x, y) is None
     assert hit_test_row_boundary(h.tree, 0, x, y) is None
     # A hover in the MIDDLE of the table still parks the icon on the corner:
-    # the affordance is the WHOLE table (Word keeps the handle findable), not
+    # the affordance is the WHOLE table (OOXML keeps the handle findable), not
     # just the one pixel the press grabs - so a user sees the thing to grab.
     placed = _placed(h)
     h.hover(placed.x + placed.width / 2, placed.y + placed.height / 2)

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Automatic hyphenation: the committed break table, Word's rules, and the layout hook.
+"""Automatic hyphenation: the committed break table, OOXML's rules, and the layout hook.
 
 Inventory (9 tests): table answer (1), minimum run on each side (1), unknown word
 (1), soft-hyphen insertion (1), committed data (1), settings decode (1), settings

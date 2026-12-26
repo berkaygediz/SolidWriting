@@ -50,12 +50,12 @@ class MeasureContext(Protocol):
     def measure_text(self, text: str) -> TextMetrics: ...
 
 
-#: Word's single-spaced line height, in em, for the faces whose hhea metrics
+#: OOXML's single-spaced line height, in em, for the faces whose hhea metrics
 #: sum to it (Arial/Arimo and Times New Roman/Tinos both report 1.1499em).
 _FULL_LINE_EM = 1.15
-#: Smallest size (px) at which Word's whole-pixel rounding stops mattering.
+#: Smallest size (px) at which OOXML's whole-pixel rounding stops mattering.
 _FULL_LINE_MIN_PX = 16.0
-#: Clones Word lays out at exactly 1.15em per single-spaced line.
+#: Clones OOXML lays out at exactly 1.15em per single-spaced line.
 _FULL_LINE_FAMILIES = frozenset({"Arimo", "Tinos"})
 
 
@@ -242,16 +242,16 @@ def font_metrics(font: str) -> FontMetrics:
     family = font[font.index("px ") + 3 :].strip() if "px " in font else font
     resolved = clone_family_for(family)[0]
     ratio = metrics_for(resolved)
-    # The line gap stays a FLOAT px (Word lays out fractional em-derived
+    # The line gap stays a FLOAT px (OOXML lays out fractional em-derived
     # steps and only rounds the resulting position): flooring it to whole
     # pixels collapses 0.44px to 0 (hhea 67/2048 at 10pt) or jumps 2px.
     gap = line_gap_for(resolved) * size
     if resolved in _FULL_LINE_FAMILIES and size >= _FULL_LINE_MIN_PX:
-        # Word's single-spaced line for the metric-compatible clones is 1.15em
+        # OOXML's single-spaced line for the metric-compatible clones is 1.15em
         # tall. Half-up whole-pixel ascent/descent rounding only reproduces the
         # measured 10pt pitch; from 12pt up it undershoots the line box (13.05pt
         # instead of 13.8pt at 12pt), which shifts page breaks by a fraction of
-        # a line. Measured on a 12pt Times New Roman body at 1.5 spacing: Word
+        # a line. Measured on a 12pt Times New Roman body at 1.5 spacing: OOXML
         # advances 20.7pt per line (1.5 x 13.8pt) while the rounded ratios give
         # 19.125pt.
         result = FontMetrics(

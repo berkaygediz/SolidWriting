@@ -330,7 +330,7 @@ def _image_only_paragraph(
         vertical_relative = _property(graphic, _STYLE, "vertical-rel")
         text_alignment: Literal["top", "center", "bottom", "baseline"] | None
         # An as-character image sits on the text baseline. With no explicit
-        # vertical position, LibreOffice keeps the image at the top of its
+        # vertical position, ODF keeps the image at the top of its
         # line; proportional line spacing adds the extra leading below it.
         # Mapping the default to "bottom" instead pushed the image down by
         # that leading. Explicit top/middle/bottom positions map to the same

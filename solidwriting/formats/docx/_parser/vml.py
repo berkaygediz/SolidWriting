@@ -44,11 +44,11 @@ def parse_vml_pict(pict: XmlNode, ctx: ParseCtx) -> IRInline | None:
     if rel_id:
         shape = find_deep(pict, "v:shape")
         style = vml_style(shape)
-        # Word's picture watermark (Design > Watermark, id WordPictureWatermark…)
+        # OOXML's picture watermark (Design > Watermark, id WordPictureWatermark…)
         # is position:absolute in the header, centred in the margin frame and
         # z-indexed behind the text. Anchor it: an absolute anchor contributes
         # no flow height (height 0 downstream), so the body keeps its top
-        # margin exactly as Word lays it out instead of being pushed under the
+        # margin exactly as OOXML lays it out instead of being pushed under the
         # full-page picture.
         absolute = style.get("position", "").strip().lower() == "absolute"
         kwargs: dict[str, Any] = {"rel_id": rel_id, "anchored": absolute}
@@ -66,7 +66,7 @@ def parse_vml_pict(pict: XmlNode, ctx: ParseCtx) -> IRInline | None:
                 style.get("mso-position-horizontal", "").strip().lower() == "center"
             ):
                 kwargs["anchor_align"] = "center"
-            # Word centres a picture watermark inside the MARGIN frame
+            # OOXML centres a picture watermark inside the MARGIN frame
             # vertically too (mso-position-vertical:center relative:margin) -
             # for a full-page picture that lands at the page top (COM reports
             # Top = -999995 = wdShapeCenter), not at the header distance.
@@ -79,7 +79,7 @@ def parse_vml_pict(pict: XmlNode, ctx: ParseCtx) -> IRInline | None:
         if h is not None:
             kwargs["height_emu"] = h
         return IRInlineImage(**kwargs)
-    # Word's horizontal rule (Insert > Horizontal Line, and the rule one gets
+    # OOXML's horizontal rule (Insert > Horizontal Line, and the rule one gets
     # from typing "---" + Enter) is a VML picture of a zero-width v:shape
     # family element marked o:hr="t". The model has no inline VML shape flow, so
     # the element round-trips VERBATIM in a zero-width Run (CharStyle.pict_xml)
@@ -104,7 +104,7 @@ def parse_vml_pict(pict: XmlNode, ctx: ParseCtx) -> IRInline | None:
                 "A VML horizontal rule whose XML could not be captured was skipped.",
             )
             return None
-    # Word's text watermark (Design > Watermark) is document-wide, not a body
+    # OOXML's text watermark (Design > Watermark) is document-wide, not a body
     # shape: capture it on the ctx (hoisted out of the block stream) and emit NO
     # block for it, so it is re-emitted as a VML shape in the headers on export.
     wm = vml_watermark(pict)
@@ -157,7 +157,7 @@ EMU_PER = {
 def vml_length_to_emu(raw: str | None) -> float | None:
     """
     A VML length ("72pt", "1in", "96px", ".5cm", bare number) → EMU. Bare
-    numbers default to points - the unit Word emits for w:pict style
+    numbers default to points - the unit OOXML emits for w:pict style
     width/height.
     """
     if raw is None:
@@ -192,7 +192,7 @@ _RE_VML_WS_SPLIT = re.compile(_WS_RUN)
 def vml_color(raw: str | None) -> str | None:
     """
     A VML colour attribute → ``"#rrggbb"``. Accepts "#RRGGBB", "#RGB", a named
-    colour, and Word's "#rrggbb [theme-index]" form (leading token).
+    colour, and OOXML's "#rrggbb [theme-index]" form (leading token).
     """
     if raw is None:
         return None
@@ -261,8 +261,8 @@ def _vml_fraction(raw: str | None) -> float | None:
 
 def vml_watermark(pict: XmlNode) -> IRWatermark | None:
     """
-    Word's text watermark (Design > Watermark): a VML shape in a header whose
-    ``v:textpath`` draws its ``string`` as text (ECMA-376 Part 4). Only Word's
+    OOXML's text watermark (Design > Watermark): a VML shape in a header whose
+    ``v:textpath`` draws its ``string`` as text (ECMA-376 Part 4). Only OOXML's
     own watermark shape counts - its ``id`` is ``PowerPlusWaterMarkObject*``, or
     the shape is placed absolutely and centred both ways. Other header WordArt
     (a logo, a title) is NOT a watermark and returns ``None``.
@@ -422,7 +422,7 @@ def parse_vml_shape(pict: XmlNode, ctx: ParseCtx) -> IRInlineShape | None:
     preset = vml_element_preset(node.tagName)
     if preset is None:
         # v:shape - resolve the MSO shape type from @o:spt, else the `_tNNN`
-        # suffix of its @type shapetype reference (Word encodes the spt there).
+        # suffix of its @type shapetype reference (OOXML encodes the spt there).
         spt = attr(node, "o:spt")
         if spt is None:
             # The shapetype the shape is drawn from carries the spt too.

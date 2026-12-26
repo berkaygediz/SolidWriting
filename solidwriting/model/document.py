@@ -183,7 +183,7 @@ class EastAsianLayout:
 class SymbolGlyph:
 
     font: str
-    # UPPER-CASE hex code point Word stores (usually Private-Use, e.g. "F0E0").
+    # UPPER-CASE hex code point OOXML stores (usually Private-Use, e.g. "F0E0").
     char: str
 
 
@@ -218,7 +218,7 @@ class CharStyle:
     lang: RunLang | None = None
     # Underline style (w:u/@w:val) - only when underline; absent ⇒ "single".
     underline_style: UnderlineStyle | None = None
-    # Explicit underline color; absent ⇒ the run's text color (Word's "auto").
+    # Explicit underline color; absent ⇒ the run's text color (OOXML's "auto").
     underline_color: str | None = None
     # Hidden text (w:vanish): never laid out/painted/reachable, survives Select-All→Delete.
     hidden: bool | None = None
@@ -228,7 +228,7 @@ class CharStyle:
     # East-Asian run typography (w:eastAsianLayout); round-trip only.
     east_asian_layout: EastAsianLayout | None = None
     letter_spacing_px: float | None = None
-    # Background highlight (Word's text highlight). None = absent/inherited.
+    # Background highlight (OOXML's text highlight). None = absent/inherited.
     highlight_color: str | None = None
     # Explicit "no highlight" override (w:highlight w:val="none", ):
     # clears a style highlight; ignored when highlight_color is set.
@@ -282,21 +282,21 @@ class CharStyle:
     caps: bool | None = None
     # Small capitals (w:smallCaps) - takes precedence over `caps` when both set.
     small_caps: bool | None = None
-    # Run-level w:snapToGrid; Word default ON, explicit False opts out. Absent = ON.
+    # Run-level w:snapToGrid; OOXML default ON, explicit False opts out. Absent = ON.
     snap_to_grid: bool | None = None
     # Symbol-font glyph (w:sym); fontFamily is set to `font` on import.
     symbol: SymbolGlyph | None = None
     # Format revision (w:rPrChange) - the PREVIOUS w:rPr, held verbatim as the
     # serialized subtree and re-emitted unchanged on export. Round-trip only,
     # and verbatim rather than typed for the same reason as
-    # ``ParaStyle.para_change_xml``: Word records only what it changed.
+    # ``ParaStyle.para_change_xml``: OOXML records only what it changed.
     run_change_xml: str | None = None
     # Complex-script font size (w:szCs) - only when it differs from `font_size_px`;
-    # absent = export re-emits the Latin size, like Word does.
+    # absent = export re-emits the Latin size, like OOXML does.
     font_size_cs_px: float | None = None
-    # Complex-script bold (w:bCs) - independent of `bold`; absent = Word default False.
+    # Complex-script bold (w:bCs) - independent of `bold`; absent = OOXML default False.
     bold_cs: bool | None = None
-    # Complex-script italic (w:iCs) - independent of `italic`; absent = Word default False.
+    # Complex-script italic (w:iCs) - independent of `italic`; absent = OOXML default False.
     italic_cs: bool | None = None
     # Japanese/Chinese ruby annotation (w:ruby) - kept VERBATIM as the serialized
     # subtree and re-emitted unchanged on export. The layout engine has no ruby
@@ -304,7 +304,7 @@ class CharStyle:
     ruby_xml: str | None = None
     # VML horizontal rule (w:pict wrapping a v:shape element with o:hr="t") -
     # kept VERBATIM as the serialized subtree and re-emitted unchanged on
-    # export. Not modeled or painted; the run takes no layout space. Word is
+    # export. Not modeled or painted; the run takes no layout space. OOXML is
     # the ground truth for how the rule looks.
     pict_xml: str | None = None
 
@@ -340,7 +340,7 @@ class TabStop:
     cleared: bool | None = None
 
 
-# Tab stops are stored in px, but Word states its tolerances and its
+# Tab stops are stored in px, but OOXML states its tolerances and its
 # limits in points (a half-point epsilon and a 1584-point bound). Convert once here so
 # the command, the Tabs dialog and the ruler all share ONE tolerance - the
 # reference deliberately replaced four hardcoded ``0.5``s with this constant.
@@ -382,7 +382,7 @@ class ParaStyle:
     line_rule: Literal["exact", "atLeast"] | None = None
     # Fixed line height in px - meaningful only alongside line_rule.
     line_height_px: float | None = None
-    # Word's automatic paragraph spacing (w:beforeAutospacing) - export-only flags;
+    # OOXML's automatic paragraph spacing (w:beforeAutospacing) - export-only flags;
     # space_before_px/space_after_px hold the BAKED auto value.
     space_before_auto: bool | None = None
     space_after_auto: bool | None = None
@@ -424,7 +424,7 @@ class ParaStyle:
     # Explicit "no shading" override (w:shd w:val="clear", ) - ignored
     # when `shading` is set (a concrete fill wins).
     shading_cleared: bool | None = None
-    # Widow/orphan control (w:widowControl). Word default ON; absent = ON.
+    # Widow/orphan control (w:widowControl). OOXML default ON; absent = ON.
     widow_control: bool | None = None
     # Exclude this paragraph from line numbering (w:suppressLineNumbers). Absent = off.
     suppress_line_numbers: bool | None = None
@@ -439,7 +439,7 @@ class ParaStyle:
     # Format revision (w:pPrChange) - the PREVIOUS w:pPr, held verbatim as the
     # serialized subtree and re-emitted unchanged on export. It is round-trip
     # only (no layout effect), and it has to be verbatim rather than a typed
-    # structure because Word writes only the properties it actually changed:
+    # structure because OOXML writes only the properties it actually changed:
     # decoding the rest would be inventing defaults the file never stated.
     para_change_xml: str | None = None
     # Disable automatic hyphenation (w:suppressAutoHyphens). Absent = off.
@@ -499,7 +499,7 @@ class Paragraph:
     # Block-level content-control ancestry (w:sdt), outer→inner. Treat as IMMUTABLE;
     # None (never ()) = not in a control.
     sdt_path: tuple[str, ...] | None = None
-    # Word's persistent paragraph identity (w14:paraId) - 8 hex digits; absent on new.
+    # OOXML's persistent paragraph identity (w14:paraId) - 8 hex digits; absent on new.
     para_id: str | None = None
     # Companion to para_id (w14:textId).
     text_id: str | None = None
@@ -528,14 +528,14 @@ class ImageAnchor:
     decorative: bool | None = None
     # Stacking order among anchored images in the SAME layer; higher paints on top.
     z: int | None = None
-    # wp:positionH/@wp:align - Word writes EITHER this or the offset, never
+    # wp:positionH/@wp:align - OOXML writes EITHER this or the offset, never
     # both. Kept apart from ImageBlock.align because that slot doubles as the
     # paragraph alignment when no anchor align was written; only THIS one may
     # reposition the box inside its reference frame.
     align: Literal["left", "right", "center"] | None = None
     # wp:positionV/@wp:align (or VML mso-position-vertical) - the vertical twin
-    # of `align`: Word centers a full-page picture watermark inside the MARGIN
-    # frame (Word COM: Left/Top = -999995 = wdShapeCenter, relH/relV = margin),
+    # of `align`: OOXML centers a full-page picture watermark inside the MARGIN
+    # frame (reference engine: Left/Top = -999995 = wdShapeCenter, relH/relV = margin),
     # which lands it at the page top, not at the header distance.
     valign: Literal["top", "center", "bottom"] | None = None
 
@@ -591,7 +591,7 @@ class ImageBlock:
     anchor: ImageAnchor | None = None
     field_id: str | None = None
     sdt_path: tuple[str, ...] | None = None
-    # Word's persistent drawing identity (wp14:anchorId/editId); absent = new image.
+    # OOXML's persistent drawing identity (wp14:anchorId/editId); absent = new image.
     drawing_id: DrawingId | None = None
     # Verbatim `wp:wrap*` child of `wp:anchor`; writer re-emits it so wrap
     # sides/polygons survive the round trip. Paint behavior keys off `wrap`.
@@ -732,7 +732,7 @@ class ShapeBlock:
     wrap: Literal["block", "square"] | None = None
     # Absolutely-positioned anchored shape (wp:anchor); reuses ImageBlock.anchor.
     anchor: ImageAnchor | None = None
-    # Word's persistent drawing identity (wp14:anchorId/editId).
+    # OOXML's persistent drawing identity (wp14:anchorId/editId).
     drawing_id: DrawingId | None = None
     field_id: str | None = None
     sdt_path: tuple[str, ...] | None = None
@@ -843,7 +843,7 @@ class TableCell:
     cell_mark_xml: str | None = None
     # w:cnfStyle -- conditional-formatting style id for this cell (e.g.
     # "firstRow", "lastColumn"). Verbatim only; the attribute is a space-
-    # separated list Word authors itself. Same rule as ``cell_change_xml``.
+    # separated list OOXML authors itself. Same rule as ``cell_change_xml``.
     cnf_style: str | None = None
 
 
@@ -879,7 +879,7 @@ class TableRow:
     props: RowProps | None = None
     # w:gridBefore / w:gridAfter - a leading/trailing span of EMPTY grid
     # columns this row does not occupy (ECMA-376, CT_Tr). Absent = the row
-    # starts at column 0 and ends at the last populated column. Word lets
+    # starts at column 0 and ends at the last populated column. OOXML lets
     # rows legally be short; keeping the gap verbatim is what round-trips it.
     grid_before: int | None = None
     grid_after: int | None = None
@@ -967,7 +967,7 @@ class TableBlock:
     default_borders: TableBorders | None = None
     # Table-level default fill (w:tblPr/w:shd) applied unless a cell overrides it.
     default_shading: str | None = None
-    # Table-level default cell margins (w:tblCellMar); absent = Word's defaults.
+    # Table-level default cell margins (w:tblCellMar); absent = OOXML's defaults.
     default_cell_margin: CellMargin | None = None
     # Table-style reference (w:tblStyle → Document.table_styles); cells stay concrete.
     style_id: str | None = None
@@ -988,7 +988,7 @@ class EquationBlock:
     # The equation as a Presentation-MathML AST (the canonical form).
     equation: MathEquation
     kind: Literal["equation"] = "equation"
-    # Horizontal placement. Absent ⇒ "center" (Word display math).
+    # Horizontal placement. Absent ⇒ "center" (OOXML display math).
     align: Literal["left", "center", "right"] | None = None
     # Uniform size multiplier, default 1; `.docx` round-trips it as run font size.
     scale: float | None = None
@@ -1070,14 +1070,14 @@ class FieldSpecPageRef:
 @dataclass(frozen=True, slots=True)
 class FieldSpecFormula:
 
-    # The whole field instruction Word stores for a table formula - the formula
+    # The whole field instruction OOXML stores for a table formula - the formula
     # itself plus its optional ``\#`` numeric picture, e.g. ``=SUM(ABOVE)`` or
-    # ``=A1*2 \# "0.00"``. Word's "field keyword" for it is the formula, so the
+    # ``=A1*2 \# "0.00"``. OOXML's "field keyword" for it is the formula, so the
     # first instruction token already starts with ``=``.
     formula: str
-    # The result Word cached for the field, kept so a field that has no table to
+    # The result OOXML cached for the field, kept so a field that has no table to
     # read (imported before it reached the editor, or moved out of one) still
-    # shows what Word showed instead of going blank.
+    # shows what OOXML showed instead of going blank.
     result: str = ""
     type: Literal["FORMULA"] = "FORMULA"
 
@@ -1107,7 +1107,7 @@ class FieldDef:
     # Parsed spec for built-ins the editor understands; absent for opaque custom fields.
     spec: FieldSpec | None = None
     # w:dirty from the field's BEGIN marker: the cached result is stale, so
-    # Word refreshes it on open. Cleared by computing a new result.
+    # OOXML refreshes it on open. Cleared by computing a new result.
     dirty: bool = False
 
 
@@ -1170,7 +1170,7 @@ class LineNumbering:
     count_by: int | None = None
     # w:start - the first line's number (default 1).
     start: int | None = None
-    # w:restart - counter reset policy; absent = "newPage" (Word's default).
+    # w:restart - counter reset policy; absent = "newPage" (OOXML's default).
     restart: Literal["continuous", "newPage", "newSection"] | None = None
     # w:distance - gap (px) between the numbers and the text edge.
     distance_px: float | None = None
@@ -1279,7 +1279,7 @@ class SectionProps:
     # Restart page numbering at this section's first page. Absent = continue.
     page_number_start: int | None = None
     # w:pgNumType w:fmt - the numbering style, verbatim. Absent = the file said
-    # nothing (decimal stays implicit, exactly like Word's default).
+    # nothing (decimal stays implicit, exactly like OOXML's default).
     page_number_format: str | None = None
     # The file carried a <w:pgNumType/> element that states nothing at all, so
     # it is written back rather than dropped.
@@ -1292,7 +1292,7 @@ class SectionProps:
     header_distance_px: float | None = None
     # w:pgMar/@w:footer - absent = center the band in the bottom margin.
     footer_distance_px: float | None = None
-    # w:pgMar/@w:gutter - the binding margin Word adds to the page's INSIDE
+    # w:pgMar/@w:gutter - the binding margin OOXML adds to the page's INSIDE
     # edge (0 = no gutter). Mirrored pages put it on the other side.
     gutter_px: float = 0.0
     # w:formProt - forms mode for this section (None = the file said nothing).
@@ -1302,7 +1302,7 @@ class SectionProps:
     # nothing, so the horizontal default applies).
     text_direction: str | None = None
     # w:vAlign - the section's vertical alignment (ST_VerticalJc): "center",
-    # "both" (Word's "Justified"), or "bottom". Absent (None) = "top", the
+    # "both" (OOXML's "Justified"), or "bottom". Absent (None) = "top", the
     # default, which is written as nothing (the same rule as a cell's v_align).
     # Round-tripped only for now; layout does not yet shift the page's body.
     valign: str | None = None
@@ -1347,21 +1347,21 @@ class CompatSetting:
 
 @dataclass(frozen=True, slots=True)
 class Watermark:
-    """Word's Design > Watermark - a VML text shape (``v:textpath``) that a header part carries
-    behind the page's text (ECMA-376 Part 4, VML). The model keeps the five properties Word's
+    """OOXML's Design > Watermark - a VML text shape (``v:textpath``) that a header part carries
+    behind the page's text (ECMA-376 Part 4, VML). The model keeps the five properties OOXML's
     own watermark shape encodes, so an imported watermark survives a save instead of being
     dropped as an unmodelled ``w:pict`` (the pre-existing behaviour).
 
-    A ``Document.watermark`` is document-wide: Word draws the same watermark on every page,
+    A ``Document.watermark`` is document-wide: OOXML draws the same watermark on every page,
     and stores it in each header part. On export it is re-emitted as a VML shape at the start
-    of every header (matching how Word writes it). The canvas renderers do not draw it yet
+    of every header (matching how OOXML writes it). The canvas renderers do not draw it yet
     """
 
     # The watermark text (v:textpath@string); blank text is never stored.
     text: str
-    # v:textpath style font-family; Word's default body font when absent.
+    # v:textpath style font-family; OOXML's default body font when absent.
     font: str = "Calibri"
-    # The shape's fillcolor (#RRGGBB); Word's grey when absent.
+    # The shape's fillcolor (#RRGGBB); OOXML's grey when absent.
     color_hex: str = "#C0C0C0"
     # The shape is turned (rotation != 0) -> drawn corner-to-corner.
     diagonal: bool = True
@@ -1371,7 +1371,7 @@ class Watermark:
 
 @dataclass(frozen=True, slots=True)
 class DocProperties:
-    """Package document properties - ``docProps/core.xml``, the panel Word shows under File >
+    """Package document properties - ``docProps/core.xml``, the panel OOXML shows under File >
     Info > Properties. Everything is text in OOXML, so nothing here is normalized: a date
     rides along as its W3CDTF string, verbatim.
 
@@ -1421,7 +1421,7 @@ class Document:
 
     section: SectionProps
     blocks: tuple[Block, ...]
-    # Named styles (Word's style gallery) - see model/stylesheet.py.
+    # Named styles (OOXML's style gallery) - see model/stylesheet.py.
     stylesheet: Stylesheet | None = None
     # List definitions keyed by id (docx numId space) - see model/lists.py.
     lists: dict[str, ListDefinition] | None = None
@@ -1441,10 +1441,10 @@ class Document:
     toc_anchor_block_id: str | None = None
     # Generic custom fields keyed by id (blocks carry membership via `field_id`).
     fields: dict[str, FieldDef] | None = None
-    # Default tab interval in px; absent = the engine's Word default (0.5in = 48px).
+    # Default tab interval in px; absent = the engine's OOXML default (0.5in = 48px).
     default_tab_stop_px: float | None = None
     # w:settings/w:mirrorMargins - inside/outside margins swap on even pages so
-    # the binding edge stays consistent (Word's Page Setup > Mirror margins).
+    # the binding edge stays consistent (OOXML's Page Setup > Mirror margins).
     mirror_margins: bool = False
     # w:settings/w:evenAndOddHeaders - even-page header/footer bands apply.
     # Kept on the model so a source that declared the flag without any even
@@ -1454,21 +1454,21 @@ class Document:
     compat_settings: tuple[CompatSetting, ...] | None = None
     # Legacy paragraph spacing compatibility flag; None means absent.
     compat_do_not_use_html_paragraph_auto_spacing: bool | None = None
-    # w:settings/w:autoHyphenation - Word breaks a word at a syllable boundary
+    # w:settings/w:autoHyphenation - OOXML breaks a word at a syllable boundary
     # with a trailing hyphen when it does not fit the line. Off when absent.
     auto_hyphenation: bool = False
     # w:settings/w:hyphenationZone (twips -> px): how far the word may reach into
-    # the right margin before Word hyphenates instead of wrapping. None = unset.
+    # the right margin before OOXML hyphenates instead of wrapping. None = unset.
     hyphenation_zone_px: float | None = None
     # w:settings/w:consecutiveHyphenLimit - how many lines in a row may end in a
-    # hyphen; None = Word's default of 2.
+    # hyphen; None = OOXML's default of 2.
     consecutive_hyphen_limit: int | None = None
     # w:settings/w:doNotHyphenateCaps - leave all-capitalised words whole.
     do_not_hyphenate_caps: bool = False
     compat_legacy_flags: tuple[tuple[str, str | None], ...] = ()
-    # Whether Word should refresh fields when opening the document.
+    # Whether OOXML should refresh fields when opening the document.
     update_fields_on_open: bool | None = None
-    # The Word setting controlling whether the document background is displayed.
+    # The OOXML setting controlling whether the document background is displayed.
     display_background_shape: bool | None = None
     # Persistent document identity GUID (w15:docId); absent = we don't mint one.
     doc_id: str | None = None
@@ -1485,7 +1485,7 @@ class Document:
     # the source package had none. Kept on the DOCUMENT (not the review layer)
     # so a plain open/save cycle cannot drop them.
     comments: dict[str, CommentDef] | None = None
-    # Package-level person presence info (word/people.xml), verbatim. Word
+    # Package-level person presence info (word/people.xml), verbatim. OOXML
     # writes this part when comments are saved with presence info; the reader
     # has no reasons to interpret it (it is presence metadata, not content), so
     # the raw subtree is kept byte-for-byte and re-emitted on save.
@@ -1499,8 +1499,8 @@ class Document:
     comments_ids_xml: str | None = None
     comments_extensible_xml: str | None = None
     comments_rels_xml: str | None = None
-    # Word theme part (word/theme/theme1.xml), verbatim. Round-tripped so a
-    # theme authored in Word keeps its font/colour scheme across save; the
+    # OOXML theme part (word/theme/theme1.xml), verbatim. Round-tripped so a
+    # theme authored in OOXML keeps its font/colour scheme across save; the
     # reader only consults it for style resolution, not for export.
     theme_xml: str | None = None
     # Tracked changes (w:ins / w:del) keyed by their OOXML w:id; absent = the
@@ -1508,7 +1508,7 @@ class Document:
     # `comments`: a plain open/save cycle must not silently accept or drop the
     # reviewer's markup.
     revisions: dict[str, RevisionDef] | None = None
-    # Word's Design > Watermark: a VML text shape the header parts carry behind
+    # OOXML's Design > Watermark: a VML text shape the header parts carry behind
     # the page. Kept on the DOCUMENT (like `comments`) so a plain open/save cycle
     # cannot drop it; the canvas renderers do not draw it yet (frozen render
     # pipeline), but the round trip preserves it.
@@ -1594,7 +1594,7 @@ class RevisionDef:
     start: DocPosition | None = None
     end: DocPosition | None = None
     # ``w:moveFromRangeStart``/``w:moveToRangeStart`` id of the range this move
-    # sits inside - the pair Word writes as SIBLINGS of the move element so an
+    # sits inside - the pair OOXML writes as SIBLINGS of the move element so an
     # accept/reject can tell which move a paragraph belonged to. Several moves
     # may share one range, so only the id is carried and the writer re-emits the
     # two markers around the move span.

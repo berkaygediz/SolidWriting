@@ -251,7 +251,7 @@ def parse_wsp_core(wsp: XmlNode, ctx: ParseCtx) -> WspCore | None:
             else:
                 fill_extra_xml = None
         # A text box (wps:cNvSpPr@txBox) with no fill element and no
-        # wps:style reference is transparent: Word's text-box default is "no
+        # wps:style reference is transparent: OOXML's text-box default is "no
         # fill", while a bare autoshape falls back to the theme's shape fill.
         if fill is None and fill_image_rel_id is None and fill_extra_xml is None:
             cnv_sp_pr = el(wsp, "wps:cNvSpPr")

@@ -61,7 +61,7 @@ class _ParagraphsMixin(_MapperBase):
         """
         style, list_level_indent_px = self._para_style_for(ir.props, in_cell, table_style_id)
         # Empty paragraphs take the paragraph MARK's formatting (w:pPr/w:rPr over
-        # the style cascade) - that's what sizes the empty line in Word.
+        # the style cascade) - that's what sizes the empty line in OOXML.
         mark_char = self._mark_char_for(ir.props.style_id, ir.props.mark_run_props)
         blocks: list[Block] = []
         runs: list[Run] = []
@@ -258,7 +258,7 @@ class _ParagraphsMixin(_MapperBase):
         # surviving content still occupies vertical space - but an image-only
         # paragraph shouldn't add a stray empty line.
         if not blocks and (pending_page_break or pending_column_break):
-            # A break-ONLY paragraph (no text/image of its own). Word leaves this
+            # A break-ONLY paragraph (no text/image of its own). OOXML leaves this
             # empty paragraph WHERE it is and rides the break onto the NEXT
             # paragraph - consuming the break here would strand the blank line on
             # the new page ahead of the real content (an extra ~20px the next

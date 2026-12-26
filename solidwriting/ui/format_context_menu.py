@@ -257,8 +257,8 @@ def _formula_click(app: EditorApp, table: TableBlock) -> Callable[[], None]:
 
 def _split_cells_click(app: EditorApp) -> Callable[[], None]:
     """
-    Opens Word's Split Cells dialog (``ui/table_split_dialog.py``): two
-    spinners for the piece counts, seeded with Word's own dialog defaults
+    Opens OOXML's Split Cells dialog (``ui/table_split_dialog.py``): two
+    spinners for the piece counts, seeded with OOXML's own dialog defaults
     (2 columns x 1 row - the fast path the bare row would dispatch). The
     submit numbers drive ``split_cells_cmd(cols, rows)`` - the caret stays
     put, so the live cell selection still names the pick, exactly as Sort's
@@ -943,7 +943,7 @@ def table_context_entries(app: EditorApp) -> list[MenuEntry]:
         MenuItem(kind="item", label="Delete Table", on_click=run(delete_table_cmd)),
     )
 
-    # Word's own three, and the same tick the Table tab's AutoFit menu uses.
+    # OOXML's own three, and the same tick the Table tab's AutoFit menu uses.
     current_mode = table.width_mode or "fixed"
     preferred = table.preferred_width
     align = table.align or "left"
@@ -1242,7 +1242,7 @@ def field_context_entries(app: EditorApp) -> list[MenuEntry]:
 
 def equation_context_entries(app: EditorApp, at: PagePoint | None) -> list[MenuEntry]:
     """The ``Edit Equation\u2026`` row for the equation under the right-click point.
-    Word parity: right-clicking a display-equation block (or an inline
+    OOXML parity: right-clicking a display-equation block (or an inline
     equation's U+FFFC) offers Edit Equation\u2026 - the caller the
     ``hit_test_equation`` docstring promises. Unlike the object group
     (SELECTION-based) this group is POINT-based; it is empty without a point,
@@ -1388,7 +1388,7 @@ def context_menu_entries(app: EditorApp, *, at: PagePoint | None = None) -> list
     if tables:
         return _join([clip, context, field, tables])
 
-    # 4. Prose / text selection: lean Word-style menu + compact Formatting submenu.
+    # 4. Prose / text selection: lean OOXML-style menu + compact Formatting submenu.
     prose_actions: list[MenuEntry] = []
     if editable:
         prose_actions.append(

@@ -502,7 +502,7 @@ def test_selection_rects_cover_every_line_in_document_order():
     tree = _two_block_doc()
     sel = DocSelection(anchor=_pos("p1", 2), focus=_pos("p2", 5))
     rects = selection_rects(tree, sel)
-    # Interior lines extend 4px past the text end (Word marks the line break).
+    # Interior lines extend 4px past the text end (OOXML marks the line break).
     assert [(r.page_index, r.x, r.y, r.width, r.height) for r in rects] == [
         (0, 112.0, 96.0, 28.0, LINE_H),
         (0, 96.0, 117.0, 28.0, LINE_H),
@@ -1326,7 +1326,7 @@ def test_the_table_move_handle_sits_on_the_tables_top_left_corner():
 
 
 def test_the_corner_the_handle_owns_carries_no_resize_grip():
-    # Word puts the move icon on the corner; the resize grips own the BORDERS.
+    # OOXML puts the move icon on the corner; the resize grips own the BORDERS.
     # The left border deliberately has no column grip (it was left free for
     # this handle) and a row grip only reaches bottom edges - so probing the
     # grips first can never steal the handle's pixel.
@@ -1337,7 +1337,7 @@ def test_the_corner_the_handle_owns_carries_no_resize_grip():
 
 
 def test_the_move_affordance_shows_the_handle_anywhere_over_the_table():
-    # Word keeps the corner icon FINDABLE: it parks on the corner while the
+    # OOXML keeps the corner icon FINDABLE: it parks on the corner while the
     # pointer rests anywhere over the table, not just on the one pixel the
     # press grabs. The hit still names the top-left corner in both cases.
     tree = _table_tree()  # a 400x120 table at (100, 100)
@@ -1361,7 +1361,7 @@ def test_the_move_affordance_shows_the_handle_anywhere_over_the_table():
 
 
 def test_a_bottom_corner_is_a_diagonal_resize_target():
-    # Word's bottom corners resize the whole table diagonally: a square
+    # OOXML's bottom corners resize the whole table diagonally: a square
     # reaching 16px INTO the table plus 4px outside it.
     tree = _table_tree()  # right edge x=500, bottom edge y=220
     end = hit_test_table_corner(tree, 0, 490.0, 210.0)

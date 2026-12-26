@@ -163,12 +163,12 @@ def test_mirrors_the_columns_so_grid_column_0_sits_to_the_right_of_column_1():
 
 
 def test_cell_paragraph_spacing_keeps_every_space_after_like_word():
-    """Word sizes a row with every paragraph's space-after - a cell always ends
+    """OOXML sizes a row with every paragraph's space-after - a cell always ends
     with the row end mark, so nothing is trailing (measured: one line 18.3px +
-    SpaceAfter 8pt against Word's 29.2px row) - AND it counts the FIRST
+    SpaceAfter 8pt against OOXML's 29.2px row) - AND it counts the FIRST
     paragraph's space-before inside a cell too: on the charter's Revision
     History table (TOC1 spacing-before 360tw = 18pt, one paragraph per cell)
-    Word places the cell's paragraph 18.25pt below the row's top edge and the
+    OOXML places the cell's paragraph 18.25pt below the row's top edge and the
     row pitch measures 31.5-35.25pt = before 18pt + the line, so the branch
     that would skip the first before undersized every such row."""
     lines_only = replace(PARA, space_before_px=12.0, space_after_px=0.0)
@@ -184,7 +184,7 @@ def test_cell_paragraph_spacing_keeps_every_space_after_like_word():
     pt = placed_table(one)
     cell0 = pt.rows[0].cells[0]
     lines_h = sum(ln.height for ln in cell0.blocks[0].lines)
-    # The first paragraph's space-before DOES size the row (Word counts it).
+    # The first paragraph's space-before DOES size the row (OOXML counts it).
     assert pt.rows[0].height == close(lines_h + 12.0)
 
     # The space-after of that same single paragraph DOES size the row.
@@ -220,7 +220,7 @@ def test_cell_paragraph_spacing_keeps_every_space_after_like_word():
 
 
 def test_nested_table_cell_outer_inset_and_structural_empty():
-    """Keep Word's nested-table inset without charging its end mark a blank line."""
+    """Keep OOXML's nested-table inset without charging its end mark a blank line."""
     nested = TableBlock(
         id=fresh(),
         revision=0,

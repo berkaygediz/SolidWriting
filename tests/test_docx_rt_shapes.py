@@ -400,7 +400,7 @@ def test_a_text_box_without_a_fill_or_outline_imports_transparent() -> None:
       </wp:inline>
     </w:drawing></w:r></w:p>"""
     out = first_shape(run_import(simple_docx(drawing)).doc)
-    # Word's text-box default: no fill and no outline, so the frame paints only
+    # OOXML's text-box default: no fill and no outline, so the frame paints only
     # its text instead of a filled, outlined rectangle.
     assert out.fill == ShapeFillNone()
     assert out.stroke == ShapeStrokeNone()

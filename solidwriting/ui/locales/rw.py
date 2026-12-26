@@ -220,8 +220,8 @@ STRINGS: dict[str, str] = {
         "Urutonde rwawe: nimero z'amapaji cyangwa intera nka 1, 3-5."
     ),
     "Cut": "Kata",
-    "DOCM (Word, macros)": "DOCM (Word, macro)",
-    "DOCX (Word)": "DOCX (Word, inyandiko)",
+    "DOCM (OOXML, macros)": "DOCM (OOXML, macro)",
+    "DOCX (OOXML)": "DOCX (OOXML, inyandiko)",
     "Dark Mode": "Uburyo bwijimye",
     "Dark Page": "Ipaji yijimye",
     "Dark page": "Ipaji yijimye",
@@ -284,13 +284,13 @@ STRINGS: dict[str, str] = {
         "zisangiwe ({keys} funguo mu Cyongereza). Indimi z'imbonerahamwe zandika iburyo "
         "ujya ibumoso ntizishyizwe muri iyi verisiyo."
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.": (
-        "Dosiye y'inyandiko ya OpenDocument ihindurwa muri LibreOffice no mu zindi nzandiko"
+    "Editable OpenDocument text file for ODF and other ODF editors.": (
+        "Dosiye y'inyandiko ya OpenDocument ihindurwa muri ODF no mu zindi nzandiko"
         " "
         "za ODF."
     ),
-    "Editable Word document for sharing and further editing.": (
-        "Inyandiko ya Word ihindurwa kugira ngo isangizwe kandi ikomeze kwandikwamo."
+    "Editable OOXML document for sharing and further editing.": (
+        "Inyandiko ya OOXML ihindurwa kugira ngo isangizwe kandi ikomeze kwandikwamo."
     ),
     "Editing": "Guhindura",
     "Enable for 5 Minutes": "Emerera mu minota 5",
@@ -447,10 +447,10 @@ STRINGS: dict[str, str] = {
     "MCP client configuration": "Igenamiterere ry'umukiriya wa MCP",
     "MCP stdio tools": "Ibikoresho bya MCP stdio",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ): (
-        "Pakeji ya Word ikoresha macro ku nzira z'imirimo zisaba kontena ya .docm; dosiye "
+        "Pakeji ya OOXML ikoresha macro ku nzira z'imirimo zisaba kontena ya .docm; dosiye "
         "zoherejwe zikuraho macro."
     ),
     "Markdown": "Markdown (uburyo bw'inyandiko yoroshye)",
@@ -1039,8 +1039,8 @@ STRINGS: dict[str, str] = {
     "Web Layout": "Imiterere ya interineti",
     "Welcome to SolidWriting": "Murakaza neza kuri SolidWriting",
     "White": "Umweru",
-    "Word document (.docx)": "Inyandiko ya Word (.docx)",
-    "Word macro-enabled (.docm)": "Inyandiko ya Word ikoresha macro (.docm)",
+    "OOXML document (.docx)": "Inyandiko ya OOXML (.docx)",
+    "OOXML macro-enabled (.docm)": "Inyandiko ya OOXML ikoresha macro (.docm)",
     "Words": "Amagambo",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "

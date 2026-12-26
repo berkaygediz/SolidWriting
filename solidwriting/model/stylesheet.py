@@ -53,8 +53,8 @@ class NamedStyle:
     next_style: str | None = None
     # w:link - linked twin styleId for the paragraph/character pair.
     linked_style: str | None = None
-    # Word's ``w:qFormat`` - the style belongs in the Quick Styles gallery.
-    # None for a producer that never writes it (LibreOffice); see
+    # OOXML's ``w:qFormat`` - the style belongs in the Quick Styles gallery.
+    # None for a producer that never writes it (ODF); see
     # ``add_default_gallery``.
     quick: bool | None = None
 

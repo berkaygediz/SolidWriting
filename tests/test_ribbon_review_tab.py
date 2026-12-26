@@ -116,7 +116,7 @@ def test_the_review_tab_registers_eight_live_controls(build: Any) -> None:
     # the Design tab (ribbon_tab_design.py)
     # is built after the contextual picture/shape tabs, so it lands here, and
     # the References tab (ribbon_tab_references.py) sits between Layout and
-    # Review, as in Word.
+    # Review, as in OOXML.
     assert list(controller.tabs()) == [
         "file",
         "home",

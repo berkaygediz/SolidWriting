@@ -271,11 +271,11 @@ def test_strips_the_hyperlink_underline_blue_and_rstyle_from_regenerated_entries
 
     # indent - split with a backslash continuation so the docstring VALUE stays
     # one verbatim string (precedent: test_editor_font_format_commands.py).
-    # Word styles TOC entries with the "Hyperlink" character style (underline + blue),
+    # OOXML styles TOC entries with the "Hyperlink" character style (underline + blue),
     # applied via BOTH a `w:rStyle` reference (→ CharStyle.charStyleId) and the direct
     # formatting it resolves to, plus the internal `\l` link. Regenerating would
     # sample that look verbatim, so an updated TOC read as underlined blue links - and a
-    # retained charStyleId would re-emit `w:rStyle` on export so Word reapplies it. The
+    # retained charStyleId would re-emit `w:rStyle` on export so OOXML reapplies it. The
     # link, its underline/colour, AND the style reference must all be dropped.
     styles = styles_part_xml(
         '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/>'

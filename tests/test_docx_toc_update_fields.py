@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Regression tests: a DOCX export with a live TOC must ask Word to update fields."""
+"""Regression tests: a DOCX export with a live TOC must ask OOXML to update fields."""
 
 from __future__ import annotations
 

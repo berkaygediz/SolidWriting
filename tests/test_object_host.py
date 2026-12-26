@@ -473,7 +473,7 @@ def test_a_nudge_can_carry_an_anchored_image_onto_the_next_page(build: Any) -> N
     clamp to the starting page, so a photo could never leave it - measured, an
     offset of 2200 on a 1056px page still landed on the same page, 1144px past
     the paper. The nudge now resolves the target page and re-sequences the
-    block so it really lays out there, which is what Word does when a floating
+    block so it really lays out there, which is what OOXML does when a floating
     object is dragged past the bottom of its page."""
     # ~60 paragraphs of a full 624px line spills to several pages.
     editor = build(doc=doc_of(*(["word " * 80] * 60)))
@@ -596,7 +596,7 @@ def test_a_drag_cannot_park_an_object_off_the_paper(build: Any) -> None:
     """The PAPER is a hard boundary on both axes, for BOTH entry points.
 
     An object may sit anywhere ON the sheet - including in the margin, which
-    is where Word parks a floating picture - but it may never hang off an
+    is where OOXML parks a floating picture - but it may never hang off an
     edge: a inactive 24px overhang let a drag park a box partly off-page, and
     the arrow keys had the same hole on X. Past the bottom the move still
     crosses onto the next page (see the test above), landing inside that
@@ -696,7 +696,7 @@ def test_a_fresh_object_cannot_be_shoved_off_the_paper(build: Any) -> None:
     re-sequenced it 4160px past the bottom of the page it moved to. The
     landing is clamped first and only then converted into the anchor's own
     offset space; a drop that crosses a page lifts the anchor to a page frame
-    AT that landing, which is what Word does to an object dropped on another
+    AT that landing, which is what OOXML does to an object dropped on another
     page (flow+offset would place it wherever the flow happened to be)."""
     editor = build(doc=doc_of(*(["word " * 80] * 60)))
     page = editor.tree.pages[0]

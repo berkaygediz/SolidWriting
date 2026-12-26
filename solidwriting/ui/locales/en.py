@@ -153,8 +153,8 @@ KEYS: tuple[str, ...] = (
     "Custom range",
     "Custom range: page numbers or ranges such as 1, 3-5.",
     "Cut",
-    "DOCM (Word, macros)",
-    "DOCX (Word)",
+    "DOCM (OOXML, macros)",
+    "DOCX (OOXML)",
     "Dark Mode",
     "Dark Page",
     "Dark page",
@@ -198,8 +198,8 @@ KEYS: tuple[str, ...] = (
         "({keys} keys in English). Right-to-left interface locales are not shipped in this "
         "release."
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.",
-    "Editable Word document for sharing and further editing.",
+    "Editable OpenDocument text file for ODF and other ODF editors.",
+    "Editable OOXML document for sharing and further editing.",
     "Editing",
     "Enable for 5 Minutes",
     "End the relay session immediately.",
@@ -323,7 +323,7 @@ KEYS: tuple[str, ...] = (
     "MCP client configuration",
     "MCP stdio tools",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ),
     "Markdown",
@@ -722,8 +722,8 @@ KEYS: tuple[str, ...] = (
     "Web Layout",
     "Welcome to SolidWriting",
     "White",
-    "Word document (.docx)",
-    "Word macro-enabled (.docm)",
+    "OOXML document (.docx)",
+    "OOXML macro-enabled (.docm)",
     "Words",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "

@@ -112,14 +112,14 @@ def p_pr_xml(style: ParaStyle, ctx: PartCtx, mark_run: CharStyle | None = None) 
     if style.para_change_xml:
         c.append(style.para_change_xml)
 
-    # Word enforces CT_PPr's xsd:sequence - sort to the schema order.
+    # OOXML enforces CT_PPr's xsd:sequence - sort to the schema order.
     return el("w:pPr", None, "".join(order_children(c, PPR_ORDER)))
 
 
 def _mark_rank(m: ExportBookmarkMark) -> tuple[int, int]:
     """Order markers that share an offset. Within one offset a bookmark's END comes before an
     unrelated START, while a comment's START must come before its END - a zero-width comment
-    range would otherwise emit its close before its open and Word would refuse the pairing.
+    range would otherwise emit its close before its open and OOXML would refuse the pairing.
 
     A tracked insertion brackets a range too, so it opens AFTER every mark already sitting at
     that offset (those belong outside it) and closes AFTER a comment's end - a comment opened
@@ -183,7 +183,7 @@ def bookmark_el(m: ExportBookmarkMark) -> str:
     if m.tag == "comment":
         if m.kind == "start":
             return el("w:commentRangeStart", {"w:id": m.id})
-        # Word needs the reference run right after the range end - without it
+        # OOXML needs the reference run right after the range end - without it
         # the comment never surfaces as a balloon.
         return el("w:commentRangeEnd", {"w:id": m.id}) + el(
             "w:r", None, el("w:commentReference", {"w:id": m.id})

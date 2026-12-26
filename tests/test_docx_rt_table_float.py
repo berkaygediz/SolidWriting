@@ -158,7 +158,7 @@ def test_unparsable_offset_is_dropped_with_a_warning() -> None:
 def test_element_presence_is_kept_when_every_attribute_is_dropped() -> None:
     result = run_import(float_table('<w:tblpPr w:horzAnchor="weird" w:tblpX="@@"/>'))
     t = table_of(result.doc)
-    # Presence survives - Word honors w:tblpPr (float with defaults).
+    # Presence survives - OOXML honors w:tblpPr (float with defaults).
     assert t.float_props is not None
     assert t.float_props.horz_anchor is None
     assert t.float_props.left_offset_px is None
@@ -178,8 +178,8 @@ def test_absence_of_tblp_pr_emits_no_element() -> None:
 
 
 def test_column_anchor_is_treated_as_text_and_round_trips() -> None:
-    # w:horzAnchor="column" is non-conforming per ST_HAnchor, but Word and
-    # LibreOffice emit it; the tolerant parse keeps it.
+    # w:horzAnchor="column" is non-conforming per ST_HAnchor, but OOXML and
+    # ODF emit it; the tolerant parse keeps it.
     t = table_of(run_import(float_table('<w:tblpPr w:horzAnchor="column"/>')).doc)
     assert t.float_props is not None
     assert t.float_props.horz_anchor == "column"

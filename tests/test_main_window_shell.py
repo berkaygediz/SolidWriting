@@ -594,8 +594,8 @@ def test_ribbon_mounts_tabs_and_switches_only(build: Any) -> None:
 def test_the_ribbon_build_opens_on_home_and_contextual_hide_reaffirms_it(
     build: Any,
 ) -> None:
-    """Word opens on Home every launch. The sibling restored whichever ribbon tab had been saved
-    to ``ui.json`` at startup, so relaunching resumed Review/Help/Draw; Word always opens on
+    """OOXML opens on Home every launch. The sibling restored whichever ribbon tab had been saved
+    to ``ui.json`` at startup, so relaunching resumed Review/Help/Draw; OOXML always opens on
     Home, and ``apply_prefs`` now forces ``DEFAULT_TAB`` on load. solidwriting keeps no
     active-tab preference to restore, but the parity pin still matters twice over: * the real
     init path lands on Home, so a startup tab can never drift off it, and * a contextual tab
@@ -669,7 +669,7 @@ def test_the_mode_select_names_the_mode_it_just_entered(build: Any) -> None:
 
 
 def test_the_mode_hints_use_plain_colons_not_em_dashes() -> None:
-    """The three mode sentences read as a plain "Word: explanation" line, so the
+    """The three mode sentences read as a plain "OOXML: explanation" line, so the
     hint stays legible under every theme without a typographic em dash."""
     from solidwriting.ui.main_window import MODE_HINTS
 
@@ -783,7 +783,7 @@ def test_the_status_bar_zoom_slider_drives_the_zoom(build: Any) -> None:
 
 
 def test_the_ctrl_plus_and_ctrl_minus_chords_step_the_zoom(build: Any) -> None:
-    """Word's zoom chords ride the same ``behavior.zoom_step`` as the buttons."""
+    """OOXML's zoom chords ride the same ``behavior.zoom_step`` as the buttons."""
     editor = build(ribbon=True)
 
     editor._app_shortcuts["Ctrl++"].activated.emit()

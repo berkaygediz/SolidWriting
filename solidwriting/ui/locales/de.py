@@ -222,8 +222,8 @@ STRINGS: dict[str, str] = {
         "Benutzerdefinierter Bereich: Seitenzahlen oder Bereiche wie 1, 3-5."
     ),
     "Cut": "Ausschneiden",
-    "DOCM (Word, macros)": "DOCM (Word, Makros)",
-    "DOCX (Word)": "DOCX (Microsoft Word)",
+    "DOCM (OOXML, macros)": "DOCM (OOXML, Makros)",
+    "DOCX (OOXML)": "DOCX (OOXML)",
     "Dark Mode": "Dunkelmodus",
     "Dark Page": "Dunkle Seite",
     "Dark page": "Dunkle Seite",
@@ -283,11 +283,11 @@ STRINGS: dict[str, str] = {
         "Oberflächenschlüssel ({keys} Schlüssel auf Englisch). Oberflächensprachen mit "
         "Rechts-nach-links-Schrift sind in dieser Version nicht enthalten."
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.": (
-        "Bearbeitbare OpenDocument-Textdatei für LibreOffice und andere ODF-Editoren."
+    "Editable OpenDocument text file for ODF and other ODF editors.": (
+        "Bearbeitbare OpenDocument-Textdatei für ODF und andere ODF-Editoren."
     ),
-    "Editable Word document for sharing and further editing.": (
-        "Bearbeitbares Word-Dokument zum Teilen und Weiterbearbeiten."
+    "Editable OOXML document for sharing and further editing.": (
+        "Bearbeitbares OOXML-Dokument zum Teilen und Weiterbearbeiten."
     ),
     "Editing": "Bearbeitung",
     "Enable for 5 Minutes": "Für 5 Minuten aktivieren",
@@ -444,10 +444,10 @@ STRINGS: dict[str, str] = {
     "MCP client configuration": "MCP-Client-Konfiguration",
     "MCP stdio tools": "MCP-stdio-Werkzeuge",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ): (
-        "Makrofähiges Word-Paket für Arbeitsabläufe, die einen .docm-Container erfordern; "
+        "Makrofähiges OOXML-Paket für Arbeitsabläufe, die einen .docm-Container erfordern; "
         "exportierte Dateien entfernen Makros."
     ),
     "Markdown": "Markdown-Format",
@@ -1030,8 +1030,8 @@ STRINGS: dict[str, str] = {
     "Web Layout": "Weblayout",
     "Welcome to SolidWriting": "Willkommen bei SolidWriting",
     "White": "Weiß",
-    "Word document (.docx)": "Word-Dokument (.docx)",
-    "Word macro-enabled (.docm)": "Word mit Makros (.docm)",
+    "OOXML document (.docx)": "OOXML-Dokument (.docx)",
+    "OOXML macro-enabled (.docm)": "OOXML mit Makros (.docm)",
     "Words": "Wörter",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "

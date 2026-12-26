@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Synthetic Word binary row terminators and cell assembly."""
+"""Synthetic OOXML binary row terminators and cell assembly."""
 
 import struct
 from types import SimpleNamespace

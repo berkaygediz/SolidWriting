@@ -208,8 +208,8 @@ STRINGS: dict[str, str] = {
         "사용자 지정 범위: 1, 3-5 같은 페이지 번호 또는 범위입니다."
     ),
     "Cut": "잘라내기",
-    "DOCM (Word, macros)": "DOCM (Word, 매크로)",
-    "DOCX (Word)": "DOCX (Word 문서)",
+    "DOCM (OOXML, macros)": "DOCM (OOXML, 매크로)",
+    "DOCX (OOXML)": "DOCX (OOXML 문서)",
     "Dark Mode": "다크 모드",
     "Dark Page": "어두운 페이지",
     "Dark page": "어두운 페이지",
@@ -267,11 +267,11 @@ STRINGS: dict[str, str] = {
         " "
         "포함되지 않습니다."
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.": (
-        "LibreOffice 및 기타 ODF 편집기용으로 편집 가능한 OpenDocument 텍스트 파일입니다."
+    "Editable OpenDocument text file for ODF and other ODF editors.": (
+        "ODF 및 기타 ODF 편집기용으로 편집 가능한 OpenDocument 텍스트 파일입니다."
     ),
-    "Editable Word document for sharing and further editing.": (
-        "공유 및 추가 편집을 위한 편집 가능한 Word 문서입니다."
+    "Editable OOXML document for sharing and further editing.": (
+        "공유 및 추가 편집을 위한 편집 가능한 OOXML 문서입니다."
     ),
     "Editing": "편집",
     "Enable for 5 Minutes": "5분 동안 사용",
@@ -424,10 +424,10 @@ STRINGS: dict[str, str] = {
     "MCP client configuration": "MCP 클라이언트 구성",
     "MCP stdio tools": "MCP stdio 도구",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ): (
-        ".docm 컨테이너가 필요한 워크플로를 위한 매크로 사용 Word 패키지입니다. 내보낸 "
+        ".docm 컨테이너가 필요한 워크플로를 위한 매크로 사용 OOXML 패키지입니다. 내보낸 "
         "파일에서는 매크로가 제거됩니다."
     ),
     "Markdown": "Markdown 형식",
@@ -962,8 +962,8 @@ STRINGS: dict[str, str] = {
     "Web Layout": "웹 레이아웃",
     "Welcome to SolidWriting": "SolidWriting에 오신 것을 환영합니다",
     "White": "흰색",
-    "Word document (.docx)": "Word 문서 (.docx)",
-    "Word macro-enabled (.docm)": "Word 매크로 사용 (.docm)",
+    "OOXML document (.docx)": "OOXML 문서 (.docx)",
+    "OOXML macro-enabled (.docm)": "OOXML 매크로 사용 (.docm)",
     "Words": "단어",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "

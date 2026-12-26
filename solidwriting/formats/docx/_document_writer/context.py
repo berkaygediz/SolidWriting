@@ -22,7 +22,7 @@ class ExportBookmarkMark:
     ``tag`` selects the OOXML spelling: ``"bookmark"`` (the default, so every
     existing call site keeps its meaning) emits ``w:bookmarkStart/End``, while
     ``"comment"`` emits ``w:commentRangeStart/End`` plus, for an end, the
-    ``w:commentReference`` run Word requires to show the balloon. ``"ins"``
+    ``w:commentReference`` run OOXML requires to show the balloon. ``"ins"``
     brackets a tracked insertion with ``w:ins`` open/close tags and ``"del"``
     is a self-contained point that restores a tracked deletion in place;
     ``"moveTo"``/``"moveFrom"`` are the move-tracking pair with the same two
@@ -52,7 +52,7 @@ class ExportBookmarkMark:
     # a deletion, as w:t for a move-out (its runs stay CT_R).
     text: str = ""
     # ``w:moveFromRangeStart``/``w:moveToRangeStart`` id for the range pair
-    # that brackets this move. Word writes the two markers as siblings of the
+    # that brackets this move. OOXML writes the two markers as siblings of the
     # move element and pairs them on this id.
     range_id: str | None = None
 
@@ -73,7 +73,7 @@ class PartCtx:
     nextId: Callable[[], int]  # noqa: N815
     # model blockId -> bookmark start/end markers anchored there (body + bands).
     bookmarks_by_block: dict[str, list[ExportBookmarkMark]]
-    # model list id -> Word-valid integer numId (shared with numbering.xml).
+    # model list id -> OOXML-valid integer numId (shared with numbering.xml).
     list_id_map: Mapping[str, int]
     # Doc-wide set of already-emitted w14:paraId values (unique per document).
     seen_para_ids: set[str]

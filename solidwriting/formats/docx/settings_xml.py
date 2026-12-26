@@ -2,8 +2,8 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Write ``settings.xml`` with the document-level settings the model round-trips: distinct
 even/odd headers and footers, mirrored inside/outside margins, background-shape display (so
-Word paints the page colour), a non-default tab interval (``w:defaultTabStop``), any
-``w:compat`` flags, and an optional ``w:updateFields`` flag that asks Word to refresh fields
+OOXML paints the page colour), a non-default tab interval (``w:defaultTabStop``), any
+``w:compat`` flags, and an optional ``w:updateFields`` flag that asks OOXML to refresh fields
 on open.
 
 Unmodeled children are captured VERBATIM on import (``capture_settings_children``) when the
@@ -163,7 +163,7 @@ _CATALOG_RANK[(_W15_NS, "chartTrackingRefBased")] = len(SETTINGS_CATALOG) + 2
 _DOC_ID_RANK = len(SETTINGS_CATALOG) + 3
 
 # CT_Compat's legacy on/off children, in schema order. These are retained for
-# Word; only the separately modeled HTML-spacing flag affects layout here.
+# OOXML; only the separately modeled HTML-spacing flag affects layout here.
 COMPAT_LEGACY_FLAGS = (
     "useSingleBorderforContiguousCells", "wpJustification", "noTabHangInd", "noLeading",
     "spaceForUL", "noColumnBalance", "balanceSingleByteDoubleByteWidth", "noExtraLineSpacing",
@@ -494,10 +494,10 @@ class SettingsXmlOptions:
     doc_id: str | None = None
     # w:documentProtection, verbatim (settings.xml's own bytes, re-emitted).
     document_protection_xml: str | None = None
-    # w:updateFields - ask Word/LibreOffice to refresh fields on open. Used
+    # w:updateFields - ask OOXML/ODF to refresh fields on open. Used
     # for live-TOC exports so the TOC and PAGEREF values are current.
     update_fields: bool | None = None
-    # w:embedTrueTypeFonts - Word treats embedded odttf parts as installable
+    # w:embedTrueTypeFonts - OOXML treats embedded odttf parts as installable
     # faces. Set by Axis B only when the package actually carries fonts.
     embed_fonts: bool = False
     # Verbatim bytes of catalog children we do not model, captured on import,
@@ -520,7 +520,7 @@ def settings_xml(opts: SettingsXmlOptions) -> str:
         and opts.default_tab_stop_px > 0
         else None
     )
-    # w:displayBackgroundShape makes Word actually paint w:background (the page color).
+    # w:displayBackgroundShape makes OOXML actually paint w:background (the page color).
     legacy = dict(opts.compat_legacy_flags)
     legacy.pop("doNotUseHTMLParagraphAutoSpacing", None)
     if opts.compat_do_not_use_html_paragraph_auto_spacing is not None:
@@ -549,7 +549,7 @@ def settings_xml(opts: SettingsXmlOptions) -> str:
         else ""
     )
     doc_id = opts.doc_id if opts.doc_id and len(opts.doc_id) > 0 else None
-    # CT_Settings is an xsd:sequence; Word rejects out-of-order children. Modeled
+    # CT_Settings is an xsd:sequence; OOXML rejects out-of-order children. Modeled
     # children carry their catalog rank; captured children are ranked by their
     # tag. w15:docId follows the captured Office extensions. The
     # merged emission is stable-sorted by rank.

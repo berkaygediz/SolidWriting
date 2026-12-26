@@ -23,7 +23,7 @@ _CONTENT_TYPES = {
     "bmp": "image/bmp",
     "webp": "image/webp",
     "svg": "image/svg+xml",
-    # TIFF ships inside real documents (Word keeps legacy .tiff artwork such as
+    # TIFF ships inside real documents (OOXML keeps legacy .tiff artwork such as
     # a private document header banner) and Qt decodes it natively, so it is just as
     # displayable here as the raster formats above.
     "tif": "image/tiff",

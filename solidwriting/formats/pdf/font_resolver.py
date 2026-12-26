@@ -78,7 +78,7 @@ HEBREW_FONT_FILE: str = SINGLE_FACE_FILES[HEBREW_FONT_FAMILY]
 FALLBACK_FILE = "Arimo-Regular.ttf"
 
 # Dingbats none of the bundled faces carries, mapped to the nearest glyph the
-# bundled set does have. Word falls back to an installed symbol face (Segoe UI
+# bundled set does have. OOXML falls back to an installed symbol face (Segoe UI
 # Symbol) for these; without such a face the export would paint an empty
 # .notdef box, so the closest bundled mark keeps the text readable.
 _SYMBOL_SUBSTITUTES: dict[int, str] = {

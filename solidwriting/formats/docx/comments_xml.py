@@ -151,7 +151,7 @@ def comments_xml(comments: Mapping[int, CommentDef]) -> str | None:
     body = ""
     for docx_id, comment in comments.items():
         attrs: dict[str, str | int | float | bool | None] = {"w:id": str(docx_id)}
-        # Word writes w:author on every comment; w:date/w:initials are optional
+        # OOXML writes w:author on every comment; w:date/w:initials are optional
         # and only carried when the source actually had them.
         attrs["w:author"] = comment.author
         if comment.initials is not None:

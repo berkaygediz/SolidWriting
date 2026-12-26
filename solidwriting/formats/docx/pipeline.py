@@ -132,7 +132,7 @@ _DEFAULT_APP_PROPS_PART: Final = "docProps/app.xml"
 _REF_PAGE_WIDTH_TWIPS: Final = 12240.0
 _REF_PAGE_HEIGHT_TWIPS: Final = 15840.0
 _DEFAULT_TAB_STOP_TWIPS: Final = 720.0
-# Legacy Word binary (OLE2/CFB) signature - same bytes zip.py sniffs, kept as a
+# Legacy OOXML binary (OLE2/CFB) signature - same bytes zip.py sniffs, kept as a
 # local copy so the dispatch does not reach into a private module constant.
 _OLE_MAGIC: Final = bytes((0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1))
 
@@ -193,7 +193,7 @@ def _run_doc_import(
     collector: MediaCollector | None,
     media_records: list[ImportMedia],
 ) -> ImportResult:
-    """Legacy Word binary (``.doc``, OLE2/CFB) half of the import dispatch. Python-first
+    """Legacy OOXML binary (``.doc``, OLE2/CFB) half of the import dispatch. Python-first
     extension: the docx archive reader only knows "zip or ENCRYPTED", so a healthy ``.doc``
     would be mislabelled as password-protected. The real password test is the FIB
     ``fEncrypted`` bit, raised by the reader as :class:`EncryptedDocError` and mapped to the
@@ -431,7 +431,7 @@ def _run_import_impl(
             header_dist_twips=None if ir.section is None else ir.section.header_dist_twips,
             footer_dist_twips=None if ir.section is None else ir.section.footer_dist_twips,
         ),
-        # Word sizes a run that resolves no w:sz at 10pt once the document
+        # OOXML sizes a run that resolves no w:sz at 10pt once the document
         # defines any styles at all; with no style definitions it falls back
         # to its own template default (12pt) instead.
         has_style_definitions=bool(styles.styles),
@@ -459,7 +459,7 @@ def _run_import_impl(
     # Header/footer parts are full block stories with their OWN rels (images and
     # hyperlinks in a header resolve through header1.xml.rels, not the document's).
     # Their content controls join the document's sdt registry. The first/even
-    # variants only apply when Word would use them (w:titlePg / settings evenAndOdd).
+    # variants only apply when OOXML would use them (w:titlePg / settings evenAndOdd).
     settings_xml = part_by_rel_type(archive, rels, "settings")
     if settings_xml is None:
         settings_xml = archive.text(_DEFAULT_SETTINGS_PART)
@@ -470,8 +470,8 @@ def _run_import_impl(
     )
     even_and_odd = settings.even_and_odd
     title_pg = False if ir.section is None or ir.section.title_pg is None else ir.section.title_pg
-    # Word's text watermark is document-wide and lives in the header parts, so
-    # collect it across every band and keep the FIRST one found (matches Word,
+    # OOXML's text watermark is document-wide and lives in the header parts, so
+    # collect it across every band and keep the FIRST one found (matches OOXML,
     # which draws one watermark on every page).
     watermark_out: list[IRWatermark] = []
     map_bands(
@@ -717,7 +717,7 @@ def _run_import_impl(
             if parsed is not None:
                 doc_kw["comments_rels_xml"] = parsed
     # The theme part is stored verbatim (people.xml / docDefaults precedent) so
-    # a Word-authored theme (colour/font scheme) survives a save cycle. Only
+    # a OOXML-authored theme (colour/font scheme) survives a save cycle. Only
     # re-emitted when the source package had one.
     if theme_xml is not None:
         doc_kw["theme_xml"] = theme_xml
@@ -729,7 +729,7 @@ def _run_import_impl(
     if revisions:
         doc_kw["revisions"] = revisions
     # Style gallery: ALL defined paragraph/character styles (w:name labels) -- so
-    # authored-but-unapplied styles survive a round-trip (matches Word).
+    # authored-but-unapplied styles survive a round-trip (matches OOXML).
     stylesheet = build_stylesheet(styles)
     if stylesheet is not None:
         doc_kw["stylesheet"] = stylesheet
@@ -764,7 +764,7 @@ def _run_import_impl(
     # and compat triples round-tripped verbatim.
     if settings.default_tab_stop_px is not None:
         doc_kw["default_tab_stop_px"] = settings.default_tab_stop_px
-    # w:mirrorMargins only lands on the model when Word actually declared it.
+    # w:mirrorMargins only lands on the model when OOXML actually declared it.
     if settings.mirror_margins:
         doc_kw["mirror_margins"] = True
     if settings.even_and_odd:
@@ -801,7 +801,7 @@ def _run_import_impl(
     # document without them stays without them (and exports no new part).
     if properties is not None:
         doc_kw["properties"] = properties
-    # Word's text watermark, hoisted out of the header parts (first one wins).
+    # OOXML's text watermark, hoisted out of the header parts (first one wins).
     if watermark_out:
         w = watermark_out[0]
         doc_kw["watermark"] = Watermark(
@@ -903,7 +903,7 @@ def map_bands(
     """
     Map a band's default/first/even references onto the section's slots. First
     applies only with w:titlePg; even only with settings evenAndOdd -- matching
-    when Word actually renders them. Returns False if any active ref failed.
+    when OOXML actually renders them. Returns False if any active ref failed.
     """
     if refs is None:
         return True
@@ -959,10 +959,10 @@ class ParsedSettings:
     # Unmodeled catalog children of settings.xml, verbatim. Absent = none were
     # kept (or capture dropped them; a warning says why).
     settings_extra_xml: tuple[str, ...] = ()
-    # w:autoHyphenation -- Word breaks words at syllable boundaries.
+    # w:autoHyphenation -- OOXML breaks words at syllable boundaries.
     auto_hyphenation: bool = False
     # w:hyphenationZone (twips -> px) -- how far a word may reach past the margin
-    # before Word hyphenates it instead of wrapping.
+    # before OOXML hyphenates it instead of wrapping.
     hyphenation_zone_px: float | None = None
     # w:consecutiveHyphenLimit -- hyphen-ended lines allowed in a row.
     consecutive_hyphen_limit: int | None = None
@@ -985,17 +985,17 @@ def parse_settings(
     kw["mirror_margins"] = on_off(el(root, "w:mirrorMargins")) is True
     kw["update_fields_on_open"] = on_off(el(root, "w:updateFields"))
     kw["display_background_shape"] = on_off(el(root, "w:displayBackgroundShape"))
-    # w:documentProtection, verbatim: Word's password attributes are a hash
+    # w:documentProtection, verbatim: OOXML's password attributes are a hash
     # drops the lock. An absent element stays absent (nothing is invented).
     protection = el(root, "w:documentProtection")
     if protection is not None:
         kw["document_protection_xml"] = stringify_verbatim(protection)
     twips = num_attr(el(root, "w:defaultTabStop"), "w:val")
-    # Word's own default is 720 twips; only carry an explicit, non-default value so a
+    # OOXML's own default is 720 twips; only carry an explicit, non-default value so a
     # plain document keeps the engine's fallback constant (no needless model field).
     if twips is not None and twips > 0 and twips != _DEFAULT_TAB_STOP_TWIPS:
         kw["default_tab_stop_px"] = round2(twips_to_px(twips))
-    # Automatic hyphenation. Word's zone is in twips and describes how far the
+    # Automatic hyphenation. OOXML's zone is in twips and describes how far the
     # word may reach past the right margin; absent keeps the engine's default.
     kw["auto_hyphenation"] = on_off(el(root, "w:autoHyphenation")) is True
     zone = num_attr(el(root, "w:hyphenationZone"), "w:val")
@@ -1050,7 +1050,7 @@ def parse_settings(
         kept = tuple(s for s in settings if s.name != "")
         if kept:
             kw["compat_settings"] = kept
-    # w15:docId (Office 2013+) -- a GUID Word keeps stable across edits. Parsers see it
+    # w15:docId (Office 2013+) -- a GUID OOXML keeps stable across edits. Parsers see it
     # under either the w15 or (older) w14 namespace; accept both, prefer w15.
     doc_id_15 = el(root, "w15:docId")
     doc_id_14 = el(root, "w14:docId")

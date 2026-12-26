@@ -1715,9 +1715,9 @@ def paint_page(
         _paint_watermark(ctx, page, inputs.watermark)
 
     # 1a. margin-band stories (headers/footers) - behind every other layer.
-    # Word paints header/footer content first (w:behindDoc picture watermarks
+    # OOXML paints header/footer content first (w:behindDoc picture watermarks
     # live here): a white-ground full-page watermark image would otherwise
-    # at after blocks; painting them here is the Word z-order
+    # at after blocks; painting them here is the OOXML z-order
     # .
     if page.header:
         for b in page.header:
@@ -1814,7 +1814,7 @@ def paint_page(
         ctx.fill_rect(r.x, r.y, r.width, r.height)
     ctx.global_alpha = 1
 
-    # 9a. content-control adornment: gray frame + title tab (Word's active
+    # 9a. content-control adornment: gray frame + title tab (OOXML's active
     # control chrome). The tab text is UI chrome - measuring it is allowed.
     sdt = inputs.sdt_adorn
     if sdt is not None:
@@ -1853,7 +1853,7 @@ def paint_page(
             ctx.fill_style = "#3c4043"
             ctx.fill_text(label, tx + ADORNMENT_LABEL_OFFSET_X, ty + ADORNMENT_LABEL_OFFSET_Y)
 
-    # 9b. field adornment: Word's gray field shading + a labelled tab. Distinct
+    # 9b. field adornment: OOXML's gray field shading + a labelled tab. Distinct
     # from the SDT frame (a filled shade vs a stroked frame).
     field_adorn = inputs.field_adorn
     if field_adorn is not None:
@@ -1925,7 +1925,7 @@ def paint_page(
             ctx.line_to(sx, page.content_bottom_px)
             ctx.stroke()
 
-    # 12. footnote / endnote separator rule (1/3 content width, Word style)
+    # 12. footnote / endnote separator rule (1/3 content width, OOXML style)
     for rule_y in (page.footnote_rule_y, page.endnote_rule_y):
         if rule_y is None:
             continue
@@ -2067,7 +2067,7 @@ def paint_page(
         ctx.fill_rect(row_guide.x, gy - 0.75, row_guide.width, 1.5)  # the line itself
         ctx.restore()
 
-    # 18c. table move handle: Word's corner icon - a small box sitting on the
+    # 18c. table move handle: OOXML's corner icon - a small box sitting on the
     # table's top-left corner, carrying a four-way arrow you grab to move the
     # whole block. While a gesture is running the handle carries its
     # GHOST: the table itself, drawn translucent under the icon, so a move drag
@@ -2111,7 +2111,7 @@ def paint_page(
         ctx.line_width = 2
         ctx.stroke_rect(hx + 1, hy + 1, hw - 2, hh - 2)  # crisp 2px frame
         # The four-way arrow: a cross through the centre with a chevron at each
-        # tip (Word's move cursor, drawn where the pointer grabs). 2px strokes
+        # tip (OOXML's move cursor, drawn where the pointer grabs). 2px strokes
         # and wider chevrons keep it legible at 14px.
         arm = 3.0
         inset = 4.0

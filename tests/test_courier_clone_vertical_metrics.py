@@ -25,7 +25,7 @@ def test_arimo_line_pitch_is_one_and_fifteen_em_from_twelve_point() -> None:
 
 
 def test_tinos_line_pitch_is_one_and_fifteen_em_from_twelve_point() -> None:
-    """Times New Roman lines use the 1.15em face height, matching Word's 1.5 pitch."""
+    """Times New Roman lines use the 1.15em face height, matching OOXML's 1.5 pitch."""
     clear_metrics_cache()
     metrics = font_metrics("16px Times New Roman")
     total = metrics.ascent + metrics.descent + metrics.gap

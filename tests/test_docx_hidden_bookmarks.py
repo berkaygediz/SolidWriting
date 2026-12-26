@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-r"""Word's own bookmarks are imported and filtered at display time.
+r"""OOXML's own bookmarks are imported and filtered at display time.
 
 solidwriting would drop ``_GoBack`` and ``_Toc_Placeholder`` at PARSE time
-(``document_parser.BOOKMARK_IGNORE``), so they were silently lost on every Word
+(``document_parser.BOOKMARK_IGNORE``), so they were silently lost on every OOXML
 round trip and no "Hidden bookmarks" control could ever show them.  They are
 now imported and filtered by the Marks list instead."""
 
@@ -57,7 +57,7 @@ def exported(doc: Document) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 1. Word's scratch bookmarks reach the model and come back out
+# 1. OOXML's scratch bookmarks reach the model and come back out
 # ---------------------------------------------------------------------------
 
 

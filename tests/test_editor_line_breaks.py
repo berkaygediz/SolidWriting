@@ -148,7 +148,7 @@ def test_undo_puts_every_paragraph_back_how_it_was() -> None:
 
 
 def test_a_mixed_selection_reads_off_so_one_click_brings_the_span_on() -> None:
-    """Word reports a half-on range as off; one click then turns all of it on."""
+    """OOXML reports a half-on range as off; one click then turns all of it on."""
     a, b = p("first"), p("second")
     base = state_of(a, b, selection=sel(a, b))
     doc, _ = run(base, set_para_props({"keep_with_next": True}))

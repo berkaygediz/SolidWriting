@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""The native Find and Replace dialog (Word's Ctrl+H)."""
+"""The native Find and Replace dialog (OOXML's Ctrl+H)."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any

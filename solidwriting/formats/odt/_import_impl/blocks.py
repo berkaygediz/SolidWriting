@@ -369,7 +369,7 @@ def _table_column_fractions(
             if match is not None and match.group(2) == "":
                 relative_width = float(match.group(1))
         if absolute_text is not None and relative_text is not None:
-            # LibreOffice commonly emits both style:column-width and
+            # ODF commonly emits both style:column-width and
             # style:rel-column-width on every column; prefer the valid absolute
             # width and fall back to the relative weight.
             if absolute_width is not None and math.isfinite(absolute_width) and absolute_width > 0:
@@ -821,7 +821,7 @@ def _table_cell_properties(
             )
         else:
             # ODF table cells default to 0 padding when fo:padding is omitted,
-            # unlike Word's 5.4 pt default horizontal cell margin.
+            # unlike OOXML's 5.4 pt default horizontal cell margin.
             margin = CellMargin(0.0, 0.0, 0.0, 0.0)
 
     vertical = _property(props, _STYLE, "vertical-align")

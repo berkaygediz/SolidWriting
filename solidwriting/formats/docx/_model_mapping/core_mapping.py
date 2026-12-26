@@ -123,7 +123,7 @@ class _CoreMixin(_MapperBase):
             # MISSING: simply not in a list (inherit).
             return 0.0
         if not ref.num_id:
-            # A level with no series named anywhere up the chain: Word lets the
+            # A level with no series named anywhere up the chain: OOXML lets the
             # basedOn ancestors supply the numId, so an empty id that survives
             # to here means no numId was ever declared. Not a broken reference,
             # so no "list-missing" warning - just no list.

@@ -69,7 +69,7 @@ def _word_fitted_text_frame_width(
 ) -> float | None:
     """Match Word's fitted width for the narrow transparent-label frame subset.
 
-    Word 2024 fits centered, one-line parallel frames with a fully transparent
+    OOXML fits centered, one-line parallel frames with a fully transparent
     white background to the text plus their symmetric horizontal padding,
     despite retaining a larger svg:width in the ODT. Keep this compatibility
     normalization tightly scoped; fixed-width ODF frames remain fixed.
@@ -167,7 +167,7 @@ def _word_fitted_empty_text_frame_width(
     ):
         return None
 
-    # Word 16.0 renders these otherwise wide empty frames at 20.5pt.
+    # OOXML renders these otherwise wide empty frames at 20.5pt.
     minimum_width = 20.5 * 96 / 72
     if minimum_width >= width:
         return None
@@ -291,7 +291,7 @@ def _text_frame_shape(
         else:
             unsupported_formatting = True
     elif draw_fill == "none":
-        # LibreOffice's graphic default-style declares draw:fill-color; when an
+        # ODF's graphic default-style declares draw:fill-color; when an
         # explicit draw:fill="none" disables fill, inherited fill-color is inert.
         if background is not None and background.lower() != "transparent":
             if transparency != "100%":
@@ -345,12 +345,12 @@ def _text_frame_shape(
             state.warnings.add(
                 "odt-text-frame-width-normalized",
                 "A centered transparent text frame was narrowed to match "
-                "Word's text-fitting behavior; its declared ODF width changed.",
+                "OOXML text-fitting behavior; its declared ODF width changed.",
             )
             state.warnings.add(
                 "odt-word-text-frame-fill-normalized",
                 "A white text frame marked fully transparent was made opaque "
-                "to match Word's rendering; the ODF transparency was changed.",
+                "to match OOXML rendering; the ODF transparency was changed.",
             )
 
     fitted_empty_width = None
@@ -367,7 +367,7 @@ def _text_frame_shape(
         width = fitted_empty_width
         state.warnings.add(
             "odt-text-frame-width-normalized",
-            "An empty white bordered text frame was narrowed to Word's "
+            "An empty white bordered text frame was narrowed to OOXML "
             "observed minimum width; its declared ODF width changed.",
         )
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Word optional hyphens survive import and export."""
+"""OOXML optional hyphens survive import and export."""
 
 import io
 import zipfile

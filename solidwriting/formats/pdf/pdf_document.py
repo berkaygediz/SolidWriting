@@ -42,7 +42,7 @@ _LINE_JOINS: dict[str, int] = {"miter": 0, "round": 1, "bevel": 2}
 #: read from the face's hhea table for the canvas ``baseline`` option.
 _EM_METRICS: dict[str, tuple[float, float]] = {}
 
-#: ``name -> parsed face`` for Word-parity widths: registered
+#: ``name -> parsed face`` for OOXML-parity widths: registered
 #: ``bytes``/path sources are parsed once so :meth:`PdfDocument.width_of_string`
 #: can answer from the same ``word_advance`` primitive the paint path draws
 #: with. Missing entry (no bytes on hand) falls back to reportlab's stringWidth.
@@ -592,7 +592,7 @@ class PdfDocument:
         over the registered face), so a PDF's painted glyphs land where the
         engine broke its lines. reportlab's ``stringWidth`` stays as the
         fallback for names registered without bundled-face bytes; for the
-        bundled faces its raw ``hmtx`` sum misses Word's per-glyph rounding
+        bundled faces its raw ``hmtx`` sum misses OOXML's per-glyph rounding
         (host measurement differed by 17.65 px on Arimo before this)."""
         face = _FACE_BY_NAME.get(self._font)
         if face is not None:

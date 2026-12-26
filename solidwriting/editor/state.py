@@ -55,7 +55,7 @@ class EditorState:
     # Active rectangular table-cell selection, if any (suppresses text selection).
     cell_selection: CellSelection | None = None
     # Style toggled at a collapsed caret - applied to the NEXT typed text and
-    # dropped when the caret moves (Word behavior).
+    # dropped when the caret moves (OOXML behavior).
     pending_style: Mapping[str, Any] | None = None
     # The paragraph the most recent local edit produced at the caret, when the
     # runtime still has it. Commands use it to avoid rebuilding the whole

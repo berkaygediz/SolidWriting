@@ -16,7 +16,7 @@ lists the supported paths and the main fidelity limits.
 
 The sibling `unified-libs` repository provides the `unified_libs` XML (including
 shared node query helpers), text, Unicode, and math modules used for document
-parsing. Its `msdoc`, `ooxml`, and `opc` modules provide neutral binary Word
+parsing. Its `msdoc`, `ooxml`, and `opc` modules provide neutral legacy binary document
 parsing, OOXML units/schema/theme helpers, WordprocessingML IR/decoders, and OPC
 package plumbing; SolidWriting keeps the model-mapping adapters and export
 pipelines. The formula parser used by recalculation is specified in that

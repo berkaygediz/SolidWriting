@@ -162,7 +162,7 @@ def test_maps_a_wrapnone_behinddoc_anchor_to_a_behindtext_background_image() -> 
     r"""
     "maps a wrapNone behindDoc anchor to a behind-text background image (not block flow)"
     """
-    # A full-page decorative background, as Word ships PARTY INVITATION.docx:
+    # A full-page decorative background, as OOXML ships PARTY INVITATION.docx:
     # behindDoc + wrapNone + posOffset positioning. Must NOT become a flow block.
     anchor = (
         '<w:drawing><wp:anchor behindDoc="1">'
@@ -209,7 +209,7 @@ def test_reuses_one_blob_url_when_the_same_media_part_is_referenced_twice() -> N
 
 def test_unwraps_mcalternatecontent_how_word_actually_ships_drawings() -> None:
     r"""
-    "unwraps mc:AlternateContent (how Word actually ships drawings)"
+    "unwraps mc:AlternateContent (how OOXML actually ships drawings)"
     """
     body = (
         "<w:p><w:r><mc:AlternateContent><mc:Choice Requires=\"wpg\">"
@@ -334,7 +334,7 @@ def test_passes_https_linked_images_through_by_url_not_a_blob_not_revocable() ->
 
 def test_resolves_ablip_rlink_link_to_file_the_markup_word_emits_for_linked_images() -> None:
     r"""
-    "resolves a:blip r:link ('Link to File'), the markup Word emits for linked images"
+    "resolves a:blip r:link ('Link to File'), the markup OOXML emits for linked images"
     """
     bytes_ = make_docx(
         {

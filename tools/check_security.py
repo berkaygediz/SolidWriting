@@ -309,6 +309,13 @@ _ASSIGN_PLACEHOLDER_VALUES = frozenset(
 )
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _EMAIL_PLACEHOLDER_DOMAINS = ("example.com", "example.org", "example.net", ".invalid", ".test")
+_LOCAL_USER_PATH_RE = re.compile(
+    r"(?:[A-Za-z]:[/\\]Users[/\\][A-Za-z0-9_.-]+|"
+    r"(?<![A-Za-z0-9_])/(?:Users|mnt/[a-z]/Users)/[A-Za-z0-9_.-]+)"
+)
+_LOCAL_USER_PATH_PLACEHOLDERS = frozenset(
+    {"user", "username", "you", "yourname", "runner", "admin", "example", "alice", "bob", "public"}
+)
 _PDF_REMNANT_RE = re.compile(
     r"\bSW_PDF_BACKEND\b|\bfpdf2?\b|\bfpdf_document\b"
 )
@@ -537,6 +544,19 @@ def _scan_text_rules(rel: str, text: str, findings: list[SecurityFinding]) -> No
             line=_line_for_offset(text, match.start()),
             message="hardcoded email/account address",
             match=email,
+        )
+    for match in _LOCAL_USER_PATH_RE.finditer(text):
+        hit = match.group(0)
+        leaf = re.split(r"[/\\]", hit)[-1].lower()
+        if leaf in _LOCAL_USER_PATH_PLACEHOLDERS:
+            continue
+        _add_finding(
+            findings,
+            code="local-user-path",
+            path=rel,
+            line=_line_for_offset(text, match.start()),
+            message="hardcoded local user directory path",
+            match=hit,
         )
     for code, pattern in _SOURCE_APP_TRUST_RES:
         for match in pattern.finditer(text):

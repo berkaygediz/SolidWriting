@@ -40,7 +40,7 @@ BORDER_STYLES: tuple[PageBorderStyle, ...] = (
     "thick",
 )
 
-#: Word's page-colour swatch strip as ``(#rrggbb, label)`` - Office's standard
+#: OOXML's page-colour swatch strip as ``(#rrggbb, label)`` - Office's standard
 #: tints. Every select also offers a display-only "Custom".
 PAGE_COLOURS: tuple[tuple[str, str], ...] = (
     ("#ffffff", "White"),

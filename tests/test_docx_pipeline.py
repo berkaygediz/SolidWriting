@@ -240,7 +240,7 @@ def test_rides_a_page_break_only_paragraphs_break_onto_the_following_paragraph()
     r"""
     "keeps a page-break-only paragraph in place and rides its break onto the next paragraph"
     """
-    # Word leaves a break-ONLY paragraph (no text/image) WHERE it lays out and
+    # OOXML leaves a break-ONLY paragraph (no text/image) WHERE it lays out and
     # rides the break onto the NEXT paragraph (the empty paragraph stays at the
     # end of page 1; "Introduction" starts page 2 at the very top). Collapsing
     # the break ONTO the empty paragraph instead would strand that blank line at

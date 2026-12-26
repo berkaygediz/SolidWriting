@@ -49,7 +49,7 @@ def test_docx_cell_spacing_uses_table_style_cascade(
     [
         # No table style line: the 1.15 document default still reaches the cell.
         (None, None, None, 1.15, None),
-        # A table style's single spacing is what Word applies inside its cells,
+        # A table style's single spacing is what OOXML applies inside its cells,
         # even though the document default is the 1.15 multiple.
         ((240, "auto"), None, None, 1.0, None),
         # Paragraph style and direct formatting both outrank the table style.

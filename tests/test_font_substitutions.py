@@ -6,7 +6,7 @@ The clone tokens emitted by :func:`solidwriting.layout.clones.char_style_to_font
 (``Cousine``, ``TimesNewRoman``, ...) are names the Qt font database has no face for: the
 bundled clone TTFs are never added to it, so :class:`QFont` falls back to the generic default
 face and every advance width comes out too narrow - the wrapped text runs long, pages get
-short (``schema sample`` measured 687 pages against Word's 735 before the alias).
+short (``schema sample`` measured 687 pages against OOXML's 735 before the alias).
 """
 
 from __future__ import annotations

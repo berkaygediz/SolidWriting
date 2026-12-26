@@ -87,7 +87,7 @@ def _write_docx(
         id_counter[0] = n + 1
         return n
 
-    # Word-valid integer numIds for every list, shared between document & numbering.
+    # OOXML-valid integer numIds for every list, shared between document & numbering.
     list_id_map: dict[str, int] = {}
     next_num_id = 1
     for list_id in ordered_keys(doc.lists or {}):
@@ -113,7 +113,7 @@ def _write_docx(
         push_mark(rng.end.block_id, ExportBookmarkMark(id=i, kind="end", offset=rng.end.offset))
 
     # blockId -> comment range markers, plus the re-numbered comment bodies.
-    # Word pairs commentRangeStart/End on the SAME integer id and looks that id
+    # OOXML pairs commentRangeStart/End on the SAME integer id and looks that id
     # up in word/comments.xml, so every comment gets a fresh sequential id here
     # (bookmark ids live in their own namespace and are left untouched).
     comment_marks_by_block: dict[str, list[ExportBookmarkMark]] = {}
@@ -134,7 +134,7 @@ def _write_docx(
                 ExportBookmarkMark(id=i, kind="end", offset=comment.end.offset, tag="comment")
             )
 
-    # blockId -> tracked-change markers. Word pairs w:ins/w:del on their own
+    # blockId -> tracked-change markers. OOXML pairs w:ins/w:del on their own
     # w:id, so every record gets a fresh sequential id here (bookmark and
     # comment ids live in their own namespaces).
     revision_marks_by_block: dict[str, list[ExportBookmarkMark]] = {}
@@ -143,7 +143,7 @@ def _write_docx(
     for revision in doc_revisions.values():
         i = rv_id[0]
         rv_id[0] = i + 1
-        # The range pair that brackets a move: Word writes it as siblings of
+        # The range pair that brackets a move: OOXML writes it as siblings of
         # the move element, sharing its own id. It is re-emitted only when the
         # record carries one, so a move without a range keeps its shape.
         if revision.range_id is not None and revision.kind in ("moveTo", "moveFrom"):
@@ -358,7 +358,7 @@ def _write_docx(
     # styles.xml - paragraph/character styles plus table styles. A captured
     # docDefaults or latentStyles subtree warrants the part on its own: they are
     # the lowest-priority layers every explicit style builds on, so dropping them
-    # would change what Word renders for otherwise-empty styles.
+    # would change what OOXML renders for otherwise-empty styles.
     has_named = doc.stylesheet is not None and len(doc.stylesheet.styles) > 0
     has_table_styles = doc.table_styles is not None and len(doc.table_styles) > 0
     has_defaults = doc.stylesheet is not None and bool(doc.stylesheet.doc_defaults_xml)
@@ -456,7 +456,7 @@ def _write_docx(
 
         embed_parts = fallback_fonts.collect_embedding(doc)
     except Exception as exc:
-        # A packaging/face-read failure must not break the export; Word will
+        # A packaging/face-read failure must not break the export; OOXML will
         # fall back to system faces for the missing scripts.
         warnings.warn("font-embedding-failed", str(exc))
 
@@ -639,7 +639,7 @@ def write_docm_to_path(
 
 def _zip_info(name: str) -> zipfile.ZipInfo:
     # Media bytes are already entropy-coded - deflating them burns CPU for
-    # ~0% size gain (Word stores media essentially uncompressed too).
+    # ~0% size gain (OOXML stores media essentially uncompressed too).
     method = zipfile.ZIP_STORED if name.startswith(_MEDIA_PREFIX) else zipfile.ZIP_DEFLATED
     info = zipfile.ZipInfo(filename=name, date_time=_ZIP_EPOCH)
     info.compress_type = method

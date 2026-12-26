@@ -1034,7 +1034,7 @@ class EditorRuntime:
         )
 
     def remove_thread(self, thread_id: str) -> None:
-        """Delete a whole comment thread - Word's Delete Comment.
+        """Delete a whole comment thread - OOXML's Delete Comment.
 
         The op existed (``RemoveThreadOp``) but carried no UI until the review
         pane grew a Delete button; like ``add_comment`` it is review-only and

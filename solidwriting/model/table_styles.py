@@ -435,7 +435,7 @@ def bake_table_style_rows(
         if props.borders is not None and _has_any_border(props.borders):
             borders = props.borders
         # Applying a table style replaces the cell's direct shading/borders/margin
-        # (like Word) - including a prior explicit clear: drop it.
+        # (like OOXML) - including a prior explicit clear: drop it.
         return replace(
             cell,
             shading=shading,

@@ -47,7 +47,7 @@ class SdtListItem:
 class SdtSymbol:
 
     font: str
-    # UPPER-CASE hex code point Word stores (e.g. "2612", "F0FE").
+    # UPPER-CASE hex code point OOXML stores (e.g. "2612", "F0FE").
     val: str
 
 

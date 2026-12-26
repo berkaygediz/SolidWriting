@@ -48,7 +48,7 @@ def parse_section(sect_pr: XmlNode, warnings: WarningSink) -> IRSection:
         footer_dist = num_attr(pg_mar, "w:footer")
         if footer_dist is not None:
             kwargs["footer_dist_twips"] = footer_dist
-        # w:gutter - the binding margin Word adds to the inside page edge.
+        # w:gutter - the binding margin OOXML adds to the inside page edge.
         gutter = num_attr(pg_mar, "w:gutter")
         if gutter is not None and gutter != 0:
             kwargs["gutter_twips"] = gutter
@@ -73,7 +73,7 @@ def parse_section(sect_pr: XmlNode, warnings: WarningSink) -> IRSection:
         kwargs["text_direction"] = text_dir
     # w:vAlign - the section's vertical alignment. "top" is the default and
     # writes as nothing, so only the three real values are carried (the same
-    # rule as a cell's v_align); "both" is Word's "Justified".
+    # rule as a cell's v_align); "both" is OOXML's "Justified".
     v_align = val(sect_pr, "w:vAlign")
     if v_align in ("center", "both", "bottom"):
         kwargs["valign"] = v_align

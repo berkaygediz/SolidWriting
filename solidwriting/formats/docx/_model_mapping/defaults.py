@@ -35,10 +35,10 @@ def _preferred_width(
 
 
 # Fallbacks for properties NOTHING specifies (no docDefaults, no style, no
-# direct formatting). These mirror what Word itself renders for a bare
+# direct formatting). These mirror what OOXML itself renders for a bare
 # document - single line spacing, no space after, Times New Roman 12pt -
 # NOT the editor's native defaults: an imported page must look like it did
-# in Word, even where the file is silent.
+# in OOXML, even where the file is silent.
 DEFAULT_CHAR: Final[CharStyle] = CharStyle(
     font_family="Times New Roman, serif",
     font_size_px=16.0,  # 12pt
@@ -51,14 +51,14 @@ DEFAULT_CHAR: Final[CharStyle] = CharStyle(
 
 # Size used when a document DOES carry style definitions but no w:sz
 # resolves anywhere in the cascade (docDefaults -> basedOn chain ->
-# character style -> direct run props): Word renders 10pt there, not the
-# 12pt above. w:szCs does not apply to Latin runs. Measured via Word COM on
+# character style -> direct run props): OOXML renders 10pt there, not the
+# 12pt above. w:szCs does not apply to Latin runs. Measured via reference engine on
 # the corpus files whose styles carry only w:szCs or nothing at all (cs02,
 # os, schema sample), every body run reports Font.Size 10 while our import fell
 # through to 12pt and laid out 20% too much text per page. 13.33 is
 # round2(half_points_to_px(20)), so it lands exactly where an explicit
 # w:sz="20" would. A document with no style definitions at all keeps
-# DEFAULT_CHAR: measured the same way on a stripped styles.xml, Word falls
+# DEFAULT_CHAR: measured the same way on a stripped styles.xml, OOXML falls
 # back to its own template default (Aptos 12pt) there, not to 10pt.
 WORD_UNSPECIFIED_SIZE_PX: Final[float] = 13.33  # 10pt
 DEFAULT_PARA: Final[ParaStyle] = ParaStyle(
@@ -77,10 +77,10 @@ _DEFAULT_PARA_FIELDS: Final[dict[str, Any]] = {
     f.name: getattr(DEFAULT_PARA, f.name) for f in fields(DEFAULT_PARA)
 }
 
-# Word's default cell margins (TableNormal): 0 top/bottom, 108 twips (~7.2px)
+# OOXML's default cell margins (TableNormal): 0 top/bottom, 108 twips (~7.2px)
 # left/right. The base each table's w:tblCellMar and each cell's w:tcMar
 # override per side. Vertical is intentionally 0 - a single-line row is only as
-# tall as its line, which is why a symmetric pad makes Word tables too tall.
+# tall as its line, which is why a symmetric pad makes OOXML tables too tall.
 WORD_CELL_MARGIN_TWIPS: Final[dict[str, float]] = {
     "top": 0.0,
     "right": 108.0,

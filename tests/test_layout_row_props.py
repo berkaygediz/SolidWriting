@@ -209,7 +209,7 @@ def test_does_not_leave_the_repeated_header_alone_at_the_page_bottom_w_tblheader
     """Repeated header rows don't stay alone at the bottom of a page.
 
     When the first row after the header rows can't start under them there and
-    the page already holds something, Word starts the table on the next page;
+    the page already holds something, OOXML starts the table on the next page;
     the header band is never placed by itself at a page bottom.
     """
     filler = [para(f"filler {i} " * 60) for i in range(31)]

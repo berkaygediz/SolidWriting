@@ -221,8 +221,8 @@ STRINGS: dict[str, str] = {
         "Προσαρμοσμένο εύρος: αριθμοί σελίδων ή εύρη όπως 1, 3-5."
     ),
     "Cut": "Αποκοπή",
-    "DOCM (Word, macros)": "DOCM (Word, μακροεντολές)",
-    "DOCX (Word)": "DOCX (έγγραφο Word)",
+    "DOCM (OOXML, macros)": "DOCM (OOXML, μακροεντολές)",
+    "DOCX (OOXML)": "DOCX (έγγραφο OOXML)",
     "Dark Mode": "Σκοτεινή λειτουργία",
     "Dark Page": "Σκούρα σελίδα",
     "Dark page": "Σκούρα σελίδα",
@@ -282,11 +282,11 @@ STRINGS: dict[str, str] = {
         "({keys} κλειδιά στα αγγλικά). Γλώσσες διεπαφής από δεξιά προς αριστερά δεν "
         "διανέμονται σε αυτήν την έκδοση."
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.": (
-        "Επεξεργάσιμο αρχείο κειμένου OpenDocument για το LibreOffice και άλλους επεξεργαστές ODF."
+    "Editable OpenDocument text file for ODF and other ODF editors.": (
+        "Επεξεργάσιμο αρχείο κειμένου OpenDocument για το ODF και άλλους επεξεργαστές ODF."
     ),
-    "Editable Word document for sharing and further editing.": (
-        "Επεξεργάσιμο έγγραφο Word για κοινή χρήση και περαιτέρω επεξεργασία."
+    "Editable OOXML document for sharing and further editing.": (
+        "Επεξεργάσιμο έγγραφο OOXML για κοινή χρήση και περαιτέρω επεξεργασία."
     ),
     "Editing": "Επεξεργασία",
     "Enable for 5 Minutes": "Ενεργοποίηση για 5 λεπτά",
@@ -443,10 +443,10 @@ STRINGS: dict[str, str] = {
     "MCP client configuration": "Διαμόρφωση πελάτη MCP",
     "MCP stdio tools": "Εργαλεία stdio MCP",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ): (
-        "Πακέτο Word με μακροεντολές για ροές εργασίας που απαιτούν περιέκτη .docm· τα "
+        "Πακέτο OOXML με μακροεντολές για ροές εργασίας που απαιτούν περιέκτη .docm· τα "
         "εξαγόμενα αρχεία αφαιρούν τις μακροεντολές."
     ),
     "Markdown": "Markdown (σήμανση)",
@@ -1041,8 +1041,8 @@ STRINGS: dict[str, str] = {
     "Web Layout": "Διάταξη ιστού",
     "Welcome to SolidWriting": "Καλώς ορίσατε στο SolidWriting",
     "White": "Λευκό",
-    "Word document (.docx)": "Έγγραφο Word (.docx)",
-    "Word macro-enabled (.docm)": "Έγγραφο Word με μακροεντολές (.docm)",
+    "OOXML document (.docx)": "Έγγραφο OOXML (.docx)",
+    "OOXML macro-enabled (.docm)": "Έγγραφο OOXML με μακροεντολές (.docm)",
     "Words": "Λέξεις",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "

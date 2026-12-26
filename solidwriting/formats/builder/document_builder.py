@@ -111,7 +111,7 @@ class Margins:
 class Columns:
 
     count: int
-    # Gap between columns, px; omitted = 48 (≈ Word's 0.5in).
+    # Gap between columns, px; omitted = 48 (≈ OOXML's 0.5in).
     gap_px: float | None = None
 
 
@@ -124,7 +124,7 @@ class PageSetup:
     orientation: Literal["portrait", "landscape"] | None = None
     # Per-side margins, px; omitted sides keep their current value.
     margins: Margins | None = None
-    # Newspaper columns (gap_px defaults to 48 ≈ Word's 0.5in).
+    # Newspaper columns (gap_px defaults to 48 ≈ OOXML's 0.5in).
     columns: Columns | None = None
     header_distance_px: float | None = None
     footer_distance_px: float | None = None

@@ -67,7 +67,7 @@ __all__ = [
 #: the fallback stylesheet - NOT a loaded .docx's own w:docDefaults / Normal.
 DefaultStyleOverrides = EditorTypography
 
-#: Chrome preset (critique Move 1). ``"ribbon"`` is the classic Word-style tabbed
+#: Chrome preset (critique Move 1). ``"ribbon"`` is the classic OOXML-style tabbed
 #: ribbon; ``"minimal"`` demotes it to a quiet ~44px command bar with everything
 #: else reaching the user through the contextual bar, the Inspector and the
 #: command palette.
@@ -198,7 +198,7 @@ def resolve_behavior(b: EditorBehavior | None = None) -> ResolvedBehavior:
     )
 
 
-# ---- floating format toolbar (Word's selection mini-toolbar) ----------------
+# ---- floating format toolbar (OOXML's selection mini-toolbar) ----------------
 
 #: A built-in floating-toolbar control. ``"|"`` renders a separator.
 FloatingToolbarBuiltin = Literal[
@@ -250,7 +250,7 @@ class FloatingToolbarOptions:
     #: Show the toolbar at all. Default true.
     enabled: bool | None = None
     #: Also show it at a collapsed caret (no selection), not only over a range -
-    #: Word only shows it on selection, so this is off by default.
+    #: OOXML only shows it on selection, so this is off by default.
     on_caret: bool | None = None
     #: Which controls to show, in order (built-in ids, ``"|"`` separators, and
     #: custom buttons). Omit for the full built-in set. An empty tuple falls back
@@ -274,7 +274,7 @@ class ResolvedFloatingToolbar:
     buttons: tuple[FloatingToolbarItem, ...]
 
 
-#: The built-in control order (Word-like: font · size · B/I/U/S · colour ·
+#: The built-in control order (OOXML-like: font · size · B/I/U/S · colour ·
 #: highlight · clear).
 DEFAULT_FLOATING_TOOLBAR_BUTTONS: tuple[FloatingToolbarItem, ...] = (
     "font",

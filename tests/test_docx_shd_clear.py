@@ -69,7 +69,7 @@ def test_clears_inherited_shading_on_an_explicit_no_color() -> None:
     r'''
     'clears inherited shading on an explicit "No Color" (<w:shd w:val="clear" w:fill="auto"/>)'
     '''
-    # Word writes this exact element when the user picks Shading → No Color on
+    # OOXML writes this exact element when the user picks Shading → No Color on
     # a paragraph whose STYLE carries a fill: present-but-empty = "no shading
     # here, overriding the style".
     r = import_styled(

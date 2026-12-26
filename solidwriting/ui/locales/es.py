@@ -220,8 +220,8 @@ STRINGS: dict[str, str] = {
         "Intervalo personalizado: números de página o rangos como 1, 3-5."
     ),
     "Cut": "Cortar",
-    "DOCM (Word, macros)": "DOCM (Word, con macros)",
-    "DOCX (Word)": "DOCX (Microsoft Word)",
+    "DOCM (OOXML, macros)": "DOCM (OOXML, con macros)",
+    "DOCX (OOXML)": "DOCX (OOXML)",
     "Dark Mode": "Modo oscuro",
     "Dark Page": "Página oscura",
     "Dark page": "Página oscura",
@@ -281,11 +281,11 @@ STRINGS: dict[str, str] = {
         " "
         "no se incluyen en esta versión."
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.": (
-        "Archivo de texto OpenDocument editable para LibreOffice y otros editores ODF."
+    "Editable OpenDocument text file for ODF and other ODF editors.": (
+        "Archivo de texto OpenDocument editable para ODF y otros editores ODF."
     ),
-    "Editable Word document for sharing and further editing.": (
-        "Documento de Word editable para compartir y seguir editando."
+    "Editable OOXML document for sharing and further editing.": (
+        "Documento de OOXML editable para compartir y seguir editando."
     ),
     "Editing": "Edición",
     "Enable for 5 Minutes": "Activar durante 5 minutos",
@@ -445,10 +445,10 @@ STRINGS: dict[str, str] = {
     "MCP client configuration": "Configuración del cliente MCP",
     "MCP stdio tools": "Herramientas stdio de MCP",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ): (
-        "Paquete de Word habilitado para macros para flujos de trabajo que requieren un "
+        "Paquete de OOXML habilitado para macros para flujos de trabajo que requieren un "
         "contenedor .docm; los archivos exportados eliminan las macros."
     ),
     "Markdown": "Formato Markdown",
@@ -1034,8 +1034,8 @@ STRINGS: dict[str, str] = {
     "Web Layout": "Diseño web",
     "Welcome to SolidWriting": "Te damos la bienvenida a SolidWriting",
     "White": "Blanco",
-    "Word document (.docx)": "Documento de Word (.docx)",
-    "Word macro-enabled (.docm)": "Word habilitado para macros (.docm)",
+    "OOXML document (.docx)": "Documento de OOXML (.docx)",
+    "OOXML macro-enabled (.docm)": "OOXML habilitado para macros (.docm)",
     "Words": "Palabras",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "

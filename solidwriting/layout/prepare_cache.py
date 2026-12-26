@@ -517,7 +517,7 @@ def _to_items(
         # base advance; the ruby itself paints above the line on the render side.
         # VML horizontal rule island: zero-width, unpainted. Kept so the writer
         # can re-emit the captured <w:pict> verbatim; no layout space is
-        # reserved. Word is the ground truth for how the rule looks.
+        # reserved. OOXML is the ground truth for how the rule looks.
         pict = getattr(run.style, "pict_xml", None)
         if pict and not run.style.hidden:
             items.append(
@@ -683,7 +683,7 @@ class PreparedRunSegment:
     runs: tuple[Run, ...]
 
 
-#: Word paragraphs lay out under ``pre-wrap``: Word preserves INTERNAL
+#: OOXML paragraphs lay out under ``pre-wrap``: OOXML preserves INTERNAL
 #: repeated spaces inside a run (the ``dd-mon-yyyy dd-mon-yyyy``
 #: schedule rows keep their 9/15/10 space runs). Boundary trim/one-gap
 #: behaviour is unchanged - ``prepare_rich_inline`` still collapses
@@ -702,7 +702,7 @@ def prepare_run_segment(
 
     itemIndex/offsets back to runs MUST use the returned ``runs`` (not the
     originals) - splitting changes the item count. ``white_space`` is forwarded
-    to ``prepare_rich_inline`` (``"pre-wrap"`` for Word paragraphs, which
+    to ``prepare_rich_inline`` (``"pre-wrap"`` for OOXML paragraphs, which
     preserve internal repeated spaces). ``hyphenate`` inserts soft hyphens into
     the ITEM text only, so the returned runs keep the model's offsets.
     """

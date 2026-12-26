@@ -61,7 +61,7 @@ def change_xml(node: XmlNode | None) -> str | None:
     """
     A tracked-format revision subtree (``w:tblPrChange`` / ``w:trPrChange`` /
     ``w:tcPrChange``) kept VERBATIM, exactly like ``w:pPrChange`` in
-    :func:`decode_para_props`: Word records only what it changed, so decoding
+    :func:`decode_para_props`: OOXML records only what it changed, so decoding
     the old properties would silently fill in defaults the author never set.
     """
     if node is None:
@@ -119,7 +119,7 @@ def parse_row_props(
 ) -> IRTableRowProps | None:
     """w:trPr → row properties. w:trHeight carries a height (twips) + an hRule; an explicit
     "auto" rule is a pure content hint we drop, keeping only enforceable atLeast/exact
-    heights. A MISSING hRule means Word's default atLeast - measured via Word COM on
+    heights. A MISSING hRule means OOXML's default atLeast - measured via reference engine on
     sample_7c9baca03316: every trHeight without an hRule attribute reports wdRowHeightAtLeast
     (trHeight rows without the attribute are imported as atLeast; rows with no trHeight at all
     stay heightless).
@@ -133,7 +133,7 @@ def parse_row_props(
             h = num_attr(tr_h, "w:val")
             rule = attr(tr_h, "w:hRule")
             if rule is None:
-                # OOXML hRule absent = Word's default atLeast (Word COM:
+                # OOXML hRule absent = OOXML's default atLeast (reference engine:
                 # every hRule-less trHeight reports wdRowHeightAtLeast).
                 rule = "atLeast"
             # Only "atLeast"/"exact" pin the height; explicit "auto" leaves it to content.
@@ -169,10 +169,10 @@ def _apply_h_merge(
     """
     Collapse legacy ``w:hMerge`` groups into a single grid_span each.
 
-    hMerge is a legacy spelling for the same horizontal merge Word encodes
-    in ``w:gridSpan``; LibreOffice and old Word files still produce it. The
+    hMerge is a legacy spelling for the same horizontal merge OOXML encodes
+    in ``w:gridSpan``; ODF and old OOXML files still produce it. The
     restart cell's blocks survive; continuation cells are swallowed (their
-    content is discarded, exactly what Word does). A continuation cell with
+    content is discarded, exactly what OOXML does). A continuation cell with
     no preceding restart is kept as-is - there is nothing to merge into.
     """
     out: list[IRTableCell] = []
@@ -189,7 +189,7 @@ def _apply_h_merge(
                     ctx.warnings.add(
                         "hmerge-dropped-content",
                         "A horizontal-merge continuation cell carried content; "
-                        "Word ignores it, so it was dropped.",
+                        "OOXML ignores it, so it was dropped.",
                     )
                 span += extra
                 j += 1
@@ -317,12 +317,12 @@ def parse_table(tbl: XmlNode, ctx: ParseCtx) -> IRTable:
             and layout_type != "fixed"
             and kwargs.get("col_widths_twips")
         ):
-            # Word autofits a table that explicitly declares w:tblW type=auto
+            # OOXML autofits a table that explicitly declares w:tblW type=auto
             # with no fixed w:tblLayout: the grid total is the starting target,
             # but an unbreakable cell may widen its column and page pressure may
             # shrink the others.  Treating it as fixed instead pinned every
             # column at the grid width (the MIME table stayed 144/144/144 while
-            # Word measured 219.5/109.15/114.15).  A FIXED-layout auto table is
+            # OOXML measured 219.5/109.15/114.15).  A FIXED-layout auto table is
             # our own writer's "no preferred width" signal (write_docx always
             # emits w:tblLayout type=fixed) and keeps the unset-full-width
             # behaviour so round-trips do not drift a plain table into a
@@ -430,11 +430,11 @@ def parse_table(tbl: XmlNode, ctx: ParseCtx) -> IRTable:
                             "tblppr-attr-dropped",
                             f"{tag}={raw!r} is not a number; that float distance was dropped.",
                         )
-            # Keep the element even when every attribute was rejected - Word
+            # Keep the element even when every attribute was rejected - OOXML
             # honors w:tblpPr presence (float with defaults), and dropping it
             # would silently change the table's layout semantics.
             kwargs["float_props"] = IRTableFloat(**float_kwargs)
-        # w:tblOverlap - "overlap" is Word's default, so only "never" carries
+        # w:tblOverlap - "overlap" is OOXML's default, so only "never" carries
         # information; an explicit "overlap" still round-trips.
         overlap_val = val(tbl_pr, "w:tblOverlap")
         if overlap_val in ("never", "overlap"):

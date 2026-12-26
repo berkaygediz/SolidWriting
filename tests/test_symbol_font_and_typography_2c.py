@@ -19,7 +19,7 @@ from solidwriting.model.document import Document, PageMargins, Paragraph, Run, S
 from tests.test_engine import CHAR, PARA
 
 
-def test_small_caps_scale_matches_word_2024_ltsc_80_percent() -> None:
+def test_small_caps_scale_matches_ooxml_80_percent() -> None:
     assert SMALL_CAPS_SCALE == 0.80
     style = replace(CHAR, font_size_px=20.0, small_caps=True)
     runs = apply_case_transforms((Run(text="Hello", style=style),))

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""SolidWriting legacy binary Word (.doc) parser and importer."""
+"""SolidWriting legacy legacy binary document (.doc) parser and importer."""
 
 from __future__ import annotations
 

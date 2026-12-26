@@ -502,7 +502,7 @@ def _para_style(
             if _property(props, _FO, "keep-with-next") is not None
             else None
         ),
-        # In ODF/LibreOffice Writer, proportional fo:line-height (>100%) adds
+        # In ODF/ODF, proportional fo:line-height (>100%) adds
         # extra leading below the glyphs rather than splitting it above/below.
         text_alignment=("top" if line_rule is None and line_height > 1.0 else None),
     )

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Layout helpers for Word ruby (interlinear) annotations.
+"""Layout helpers for OOXML ruby (interlinear) annotations.
 
 The import path keeps the annotation subtree on the model run verbatim
 (``CharStyle.ruby_xml``). This module parses that subtree so the layout
@@ -19,7 +19,7 @@ _W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 RUBY_ALIGN_VALUES = ("center", "distribution", "spread", "left", "right")
 
 #: upem for the annotation metrics is approximated as 0.8em of the base font;
-#: Word scales rt by ``STRIKEOUT_SIZE`` - an annotation pitch of the stated
+#: OOXML scales rt by ``STRIKEOUT_SIZE`` - an annotation pitch of the stated
 #: size covers the annotation glyph body.
 ANNOTATION_ASCENT_RATIO = 0.8
 

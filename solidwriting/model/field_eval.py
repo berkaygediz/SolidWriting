@@ -126,7 +126,7 @@ _IF_OPS: Final[frozenset[str]] = frozenset({"=", "<>", "<", ">", "<=", ">="})
 
 
 def format_field_date(d: datetime, fmt: str) -> str:
-    """Format a date with a Word date picture.
+    """Format a date with a OOXML date picture.
 
     Supported tokens are ``yyyy``/``yy``, ``MMMM``/``MMM``/``MM``/``M``,
     ``dddd``/``ddd``/``dd``/``d``, ``HH``/``H``, ``hh``/``h``, ``mm``/``m``,
@@ -312,7 +312,7 @@ def evaluate_field(spec: FieldSpec, base_style: CharStyle, ctx: FieldEvalCtx) ->
             anchor = ctx.formula() if ctx.formula is not None else None
             if anchor is None:
                 # No table to read (a field moved out of one, or one built
-                # outside the editor): show what Word cached, as Word does when
+                # outside the editor): show what OOXML cached, as OOXML does when
                 # it does not refresh a field on open.
                 return FieldEvalRuns(
                     runs=(Run(text=spec.result, style=replace(base_style)),)
@@ -389,7 +389,7 @@ def parse_field_spec(parsed: ParsedFieldInstruction, base_style: CharStyle) -> F
             return FieldSpecRef(bookmark=bookmark)
         return FieldSpecPageRef(bookmark=bookmark)
     if name.startswith("="):
-        # A table formula: Word's "keyword" IS the formula, so the first
+        # A table formula: OOXML's "keyword" IS the formula, so the first
         # instruction token already starts with `=` and the rest of the raw
         # instruction (a `\#` numeric picture) rides along verbatim.
         return FieldSpecFormula(formula=formula_instr(parsed.raw))
@@ -425,7 +425,7 @@ def build_instruction(spec: FieldSpec) -> str:
 
 def field_name(spec: FieldSpec) -> str:
     """
-    The field keyword Word would put on the first instruction token. Every spec
+    The field keyword OOXML would put on the first instruction token. Every spec
     but FORMULA names itself with its ``type``; a formula's keyword is the
     formula, which is what ``parse_field_instruction`` computes for it.
     """

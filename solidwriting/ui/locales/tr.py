@@ -215,8 +215,8 @@ STRINGS: dict[str, str] = {
         "Özel aralık: 1, 3-5 gibi sayfa numaraları veya aralıkları."
     ),
     "Cut": "Kes",
-    "DOCM (Word, macros)": "DOCM (Word, makrolar)",
-    "DOCX (Word)": "DOCX (Word belgesi)",
+    "DOCM (OOXML, macros)": "DOCM (OOXML, makrolar)",
+    "DOCX (OOXML)": "DOCX (OOXML belgesi)",
     "Dark Mode": "Koyu Mod",
     "Dark Page": "Koyu Sayfa",
     "Dark page": "Koyu sayfa",
@@ -273,11 +273,11 @@ STRINGS: dict[str, str] = {
         "katalog içerir (İngilizcede {keys} anahtar). Bu sürümde sağdan sola arayüz yerel "
         "ayarları yer almaz."
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.": (
-        "LibreOffice ve diğer ODF düzenleyicileri için düzenlenebilir OpenDocument metin dosyası."
+    "Editable OpenDocument text file for ODF and other ODF editors.": (
+        "ODF ve diğer ODF düzenleyicileri için düzenlenebilir OpenDocument metin dosyası."
     ),
-    "Editable Word document for sharing and further editing.": (
-        "Paylaşım ve daha fazla düzenleme için düzenlenebilir Word belgesi."
+    "Editable OOXML document for sharing and further editing.": (
+        "Paylaşım ve daha fazla düzenleme için düzenlenebilir OOXML belgesi."
     ),
     "Editing": "Düzenleme",
     "Enable for 5 Minutes": "5 Dakikalığına Etkinleştir",
@@ -430,10 +430,10 @@ STRINGS: dict[str, str] = {
     "MCP client configuration": "MCP istemci yapılandırması",
     "MCP stdio tools": "MCP stdio araçları",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ): (
-        ".docm kapsayıcısı gerektiren iş akışları için makro etkin Word paketi; dışa "
+        ".docm kapsayıcısı gerektiren iş akışları için makro etkin OOXML paketi; dışa "
         "aktarılan dosyalar makroları kaldırır."
     ),
     "Markdown": "Markdown biçimi",
@@ -996,8 +996,8 @@ STRINGS: dict[str, str] = {
     "Web Layout": "Web Düzeni",
     "Welcome to SolidWriting": "SolidWriting'e Hoş geldiniz",
     "White": "Beyaz",
-    "Word document (.docx)": "Word belgesi (.docx)",
-    "Word macro-enabled (.docm)": "Makro etkin Word (.docm)",
+    "OOXML document (.docx)": "OOXML belgesi (.docx)",
+    "OOXML macro-enabled (.docm)": "Makro etkin OOXML (.docm)",
     "Words": "Sözcük",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "

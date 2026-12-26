@@ -786,7 +786,7 @@ def run_rtf_import(data: bytes) -> Document:
                 elif word in ("landscape", "lndscpsxn"):
                     landscape = True
                 elif word == "trowd":
-                    # Word repeats {\trowd ... \row} at the end of a row after
+                    # OOXML repeats {\trowd ... \row} at the end of a row after
                     # \cell; do not discard cells already collected for this row.
                     if not in_table:
                         in_table = True

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Word's "Paragraph" dialog for the caret paragraph(s): it gathers every control and commits
+"""OOXML's "Paragraph" dialog for the caret paragraph(s): it gathers every control and commits
 ONE patch on OK, so the whole change is a single undo step. The border-spec UI (colour /
 width / style + per-edge toggles) mirrors the table Borders & Shading panel."""
 

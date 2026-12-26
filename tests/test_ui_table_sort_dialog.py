@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Tests for the table sort dialog. Ascending/Descending choice, and a ``My table has a header
 row`` toggle. This suite pins the same three, plus the two things that make the dialog a
-dialog rather than a menu: the column picker spells Word's grid letters, and ``OK`` closes the
+dialog rather than a menu: the column picker spells OOXML's grid letters, and ``OK`` closes the
 shell *before* handing ``(column, descending, header)`` back to ``on_submit`` (the
 ``input_dialog`` ordering, so the caller never sees a still-open surface).
 
@@ -20,7 +20,7 @@ from solidwriting.ui.table_sort_dialog import (
 
 
 def test_the_column_letters_follow_word_grid_letters() -> None:
-    """0 -> A, 25 -> Z, 26 -> AA (the same letters Word's column headers use)"""
+    """0 -> A, 25 -> Z, 26 -> AA (the same letters OOXML's column headers use)"""
     assert column_label(0) == "A"
     assert column_label(1) == "B"
     assert column_label(25) == "Z"
@@ -90,7 +90,7 @@ def test_the_cancel_row_reports_nothing(qapp: Any) -> None:
 
 
 def test_the_picker_lists_every_column_as_a_grid_letter(qapp: Any) -> None:
-    """one entry per column, spelled with Word's grid letters"""
+    """one entry per column, spelled with OOXML's grid letters"""
     handle = show_table_sort_dialog(
         TableSortDialogOptions(
             title="Sort", column_count=4, on_submit=lambda _c, _d, _h: None

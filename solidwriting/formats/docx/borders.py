@@ -51,7 +51,7 @@ def resolve_cell_borders(src: BorderSources, pos: CellPosition) -> CellBorders:
                 return row_edge
         cond = src.cond
         if cond is not None:
-            # w:tblStylePr's tcBorders describe the CELLS' own edges (Word also
+            # w:tblStylePr's tcBorders describe the CELLS' own edges (OOXML also
             # writes insideH/there, but they are redundant) - always read the
             # named edge, like a direct tcBorders would. An explicit
             # w:val="nil" edge is an IRRawBorder (not None) so it cancels here

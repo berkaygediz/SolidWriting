@@ -102,7 +102,7 @@ def cell_xml(cell: TableCell, ctx: PartCtx, v_merge_restart: bool = False) -> st
     # w:tcW by the TCPR order.
     if cell.cnf_style:
         pr.append(el("w:cnfStyle", {"w:val": cell.cnf_style}))
-    # Word enforces CT_TcPr's xsd:sequence.
+    # OOXML enforces CT_TcPr's xsd:sequence.
     if cell.cell_change_xml:
         pr.append(cell.cell_change_xml)
     tc_pr = el("w:tcPr", None, "".join(order_children(pr, TCPR_ORDER)))

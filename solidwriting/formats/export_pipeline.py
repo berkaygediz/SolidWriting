@@ -262,7 +262,7 @@ def _run_export_inner(
         else:
             result = write_docx(doc, images)
     else:
-        # A live TOC only refreshes in Word/LibreOffice when settings.xml asks.
+        # A live TOC only refreshes in OOXML/ODF when settings.xml asks.
         toc_pages = _toc_pages_for_export(doc, cjk_opts, fonts)
         if format == "docm":
             result = write_docm(doc, images, toc_pages, update_fields=True)
@@ -375,7 +375,7 @@ def _toc_pages_for_export(
     try:
         try:
             # Same font-backed measurement as the editor host, so the cached
-            # PAGEREF page numbers match what the editor (and Word) paginate to -
+            # PAGEREF page numbers match what the editor (and OOXML) paginate to -
             # the deterministic context breaks at different lines.
             from solidwriting.formats.pdf.measure_context import PdfMeasureContext
             from solidwriting.layout.metrics import swap_measure_context

@@ -3,7 +3,7 @@
 """Tests for the verbatim round-trip of tracked cell marks (w:cellIns,
 w:cellDel, w:cellMerge).
 
-Word records tracked table edits at the cell level with these elements in
+OOXML records tracked table edits at the cell level with these elements in
 w:tcPr; SolidWriting keeps them as one verbatim subtree so the export carries
 what the import read.
 

@@ -207,7 +207,7 @@ def test_an_outer_border_drag_never_crosses_the_page_edge() -> None:
     ops = _ops(dispatched[0])
     # page_limit = 816 (page) - 100 (table_x) = 716: the total stops there even
     # though the pointer is far past the paper - a table may bleed into the
-    # margin, never off the page (the same ceiling Word's drag honours).
+    # margin, never off the page (the same ceiling OOXML's drag honours).
     assert ops[1].width.value == 716.0
     fractions = ops[0].fractions
     assert abs(sum(fractions) - 1.0) < 1e-9
@@ -274,7 +274,7 @@ def test_a_row_drag_stops_at_the_page_bottom() -> None:
 
 
 def test_the_content_floor_stops_an_interior_shrink_at_the_longest_word() -> None:
-    # Word's autofit solve never squeezes a text column below what its longest
+    # OOXML's autofit solve never squeezes a text column below what its longest
     # unbreakable word needs (engine _autofit_col_min_max); the interior grip
     # honours the same floor, and the preview guide clamps identically so the
     # drop never cuts the width the guide promised (preview == commit).
@@ -350,7 +350,7 @@ def test_the_content_floor_reads_the_cells_longest_word_plus_padding() -> None:
     assert floors[0] <= word + 20.0  # ...and not wildly above it
 
 
-# ---- table move handle (Word's top-left corner icon) -------------------
+# ---- table move handle (OOXML's top-left corner icon) -------------------
 
 _SECTION = SectionProps(
     page_width_px=816,

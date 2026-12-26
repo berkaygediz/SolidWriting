@@ -2907,7 +2907,7 @@ class RibbonHost(QWidget):
             self._tab_scroll.ensureWidgetVisible(self._buttons[tab_id], 12, 0)
         self._paint_tab_faces()
         self._pin_body_height()
-        # clicking a tab re-pins a collapsed ribbon (Word).
+        # clicking a tab re-pins a collapsed ribbon (OOXML).
         self.set_collapsed(False)
         new_btn = self._buttons.get(tab_id)
         if (
@@ -3677,7 +3677,7 @@ class FindBar(QFrame):
 
     @property
     def regex(self) -> bool:
-        """The ``.*`` toggle (editor extension - Word's "Use wildcards")."""
+        """The ``.*`` toggle (editor extension - OOXML's "Use wildcards")."""
         return self._regex
 
     @property
@@ -3901,7 +3901,7 @@ class _ViewContainer:
             # SizeHor/SizeVer the guide callback had just armed.
             "col-resize": Qt.CursorShape.SizeHorCursor,
             "row-resize": Qt.CursorShape.SizeVerCursor,
-            # Table move handle hover: Word's four-way arrow over the
+            # Table move handle hover: OOXML's four-way arrow over the
             # corner icon - same wipe, so the name needs its own shape.
             "move": Qt.CursorShape.SizeAllCursor,
             # Bottom-corner diagonal resize: Qt spells the two diagonals
@@ -4646,7 +4646,7 @@ class EditorApp(QObject):
         self._autosave_timer.setSingleShot(True)
         self._autosave_timer.setInterval(2000)
         self._autosave_timer.timeout.connect(self._on_autosave_timeout)
-        #: target Ctrl+S writes back to (Word's Open → Save): set by
+        #: target Ctrl+S writes back to (OOXML's Open → Save): set by
         #: :meth:`open_docx` and by a successful ``.docx`` :meth:`export_as`
         #: dialog, cleared by :meth:`new_document`. A ``str`` holds an Android
         #: ``content://`` URI; ``Path`` holds a local file. ``None`` ⇒ every save
@@ -5511,7 +5511,7 @@ class EditorApp(QObject):
         self._shortcut_f = QShortcut(QKeySequence("Ctrl+F"), self.window)
         self._shortcut_f.setContext(Qt.ShortcutContext.WindowShortcut)
         self._shortcut_f.activated.connect(self.open_find)
-        # The native Find and Replace dialog (Ctrl+H, Word's own chord),
+        # The native Find and Replace dialog (Ctrl+H, OOXML's own chord),
         # created on first open - an editor extension beside Ctrl+F's pill.
         self._fr_dialog: FindReplaceDialog | None = None
         self._shortcut_h = QShortcut(QKeySequence("Ctrl+H"), self.window)
@@ -5520,7 +5520,7 @@ class EditorApp(QObject):
         self._shortcut_g = QShortcut(QKeySequence("Ctrl+G"), self.window)
         self._shortcut_g.setContext(Qt.ShortcutContext.WindowShortcut)
         self._shortcut_g.activated.connect(self.open_go_to_dialog)
-        # The Word-standard application chords live in this scope: Ctrl+S,
+        # The standard application chords live in this scope: Ctrl+S,
         # Ctrl+O, Ctrl+Shift+S, Ctrl+P and Ctrl+N. They share the parent and
         # WindowShortcut context of Ctrl+F above, so a chord fires from any
         # widget inside the shell even when no ribbon was built.
@@ -5569,7 +5569,7 @@ class EditorApp(QObject):
             ("Ctrl+Shift+S", self.save_docx_as),
             ("Ctrl+P", self.print_document),
             ("Ctrl+N", self.new_document),
-            # Word's second file/find keys: each fires the same
+            # OOXML's second file/find keys: each fires the same
             # flow as the chord it parallels, so they ride this list and the
             # Ctrl+F find bar rides its own attribute below.
             ("Ctrl+Alt+F2", self.open_docx),
@@ -5577,7 +5577,7 @@ class EditorApp(QObject):
             ("Alt+F2", self.save_docx_as),
             ("Ctrl+Alt+I", self.print_document),
             ("Shift+F4", self.open_find),
-            # Word's Strikethrough chord: ``Ctrl+Shift+X`` toggles the
+            # OOXML's Strikethrough chord: ``Ctrl+Shift+X`` toggles the
             # character's strike.
             ("Ctrl+Shift+X", lambda: self.toggle_style("strikethrough")),
             # The Ctrl+/ keyboard-shortcut sheet - the chord its own
@@ -5588,7 +5588,7 @@ class EditorApp(QObject):
             shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
             shortcut.activated.connect(slot)
             self._app_shortcuts[sequence] = shortcut
-        # The status-bar zoom chords (Word's Ctrl+Plus / Ctrl+Minus): each one
+        # The status-bar zoom chords (OOXML's Ctrl+Plus / Ctrl+Minus): each one
         # steps by the same ``behavior.zoom_step`` as the − / + buttons.s.
         for key, slot in (
             ("Ctrl++", lambda: self._zoom_click("+")),
@@ -5635,7 +5635,7 @@ class EditorApp(QObject):
         if opts.zoom is not None:
             self.view.layer.set_zoom(opts.zoom)
         else:
-            # Charter feedback #1: open at 100% like Word (not fit-width).
+            # Charter feedback #1: open at 100% like OOXML (not fit-width).
             # fit-width stays available as an explicit command.
             self.view.layer.set_zoom(1.0)
 
@@ -6431,7 +6431,7 @@ class EditorApp(QObject):
     # (``mount_editor(ribbon=False)``).
 
     def open_docx(self) -> None:
-        """Open a Word, OpenDocument, RTF, Markdown, or text file through the native file picker.
+        """Open a OOXML, OpenDocument, RTF, Markdown, or text file through the native file picker.
         """
         from solidwriting.ui.android_entry import stage_content_uri
 
@@ -6441,7 +6441,7 @@ class EditorApp(QObject):
             "",
             (
                 "Documents (*.docx *.docm *.doc *.odt);;"
-                "Word documents (*.docx *.docm *.doc);;"
+                "OOXML documents (*.docx *.docm *.doc);;"
                 "OpenDocument Text (*.odt);;All files (*)"
             ),
         )
@@ -7374,7 +7374,7 @@ class EditorApp(QObject):
         Reading either of those and feeding it to the paste path would replace
         the file's bytes with whatever the HTML flavor described.
         ``QMimeData.urls()`` + ``QUrl.toLocalFile()`` is the one authoritative
-        source, so this reads only it: the first local, on-disk Word or ODT
+        source, so this reads only it: the first local, on-disk OOXML or ODT
         document in the list, or ``None``.
         """
         for url in mime.urls():
@@ -7560,8 +7560,8 @@ class EditorApp(QObject):
         default_name = f"{self.doc_base_name()}.{fmt}"
         filters = {
             "pdf": "PDF (*.pdf)",
-            "docx": "Word document (*.docx)",
-            "docm": "Word macro-enabled document (*.docm)",
+            "docx": "OOXML document (*.docx)",
+            "docm": "OOXML macro-enabled document (*.docm)",
             "odt": "OpenDocument Text (*.odt)",
             "ott": "OpenDocument Text Template (*.ott)",
             "fodt": "OpenDocument Flat XML (*.fodt)",
@@ -8122,8 +8122,8 @@ class EditorApp(QObject):
         allowed = tuple(value for value, _label in SAVE_FORMAT_OPTIONS)
         preferred = read_pref("sw-default-save-format", allowed) or "docx"
         filters: dict[str, str] = {
-            "docx": "Word document (*.docx)",
-            "docm": "Word macro-enabled document (*.docm)",
+            "docx": "OOXML document (*.docx)",
+            "docm": "OOXML macro-enabled document (*.docm)",
             "odt": "OpenDocument Text (*.odt)",
             "pdf": "PDF document (*.pdf)",
             "ott": "OpenDocument Text Template (*.ott)",
@@ -8154,7 +8154,7 @@ class EditorApp(QObject):
             fmt = "odt"
         elif "macro-enabled" in label.lower() or "(*.docm)" in label.lower():
             fmt = "docm"
-        elif "Word document" in label:
+        elif "OOXML document" in label:
             fmt = "docx"
         elif "Rich Text" in label:
             fmt = "rtf"
@@ -8200,7 +8200,7 @@ class EditorApp(QObject):
         self._save_bytes_to(target, fmt)
 
     def print_document(self) -> None:
-        """Ctrl+P - Word's Print chord.
+        """Ctrl+P - OOXML's Print chord.
 The print pipeline IS the PDF export - a real
         :func:`solidwriting.formats.export_pipeline.run_export` run behind the same save
         dialog - so the chord routes there instead of pretending to a
@@ -8329,7 +8329,7 @@ The print pipeline IS the PDF export - a real
 
     def new_document(self) -> None:
         """Ctrl+N - a blank document.
-        Word's New goes through the same swap ``File ▸ Open`` uses
+        OOXML's New goes through the same swap ``File ▸ Open`` uses
         (:meth:`replace_document` - fresh undo history, cleared selection/
         search/crop state, and the old :attr:`_save_path` dies with the old
         ``solidwriting.formats.builder.DocumentBuilder.create().build()`` ``run_solidwriting.py``
@@ -8919,7 +8919,7 @@ The print pipeline IS the PDF export - a real
                 self.window,
                 "Save Track Changes DOCX",
                 suggested,
-                "Word Document (*.docx)",
+                "OOXML document (*.docx)",
             )
             if not out_path:
                 return
@@ -12247,11 +12247,11 @@ The print pipeline IS the PDF export - a real
         self._seam_refresh_selection_visuals(self.runtime.state())
 
     def _clipboard_chord(self, record: KeyEventLike) -> bool:
-        """Ctrl/Cmd+C/X/V and the Word Insert-key pair -> copy / cut / paste.
+        """Ctrl/Cmd+C/X/V and the OOXML Insert-key pair -> copy / cut / paste.
         ``Ctrl+Insert`` copies and ``Shift+Insert`` pastes. The Insert branch
         is keyed on ``insert``, a named key, so it is layout-independent and
         needs no ctrl/meta gate; the C/X/V branch keeps its ctrl/meta XOR and
-        still rejects Shift/Alt (those belong to the host, or Word's
+        still rejects Shift/Alt (those belong to the host, or OOXML's
         Ctrl+Shift+C copy formatting), never to the plain clipboard trio."""
         insert_pair = record.ctrl_key or record.meta_key or record.shift_key
         if key_matches("insert", record) and insert_pair:
@@ -14877,7 +14877,7 @@ The print pipeline IS the PDF export - a real
             source = PageSelectionRects(self.tree, selection, self._scope_for(selection.focus))
             self._sel_rects_source = source
             layer.set_selection_provider(self._selection_rects_page, source.pages())
-            layer.set_caret(None)  # Word hides the caret while a range is selected
+            layer.set_caret(None)  # OOXML hides the caret while a range is selected
             # There is no committed bar to start an Enter preview from: the
             # range collapses at an endpoint the old tree did not paint.
             self._last_caret_rect = None
@@ -16146,7 +16146,7 @@ The print pipeline IS the PDF export - a real
         paragraph demotes/promotes the list level (``changeListLevel``) - the
         missing half that made multilevel lists "stay at the first depth".
         Otherwise the caret walks the flat cell order of its table: Shift+Tab
-        in the first cell stays put (Word), Tab in the last cell appends a row
+        in the first cell stays put (OOXML), Tab in the last cell appends a row
         below and moves into it, and the target cell's whole content ends up
         selected.
         """
@@ -16175,9 +16175,9 @@ The print pipeline IS the PDF export - a real
         )
         target = pos + (-1 if backward else 1)
         if target < 0:
-            return True  # Shift+Tab in the first cell: stay (Word)
+            return True  # Shift+Tab in the first cell: stay (OOXML)
         if target >= len(flat):
-            # Tab in the last cell appends a row and moves into it (Word behavior).
+            # Tab in the last cell appends a row and moves into it (OOXML behavior).
             self.runtime.dispatch(insert_table_row_cmd("below"))
             return True
         cell = table.rows[flat[target][0]].cells[flat[target][1]]
@@ -16185,7 +16185,7 @@ The print pipeline IS the PDF export - a real
         if not paras:
             return True  # image-only cell: consume Tab, nowhere to caret
         first, last = paras[0], paras[-1]
-        # Word selects the target cell's content.
+        # OOXML selects the target cell's content.
         self.set_selection(
             DocSelection(
                 anchor=DocPosition(block_id=first.id, offset=0),
@@ -16238,7 +16238,7 @@ The print pipeline IS the PDF export - a real
         """Apply the captured format once.
 
         A non-empty selection gets both character and paragraph properties; a
-        bare click gets paragraph properties only, as Word does. A non-sticky
+        bare click gets paragraph properties only, as OOXML does. A non-sticky
         painter disarms after one use.
         """
         captured = self._painter_style
@@ -16370,7 +16370,7 @@ The print pipeline IS the PDF export - a real
         """
         The shared core of ``select_object`` and the F5 toggle: it never
         touches the co-selected set. Selecting an object clears the text
-        selection (matching Word, where object and text selection are
+        selection (matching OOXML, where object and text selection are
         exclusive), and both directions refresh, because deselecting has to
         tear the chrome down too.
         """
@@ -16628,7 +16628,7 @@ The print pipeline IS the PDF export - a real
 
     def nudge_selected_object(self, dx_px: float, dy_px: float) -> bool:
         """ANCHORED image or shape by ``dx``/``dy``, clamped to the paper. The object may sit
-        anywhere on the design - including in the margin, which is where Word parks a floating
+        anywhere on the design - including in the margin, which is where OOXML parks a floating
         picture - but it may never hang off an edge: both axes clamp to ``[0, page - size]``.
         Y is freer than X in one respect only, which is that running past the bottom means
         "the same spot on the next page" and re-sequences the block there. The clamp is
@@ -16700,7 +16700,7 @@ The print pipeline IS the PDF export - a real
         # at flow+offset somewhere nobody chose (measured: a fresh image nudged
         # 5000px down stayed put, and the same move through the drag path
         # landed 4160px past the bottom of the page it moved to), so the drop
-        # lifts it to a page frame AT the landing - which is what Word does to
+        # lifts it to a page frame AT the landing - which is what OOXML does to
         # an object dropped on another page. A lifted anchor takes the LANDING
         # itself as its offset; a page-framed one takes the same number minus a
         # frame origin that is the page corner, i.e. the same value.
@@ -16846,7 +16846,7 @@ The print pipeline IS the PDF export - a real
                     # page either - its offset would re-place it at flow+offset
                     # somewhere nobody chose (measured: 4160px past the bottom
                     # of the page it moved to) - so the drop lifts it to a page
-                    # frame AT the landing, as Word does on a cross-page drop.
+                    # frame AT the landing, as OOXML does on a cross-page drop.
                     # A lifted anchor takes the LANDING as its offset, which for
                     # a page-framed one is the same number minus the page corner.
                     to_index = self._document_index_for_page(target, block_id)
@@ -17364,7 +17364,7 @@ The print pipeline IS the PDF export - a real
     def place_object_at_grid_position(
         self, block_id: str, h_slot: str, v_slot: str
     ) -> None:
-        """Place selected Image/Shape onto one of Word's 9 page grid positions."""
+        """Place selected Image/Shape onto one of OOXML's 9 page grid positions."""
         from solidwriting.model.document import ImageAnchor
 
         rect = object_rect(self.tree, block_id)
@@ -19460,7 +19460,7 @@ The print pipeline IS the PDF export - a real
         leaves); this side only stores the state, repaints and reports it.
 
         Leaving a band also decides whether the band survives. A band created here and still
-        blank is taken away again on the way out - Word's own close, and closing the header ->
+        blank is taken away again on the way out - OOXML's own close, and closing the header ->
         ``strip_headers`` - so double-clicking a margin open and straight back out leaves no
         empty header behind. Switching bands is not leaving: the new story arrives non-None,
         """
@@ -19641,7 +19641,7 @@ The print pipeline IS the PDF export - a real
     def _set_grip_cursor(self, horizontal: bool) -> None:
         """Show the resize cursor while a table boundary grip is armed.
 
-        Word swaps the pointer to a double-headed arrow over a table boundary
+        OOXML swaps the pointer to a double-headed arrow over a table boundary
         (horizontal for a column edge, vertical for a row edge); hover arms it
         through ``start_column_drag``/``start_row_drag`` at press time and the
         guide callbacks keep it for the whole gesture.
@@ -19690,7 +19690,7 @@ The print pipeline IS the PDF export - a real
         """Content floor per column: each cell's longest word plus cell padding.
 
         The interior grip clamps against this so a text column can never be
-        squeezed below what its longest unbreakable word needs (Word's autofit
+        squeezed below what its longest unbreakable word needs (OOXML's autofit
         solve stops at the same floor - engine ``_autofit_col_min_max``); the
         word is measured with the run's own font through the seam. Returns
         ``()`` when the table is gone and the bare grip floor applies.
@@ -19725,7 +19725,7 @@ The print pipeline IS the PDF export - a real
     def _end_column_drag(self, hit: ColumnBoundaryHit, x: float) -> None:
         """Column-grip release: move the boundary the pointer let go on.
 
-        Word's INTERIOR-boundary resize moves the shared edge; the two columns bordering it
+        OOXML's INTERIOR-boundary resize moves the shared edge; the two columns bordering it
         change, the table's total width does NOT (``sum(col_widths)`` stays the grid width, so
         the rendered table keeps its extent). Under ``w:bidiVisual`` the grid paints mirrored,
         so a rightward drag SHRINKS the model column left of the boundary - hence the sign
@@ -19792,7 +19792,7 @@ The print pipeline IS the PDF export - a real
     def _end_outer_column_drag(
         self, hit: ColumnBoundaryHit, x: float, widths: list[float], grid: float
     ) -> None:
-        """Outer-border release: resize the WHOLE table (Word's right-table-edge drag).
+        """Outer-border release: resize the WHOLE table (OOXML's right-table-edge drag).
 
         The grid is anchored at the table's left edge and mirrors inside itself under
         ``w:bidiVisual`` (engine ``_place_table``), so the dragged RIGHT border always moves
@@ -19835,7 +19835,7 @@ The print pipeline IS the PDF export - a real
         drag sizes one row, unlike columns which redistribute - the hit-test
         docstring). The rendered height is ``edge − row_top``; the new height
         keeps the existing ``atLeast``/``exact`` rule (absent trHeight reads as
-        ``atLeast``, Word's implicit rule) and stops at the page bottom -
+        ``atLeast``, OOXML's implicit rule) and stops at the page bottom -
         ``page_limit = page_height − row_top`` (a row may fill the rest of the
         paper, never run off it - the same page ceiling the column drag
         applies, mirrored on the vertical axis)."""
@@ -19856,7 +19856,7 @@ The print pipeline IS the PDF export - a real
             )
         )
 
-    # ---- table move handle (Word's top-left corner icon) -------------------
+    # ---- table move handle (OOXML's top-left corner icon) -------------------
 
     @staticmethod
     def _placed_block_extent(block: PlacedBlock) -> tuple[float, float]:
@@ -19923,7 +19923,7 @@ The print pipeline IS the PDF export - a real
 
     def _end_table_move(self, table_id: str, page_index: int, y: float) -> None:
         """Corner-handle release: move the table to the slot the pointer let go
-        on - one undoable reorder (Word repositions a table by dropping it
+        on - one undoable reorder (OOXML repositions a table by dropping it
         between two blocks; here that is Remove + Insert, the same pair an
         anchored object's cross-page drop uses)."""
         to_index = self._table_drop_index(table_id, page_index, y)
@@ -19940,7 +19940,7 @@ The print pipeline IS the PDF export - a real
         y: float,
     ) -> None:
         """Bottom-corner release: commit the diagonal resize the live ghost previewed - ONE
-        undoable transaction (Word resizes a table's whole box from a corner in a single step,
+        undoable transaction (OOXML resizes a table's whole box from a corner in a single step,
         so the grid and the row heights must share one Ctrl+Z).
 
         The geometry comes from the SAME ``corner_drag_geometry`` the preview ran (page sides
@@ -20245,7 +20245,7 @@ The print pipeline IS the PDF export - a real
         ctl.open_toc_properties()
 
     def update_field_at_caret(self) -> None:
-        """Word's F9 on the caret's field."""
+        """OOXML's F9 on the caret's field."""
         ctl = self._ribbon_ctl
         if ctl is None:
             return
@@ -20344,7 +20344,7 @@ The print pipeline IS the PDF export - a real
             self._scroll_intent = None
             return
         bar = self.view.verticalScrollBar()
-        # Thumb pinned to the bottom means "the END" (matching Word), not the
+        # Thumb pinned to the bottom means "the END" (matching OOXML), not the
         # estimate-era pixel value: during the pass the maximum keeps moving
         # as the estimate refines, so a concrete value would land the jump
         # at an arbitrary mid-document spot. infinity rides along as the
@@ -20568,11 +20568,11 @@ def _now_ms() -> int:
 #: Clone tokens that no face in the Qt font database carries. The bundled clone TTFs are never
 #: added to the database, so :func:`QFont` falls back to the generic default face for them and
 #: every advance width comes out too narrow (the wrapped text runs long, pages get short). Map
-#: each token onto the metric-compatible original Word renders. ``insertSubstitution`` applies
+#: each token onto the metric-compatible original OOXML renders. ``insertSubstitution`` applies
 #: only as a FALLBACK, so a document that names the real face still gets it, and the canvas
 #: font strings stay byte-identical (the recorded goldens pin those strings). Every pair is
 #: admitted on measurement alone: measured over the corpus: ``Cousine`` alone takes the schema
-#: sample 687 -> 741 pages against Word's 735 and leaves every other file unchanged, and
+#: sample 687 -> 741 pages against OOXML's 735 and leaves every other file unchanged, and
 _CANONICAL_FONT_SUBSTITUTIONS: Final[tuple[tuple[str, str], ...]] = (
     ("Cousine", "Courier New"),
     ("TimesNewRoman", "Times New Roman"),
@@ -20674,10 +20674,10 @@ _MEASURE_PREV: MeasureContext | None = None
 def _install_editor_measure_context() -> None:
     """Measure layout through the font-backed :class:`PdfMeasureContext`.
 
-    Word lays glyphs out on ceil-ed integer-pixel advances (see
+    OOXML lays glyphs out on ceil-ed integer-pixel advances (see
     ``solidwriting.formats.pdf.measure_context.word_advance``), which the
-    font-backed context reproduces - the editor then wraps on Word's line
-    breaks (schema sample: 734 pages / 30731 lines against Word's 735 / 30638)
+    font-backed context reproduces - the editor then wraps on OOXML's line
+    breaks (schema sample: 734 pages / 30731 lines against OOXML's 735 / 30638)
     instead of Qt's hint-rounded, Tahoma-substituted fallback metrics. The
     deterministic shim's ``chars x size x 0.5`` widths would still disagree
     with the painted glyphs; the paint face itself is brought in line

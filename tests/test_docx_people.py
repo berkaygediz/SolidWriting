@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """People.xml round trip: the verbatim <w:people> presence-info subtree survives.
 
-Word pairs comment authors (w:person) with the provider/user identity it keeps
+OOXML pairs comment authors (w:person) with the provider/user identity it keeps
 for presence (w:presenceInfo). SolidWriting never interprets it, so it is
 carried as bytes: captured at import, re-emitted as word/people.xml on export.
 A package without the part gains nothing; a malformed subtree is dropped

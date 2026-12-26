@@ -395,13 +395,13 @@ def test_the_marks_list_carries_the_sort_and_hidden_bookmarks_controls(
     build: Callable[..., Any],
     qapp: Any,
 ) -> None:
-    """Word's Bookmark dialog puts "Sort by Name or Location" over its list and
+    """OOXML's Bookmark dialog puts "Sort by Name or Location" over its list and
     a "Hidden bookmarks" box under it."""
     doc = Document(
         section=_SECTION,
         blocks=(para("p0", "alpha"), para("p1", "beta")),
         bookmarks={
-            # Word's own bookmark first in the file, "Alpha" second: alphabetical
+            # OOXML's own bookmark first in the file, "Alpha" second: alphabetical
             # and document order disagree, so the sort choice is observable.
             "_GoBack": BookmarkRange(start=DocPosition("p0", 0), end=DocPosition("p0", 0)),
             "Alpha": BookmarkRange(start=DocPosition("p1", 0), end=DocPosition("p1", 1)),
@@ -421,7 +421,7 @@ def test_the_marks_list_carries_the_sort_and_hidden_bookmarks_controls(
     def labels() -> list[str]:
         return [b.text() for b in nav.marks_host.findChildren(QPushButton)]
 
-    assert labels() == ["Alpha"]  # Word's own is hidden, by name
+    assert labels() == ["Alpha"]  # OOXML's own is hidden, by name
 
     nav.bm_hidden.setChecked(True)
     assert labels() == ["Alpha", "_GoBack"]  # hidden ones shown, by name

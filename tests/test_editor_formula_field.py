@@ -338,7 +338,7 @@ def test_an_imported_formula_field_keeps_its_result_and_gains_a_spec() -> None:
     assert isinstance(def_.spec, FieldSpecFormula)
     assert def_.spec.formula == "=SUM(ABOVE)"
     para = next(b for b in doc.blocks if isinstance(b, Paragraph))
-    assert "".join(r.text for r in para.runs) == "12"  # Word's cached result
+    assert "".join(r.text for r in para.runs) == "12"  # OOXML's cached result
     assert para.runs[0].style.field_id == fid
 
 

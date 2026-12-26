@@ -207,7 +207,7 @@ def test_the_pdf_measure_context_is_seated_for_the_life_of_a_mount() -> None:
 
     The direct ``mount_editor`` (not the ``build`` fixture) makes the
     before/after observable inside one test; the mount pins the font-backed
-    ``PdfMeasureContext`` (Word-parity widths) and destroy restores the
+    ``PdfMeasureContext`` (OOXML-parity widths) and destroy restores the
     deterministic shim, asserted with its own fingerprint, ``2 units x 16px x
     0.5 == 16``.
     """

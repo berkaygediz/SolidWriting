@@ -417,7 +417,7 @@ def test_odt_import_preserves_repeated_table_header_rows() -> None:
     assert result.warnings == ()
 
 
-def test_odt_import_maps_libreoffice_page_layout_band_spacing() -> None:
+def test_odt_import_maps_odf_page_layout_band_spacing() -> None:
     content = _content("<text:p>Body</text:p>")
     styles = _styles(
         '<o:automatic-styles><s:page-layout s:name="Layout">'
@@ -2456,7 +2456,7 @@ def test_odt_empty_paragraph_preserves_non_default_font_size_height() -> None:
 
 def test_odt_settings_add_para_table_spacing_false_collapses_margins() -> None:
     """When ODT settings.xml sets AddParaTableSpacing=false, paragraph spacing
-    collapses like Word instead of adding margin-bottom + margin-top."""
+    collapses like OOXML instead of adding margin-bottom + margin-top."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr(
@@ -2614,7 +2614,7 @@ def test_odt_table_prefers_column_width_alongside_rel_column_width_without_warni
 
 
 def test_odt_floating_image_accepts_loext_mime_type_and_draw_fill_none_without_warning() -> None:
-    """LibreOffice loext:mime-type on draw:image and inherited draw:fill-color with
+    """ODF loext:mime-type on draw:image and inherited draw:fill-color with
     draw:fill='none' do not trigger lossy ODT import warnings."""
     content = (
         '<?xml version="1.0" encoding="UTF-8"?>'

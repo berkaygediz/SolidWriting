@@ -149,7 +149,7 @@ def test_a_second_click_takes_the_flag_off_again(build: Any) -> None:
 def test_widow_control_starts_lit_because_the_absent_flag_is_word_s_on(
     build: Any,
 ) -> None:
-    """``w:widowControl`` absent means ON in Word, so the button starts pressed."""
+    """``w:widowControl`` absent means ON in OOXML, so the button starts pressed."""
     editor = build(doc=doc_of("hello world"))
     try:
         node = editor._ribbon_ctl.items_by_id["home.paragraph.widow-orphan-control"]

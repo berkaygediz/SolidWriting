@@ -16,7 +16,7 @@ Key modules:
 - `pdf/` - `render_pdf.py`, `canvas_to_pdf.py`, `paint_block.py`,
   `font_resolver.py`, `measure_context.py`, `pdf_document.py`.
 - `doc/`, `odt/`, `rtf/`, `html/`, `markdown/` - format readers and writers;
-  the low-level binary Word parser lives in `unified_libs.msdoc` and
+  the low-level legacy binary document parser lives in `unified_libs.msdoc` and
   `doc/importer.py` maps its records onto the document model.
 - `builder/` - the fluent `DocumentBuilder`.
 - `recalc/` - field and TOC recalculation for exported files.

@@ -352,8 +352,8 @@ def test_pins_the_image_paragraph_to_zero_spacing_and_single_line() -> None:
     """
     # The editor lays an image out at exactly heightPx with no paragraph spacing, so
     # consecutive images render flush. Without an explicit spacing override the image
-    # w:p inherits Normal's space-after + line multiplier and Word opens an unclickable
-    # gap around the image; pinning it keeps Word flush with the canvas.
+    # w:p inherits Normal's space-after + line multiplier and OOXML opens an unclickable
+    # gap around the image; pinning it keeps OOXML flush with the canvas.
     inline_image = ImageBlock(
         id="img0", revision=0, src="img1", width_px=150, height_px=110, align="left"
     )
@@ -476,7 +476,7 @@ def test_parses_a_non_default_tab_stop_and_round_trips_compat_settings() -> None
 
 def test_treats_the_720_twip_default_as_no_override() -> None:
     r"""
-    "treats Word's 720-twip default as 'no override' (keeps the model field absent)"
+    "treats OOXML's 720-twip default as 'no override' (keeps the model field absent)"
     """
     r = run_import(docx_with_settings('<w:defaultTabStop w:val="720"/>')).doc
     assert r.default_tab_stop_px is None
@@ -555,7 +555,7 @@ def test_round_trips_w_documentprotection_so_a_forms_lock_survives_a_save() -> N
         'w:cryptSpinCount="100000"/>'
     )
     r = run_import(docx_with_settings(guard)).doc
-    # Kept verbatim - Word's password attributes are a hash this implementation cannot
+    # Kept verbatim - OOXML's password attributes are a hash this implementation cannot
     # verify, so they are copied, never re-decoded.
     kept = r.document_protection_xml
     assert kept is not None and kept.startswith("<w:documentProtection")

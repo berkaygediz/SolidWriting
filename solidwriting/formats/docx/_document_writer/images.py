@@ -23,7 +23,7 @@ def _anchor_wrap_el(
     ECMA-376 wants exactly one ``wp:wrapX`` element between ``wp:extent`` and ``wp:docPr``, so
     the choice belongs to the object's own ``wrap`` and not to the mere presence of an anchor.
     ``wp:anchor`` names the POSITION reference and ``wp:wrapSquare`` the TEXT FLOW; they are
-    orthogonal, which is why Word can keep an anchored picture beside its paragraph and still
+    orthogonal, which is why OOXML can keep an anchored picture beside its paragraph and still
     let the text flow round it. Emitting ``wp:wrapNone`` unconditionally - as this writer
     would - threw the wrap away on every round trip.
     """
@@ -195,7 +195,7 @@ def image_paragraph_xml(
     if inline:
         return el("w:r", None, run_properties + drawing)
     align = "center" if img.align == "center" else "right" if img.align == "right" else "left"
-    # Pin zero paragraph spacing + single line so Word lays the image flush.
+    # Pin zero paragraph spacing + single line so OOXML lays the image flush.
     # w:spacing precedes w:jc in the CT_PPr schema sequence.
     spacing = el("w:spacing", {"w:before": 0, "w:after": 0, "w:line": 240, "w:lineRule": "auto"})
     return el(

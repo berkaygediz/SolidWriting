@@ -86,15 +86,15 @@ class ParityHookRegistry:
 
 DEFAULT_PARITY_REGISTRY: ParityHookRegistry = ParityHookRegistry(
     specs=(
-        ParityProbeSpec("docx", "DOCX OOXML Layout Parity", "word_2024"),
-        ParityProbeSpec("docm", "DOCM Macro Retention Parity", "word_2024"),
-        ParityProbeSpec("doc", "Legacy DOC Import Parity", "word_2024"),
-        ParityProbeSpec("odt", "ODT Round-Trip Parity", "libreoffice"),
-        ParityProbeSpec("rtf", "RTF Import/Export Parity", "libreoffice"),
+        ParityProbeSpec("docx", "DOCX OOXML Layout Parity", "ooxml_ref"),
+        ParityProbeSpec("docm", "DOCM Macro Retention Parity", "ooxml_ref"),
+        ParityProbeSpec("doc", "Legacy DOC Import Parity", "ooxml_ref"),
+        ParityProbeSpec("odt", "ODT Round-Trip Parity", "odf_ref"),
+        ParityProbeSpec("rtf", "RTF Import/Export Parity", "odf_ref"),
         ParityProbeSpec("markdown", "Markdown Round-Trip Parity", "internal"),
         ParityProbeSpec("html", "HTML Import/Export Parity", "internal"),
         ParityProbeSpec("pdf", "PDF Visual Page Fidelity", "pdf_render"),
         ParityProbeSpec("latex", "LaTeX Export Parity", "internal"),
-        ParityProbeSpec("metafile", "WMF/EMF Vector Fidelity", "word_2024"),
+        ParityProbeSpec("metafile", "WMF/EMF Vector Fidelity", "ooxml_ref"),
     )
 )

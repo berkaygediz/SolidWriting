@@ -180,7 +180,7 @@ def _measure_custom(b: CustomBlock, width: float) -> float:
     return float(h) if math.isfinite(h) and h > 0 else 0.0
 
 
-#: Word's default tab interval when a ``\\t`` runs past the last explicit stop
+#: OOXML's default tab interval when a ``\\t`` runs past the last explicit stop
 #: (0.5 inch at 96 dpi).
 DEFAULT_TAB_STOP_PX: Final[float] = 48.0
 
@@ -213,7 +213,7 @@ def _para_decor_for(style: ParaStyle, box_width: float, height: float) -> ParaDe
 def _para_border_gap(edge: CellBorder | None) -> float:
     """Clearance (px) between one border rule and the text it encloses.
 
-    An omitted Word w:space has the same clearance as an explicit zero.
+    An omitted OOXML w:space has the same clearance as an explicit zero.
     """
     if edge is None:
         return 0.0
@@ -648,10 +648,10 @@ def _line_box_height(
         return style.line_height_px if style.line_height_px is not None else natural
     if style.line_rule == "atLeast":
         return max(natural, style.line_height_px if style.line_height_px is not None else 0.0)
-    # w:lineRule="auto": Word scales the font's NATURAL single line by the
+    # w:lineRule="auto": OOXML scales the font's NATURAL single line by the
     # w:line/240 factor (276 -> 1.15). Multiplying the font SIZE instead and
     # clamping at natural under-renders every factor > 1 (Calibri 11 @276:
-    # we produced 18px while Word lays out ~21px per line).
+    # we produced 18px while OOXML lays out ~21px per line).
     if style.line_height is None or not scale_line_height:
         height = natural
     else:
@@ -670,7 +670,7 @@ def _line_box_height(
 
 
 def _empty_line_metrics(p: Paragraph, line_grid_px: float | None = None) -> tuple[float, float]:
-    # Word's empty paragraph carrying a next-page section break does not add a
+    # OOXML's empty paragraph carrying a next-page section break does not add a
     # line: COM places the carrier at the same vertical position as the prior
     # paragraph. Keep the section metadata, but do not charge visible line height.
     if (
@@ -681,7 +681,7 @@ def _empty_line_metrics(p: Paragraph, line_grid_px: float | None = None) -> tupl
         return 0.0, 0.0
     has_text = any(run.text for run in p.runs)
     run_style = p.runs[0].style if p.runs else None
-    # Word's single-spaced empty paragraph uses the 12pt line box even when the
+    # OOXML's single-spaced empty paragraph uses the 12pt line box even when the
     # paragraph mark has a different face or size (COM reports 12pt for empty
     # Calibri, Cambria, Times New Roman, and Arial paragraphs). For expanded
     # spacing, retain the mark face's natural metrics at the default 12pt size.
@@ -689,7 +689,7 @@ def _empty_line_metrics(p: Paragraph, line_grid_px: float | None = None) -> tupl
         "exact",
         "atLeast",
     ):
-        # Word's single-spaced empty paragraph uses the 12pt line box for
+        # OOXML's single-spaced empty paragraph uses the 12pt line box for
         # normal/large mark sizes, while explicit tiny spacer marks (< 7.5pt,
         # e.g. 2pt trailing paragraphs after full-page tables) keep their size.
         font_size = (
@@ -771,7 +771,7 @@ def _break_next_line(
                 compact_fraction=compact_inline_fractions(p.runs),
             )
             occupied = f.occupied_width
-            # Word scales an over-wide inline object down to the text column
+            # OOXML scales an over-wide inline object down to the text column
             # (its inline-picture rule). A width clamp alone would only lie to
             # the painter, so the BOX itself scales uniformly; the line width
             # follows via the accumulated x below.
@@ -895,7 +895,7 @@ def _break_next_line(
         max_gap = float(fm.gap)
         max_font_size = style.font_size_px
 
-    # Word's measured 10pt AttributeList lines use both clone families'
+    # OOXML's measured 10pt AttributeList lines use both clone families'
     # leading when Arimo and Cousine runs share a text-only line. Keep this
     # correction to that exact pair; single-family lines retain their own gap.
     if (
@@ -904,7 +904,7 @@ def _break_next_line(
     ):
         max_gap = sum(family_gaps.values())
 
-    # Word keeps small inline math inside the surrounding text's line box: a
+    # OOXML keeps small inline math inside the surrounding text's line box: a
     # subscript whose ascent does not rise above the text ascent adds no
     # descent to the line height either. Tall math (matrices, fractions) does
     # raise the ascent, and then both its ascent and descent expand the line.
@@ -913,8 +913,8 @@ def _break_next_line(
             max_ascent = text_ascent
             max_descent = text_descent
 
-    # Word's single line step = ascent+descent+font line gap; the gap rides the
-    # half-leading in _line_baseline below (center/baseline), mirroring Word's
+    # OOXML's single line step = ascent+descent+font line gap; the gap rides the
+    # half-leading in _line_baseline below (center/baseline), mirroring OOXML's
     # symmetric typo-gap distribution.
     natural = max_ascent + max_descent + max_gap
     # A line that holds only inline images is sized by the image itself.
@@ -1055,7 +1055,7 @@ _DEFAULT_DECIMAL_STYLE: Final = CharStyle(
     color="#000000",
 )
 
-#: Paint style for margin line numbers (w:lnNumType) - small, muted, like Word.
+#: Paint style for margin line numbers (w:lnNumType) - small, muted, like OOXML.
 LINE_NUMBER_STYLE: Final = CharStyle(
     font_family="Georgia, serif",
     font_size_px=12.0,
@@ -1090,7 +1090,7 @@ def _layout_tabbed_segment(
     # between pieces) and the tab stop that positions it. "\x02"/"\x03" are the
     # parser's sentinels for w:ptab (margin-center/right positioned tabs): they
     # carry their own synthesized stop and never consult the paragraph's chain
-    # (Word semantics); a plain "\t" resolves through the chain as before.
+    # (OOXML semantics); a plain "\t" resolves through the chain as before.
     pieces: list[tuple[tuple[Run, ...], int, TabStop | None]] = []
     cur: list[Run] = []
     piece_start = seg_start
@@ -1228,7 +1228,7 @@ def _layout_tabbed_segment(
                 piece_text, char_style_to_font(first_style)
             ) + _tab_image_width_adjustment(pc_runs, u16_len(piece_text))
             fits = cur_x + full_w <= content_width  # right/center/decimal need one line
-            # Word clamps a RIGHT stop that lands past the right content edge
+            # OOXML clamps a RIGHT stop that lands past the right content edge
             # back to that edge, so a footer's 624px right tab in a 576px body
             # still ends at the edge instead of wrapping into narrow slices
             # ("Page 1 of" / "797"). Center/decimal stops are left alone: no
@@ -1512,10 +1512,10 @@ def _mirror_tabbed_line_rtl(
 def _marker_first_line_raise(
     line: _RawLine, style: ParaStyle, marker_ascent_px: float
 ) -> float:
-    """Extra height Word charges on a numbered paragraph's FIRST line.
+    """Extra height OOXML charges on a numbered paragraph's FIRST line.
 
-    The numbering marker sits on the first line's baseline and Word grows that line box so the
-    marker's ascent fits above it. Measured on Word 2024 with 4-32pt markers in Symbol,
+    The numbering marker sits on the first line's baseline and OOXML grows that line box so the
+    marker's ascent fits above it. Measured on OOXML with 4-32pt markers in Symbol,
     Wingdings, Arial, Calibri, Times New Roman, Cambria and Consolas: the raise is ``marker
     ascent - line ascent``, and a wrapped paragraph's continuation lines keep the plain pitch
     - only the first line grows, pushing its baseline down.
@@ -1719,7 +1719,7 @@ def paragraph_lines(
 
 # ---------------------------------------------------------------------------
 # Block flow + pagination (line-level page breaks: a paragraph may span pages).
-# Word-default break rules: orphan control (≥2 lines stay at the bottom of the
+# OOXML-default break rules: orphan control (≥2 lines stay at the bottom of the
 # page where a paragraph starts, else the whole paragraph moves), widow control
 # (≥2 lines reach the paragraph's final page), keep-with-next for headings.
 
@@ -1985,7 +1985,7 @@ def _simple_border_pair(
         and all(edge is not None for edge in (borders.top, borders.left, borders.right))
         and (
             borders.bottom is not None
-            # Word keeps a shaded three-sided border group joined when the
+            # OOXML keeps a shaded three-sided border group joined when the
             # explicit bottom edge is absent.
             or a.shading is not None
         )
@@ -2070,7 +2070,7 @@ class _MCPara:
     block: Paragraph
     lines: tuple[LineBox, ...]
     # A nested-table terminator keeps its empty line for caret geometry, but
-    # Word does not charge that line to the enclosing cell's flow height.
+    # OOXML does not charge that line to the enclosing cell's flow height.
     flow_height_px: float | None = None
     kind: Literal["para"] = "para"
 
@@ -2215,7 +2215,7 @@ def _cell_margin(c: TableCell) -> CellMargin:
 def _table_outer_pad(t: TableBlock) -> float:
     """Side padding the table may add outside the text column.
 
-    Word lays a table's cell boxes on the page: the first cell's left margin and
+    OOXML lays a table's cell boxes on the page: the first cell's left margin and
     the last cell's right margin sit outside the column when the table is wider
     than the body text.  The columns themselves are measured including their
     padding, so the solver needs that extra room in its budget.
@@ -2430,7 +2430,7 @@ def _cell_min_max(
     mx += pad
     pref = cell.preferred_width
     if pref is not None:
-        # Word treats an authored cell width as the column's TARGET, not as a
+        # OOXML treats an authored cell width as the column's TARGET, not as a
         # floor: the unbreakable content may force it wider, and page pressure
         # may shrink it toward the content minimum.  Raising ``mn`` here would
         # pin the column at the authored width and hide the real demand.
@@ -2545,7 +2545,7 @@ def _solve_columns(
         if span > 0:
             return [lo + slack * ((mx[i] - lo) / span) for i, lo in enumerate(mn)]
         return [lo + slack / ncols for lo in mn]
-    # Even the unbreakable chunks overflow the page. Word shrinks every column
+    # Even the unbreakable chunks overflow the page. OOXML shrinks every column
     # in proportion to its minimum and lets the line breaker split the longest
     # chunks at character boundaries, so the table never exceeds the page.
     if sum_min > 0:
@@ -2579,7 +2579,7 @@ def resolve_table_width(
     if pref.type == "pct":
         raw = (pref.value / 100.0) * content_width
         return max(floor, min(content_width, raw))
-    # Word lays an authored (non-percent) width out exactly as written, even
+    # OOXML lays an authored (non-percent) width out exactly as written, even
     # past the content box (charter APPENDIX tables exceed the margin span by
     # a few points); only percent widths stay capped at the box.
     return max(floor, pref.value)
@@ -2593,7 +2593,7 @@ def _table_align_offset(
     slack = content_width - table_width
     if align == "center":
         # Signed slack: a table wider than its band centers with equal overflow
-        # on both sides (Word centers both exactly on the box
+        # on both sides (OOXML centers both exactly on the box
         # at 297.5pt even though each is wider than the 415pt content span).
         return slack / 2
     if slack <= 0:
@@ -2620,7 +2620,7 @@ def _measure_table(
         # Content-driven: measure each cell's min/max, solve the grid, THEN run
         # the height pass below at the solved widths.
         per_col = _autofit_col_min_max(t, list_ctx, get_lines, content_width, get_prepared)
-        # Word lets an autofit table use the outer cell margins on top of the
+        # OOXML lets an autofit table use the outer cell margins on top of the
         # text column.  A table whose cells carry 5.4pt of side padding spans
         # 5.4pt into each margin (the MIME table measures 442.8pt on a 432pt
         # column).  autofitWindow keeps filling exactly the content box.
@@ -2769,10 +2769,10 @@ def _measure_table(
                     flow_height_px = (
                         0.0 if structural_end else _total_lines_height(lines)
                     )
-                    # Word's row height folds in EVERY paragraph's space-before, the first
+                    # OOXML's row height folds in EVERY paragraph's space-before, the first
                     # included: the charter's Revision History rows measure 32pt against TOC1
                     # spacing-before 360tw (18pt) + a 14.25pt line, and the cell's text sits
-                    # 18pt below the row's top edge in Word's own PDF. The earlier "Word skips
+                    # 18pt below the row's top edge in OOXML's own PDF. The earlier "OOXML skips
                     # the first space-before" reading came from a table whose paragraphs all
                     # carried a zero before, so the branch never fired either way; space-after
                     # of the last paragraph still lands in the row height (29.0 vs 29.2
@@ -2842,7 +2842,7 @@ def _measure_table(
                     m = _measure_table(
                         b, inner_width, get_lines, list_ctx, get_prepared
                     )  # nested
-                    # Word leaves about3pt above a nested table at the start of
+                    # OOXML leaves about3pt above a nested table at the start of
                     # a cell (measured in Part3 Tables19/20), in addition to the
                     # existing clearance after it.
                     top_inset_px = CELL_BLOCK_GAP if block_index == 0 else 0.0
@@ -2885,7 +2885,7 @@ def _measure_table(
         )
         for r in measured_rows
     ]
-    # Word folds each row's bottom border into that row's height. The border is
+    # OOXML folds each row's bottom border into that row's height. The border is
     # shared with the next row's top edge, so it is charged once, not twice:
     # the sample document's 1pt grid lines make every body row 1pt taller and
     # the 2.25pt first-row rule adds 2.25pt to the header row.
@@ -2936,7 +2936,7 @@ def _measure_table(
     )
     # Alignment only has room to act when the table is narrower than its band
     # (center keeps working past that edge with signed slack); a table indent
-    # (w:tblInd) shifts left/right tables right ON TOP of that, but Word ignores
+    # (w:tblInd) shifts left/right tables right ON TOP of that, but OOXML ignores
     # tblInd for a CENTERED table (charter APPENDIX: COM shows pure centering,
     # the -1329twips indent never moves the centered box).
     indent = t.indent_px if t.indent_px is not None else 0.0
@@ -3000,7 +3000,7 @@ def _split_paragraph_row(
 ) -> tuple[_MeasuredRow, _MeasuredRow] | None:
     """Split a simple paragraph-only row at a line boundary.
 
-    Word lets a row break across a page unless ``w:cantSplit`` is set: the
+    OOXML lets a row break across a page unless ``w:cantSplit`` is set: the
     lines that fit stay on the current page and the rest continue on the next.
     The split is only taken for rows whose cells hold one paragraph and no
     row span, vertical text, or cell top/bottom padding - the shape the row
@@ -3333,7 +3333,7 @@ def _place_table(
                     # spacing collapses exactly like the body's
                     # word_space_before: gap = max(prev after, before), never
                     # the sum - the charter's 3x-"Etc." row strands sit 57.9px
-                    # apart in Word against a sum's 62.0px. The last
+                    # apart in OOXML against a sum's 62.0px. The last
                     # paragraph's space-after still stands (mirror the measure
                     # pass).
                     py += max(
@@ -3612,7 +3612,7 @@ def _place_table(
 
 # ---------------------------------------------------------------------------
 # Margin-band layout: simple vertical stacking (no pagination - a band that
-# outgrows its margin overlaps; Word would push content instead).
+# outgrows its margin overlaps; OOXML would push content instead).
 
 
 def _format_page_number(n: int, fmt: str | None) -> str:
@@ -3934,10 +3934,10 @@ def _patch_band_template(
 
 
 def _anchor_valign_y(valign: str, frame_top: float, frame_h: float, height: float) -> float:
-    """Word's vertical anchor align (wp:positionV/wp:align or VML's
+    """OOXML's vertical anchor align (wp:positionV/wp:align or VML's
     ``mso-position-vertical``): the box is placed INSIDE the reference frame,
     never at an offset - a full-page picture watermark centred in the margin
-    frame lands at the page top (Word COM: Top = -999995 = wdShapeCenter).
+    frame lands at the page top (reference engine: Top = -999995 = wdShapeCenter).
     """
     if valign == "center":
         return frame_top + (frame_h - height) / 2.0
@@ -3947,7 +3947,7 @@ def _anchor_valign_y(valign: str, frame_top: float, frame_h: float, height: floa
 
 
 def _margin_frame_h(s: SectionProps) -> float:
-    """The margin frame's height - Word centres a picture watermark inside it
+    """The margin frame's height - OOXML centres a picture watermark inside it
     (``mso-position-vertical:center relative:margin``).
     """
     return s.page_height_px - s.margin_px.top - s.margin_px.bottom
@@ -4007,7 +4007,7 @@ def _layout_band(
                         prev_after = 0.0
                     before = max(0.0, before - prev_after)
             if index == 0 and suppress_first_before:
-                # Word suppresses space-before at the top of a text frame, just
+                # OOXML suppresses space-before at the top of a text frame, just
                 # like the first paragraph on a page.
                 before = 0.0
             y += before
@@ -4045,12 +4045,12 @@ def _layout_band(
             else:
                 x = origin_x
             if b.anchor is not None:
-                # Absolute anchor (e.g. Word's full-page picture watermark in a
+                # Absolute anchor (e.g. OOXML's full-page picture watermark in a
                 # header): paints behind the band and claims NO flow height, so
-                # the body keeps the top margin exactly as Word lays it out
+                # the body keeps the top margin exactly as OOXML lays it out
                 # (2025 ÖSYM report: the 793x1122 watermark sits behind while
                 # P1 starts at the margin, not under the picture).
-                # valign (Word centres it in the MARGIN frame) resolves against
+                # valign (OOXML centres it in the MARGIN frame) resolves against
                 # the page frame, so convert back into band coordinates here.
                 img_y = 0.0
                 if valign_ref is not None and b.anchor.valign is not None:
@@ -4262,7 +4262,7 @@ def _placed_shape_of(
     ``width``/``height`` default to the block's box but can be overridden when a
     cell scales the shape down to fit. ``avail_width`` is the room from the
     box's left edge to the column's right edge; a wrap="none" text body stops
-    growing there and wraps the overflow, the way Word caps an auto-fitted frame.
+    growing there and wraps the overflow, the way OOXML caps an auto-fitted frame.
     """
     w = sb.width_px if width is None else width
     h = sb.height_px if height is None else height
@@ -4306,10 +4306,10 @@ def _placed_shape_of(
         bottom = SHAPE_TEXT_INSET_Y if values[3] is None else values[3]
         inner_w = max(1.0, w - left - right)
         if sb.text.wrap_none:
-            # wrap="none": the text body is laid out on unconstrained width (Word
+            # wrap="none": the text body is laid out on unconstrained width (OOXML
             # does not wrap it to the stored extent), and a:spAutoFit then sizes
             # the box to its content. The growth still stops at the column edge:
-            # Word caps an auto-fitted frame there and wraps what does not fit.
+            # OOXML caps an auto-fitted frame there and wraps what does not fit.
             limit = _UNBOUNDED_SHAPE_TEXT_WIDTH
             if avail_width is not None:
                 limit = max(1.0, avail_width - left - right)
@@ -4325,7 +4325,7 @@ def _placed_shape_of(
                 compat_spacing=compat_spacing, suppress_first_before=True,
             )
         if sb.text.auto_fit:
-            # a:spAutoFit - the stored extent is only a hint; Word sizes the box
+            # a:spAutoFit - the stored extent is only a hint; OOXML sizes the box
             # to the painted text, so a stale (short) height must not clip it.
             # The frame also suppresses the first paragraph's space-before the
             # way the page flow does above a page's first paragraph.
@@ -4497,7 +4497,7 @@ class _Float:
     right: float
     #: Vertical span. An in-flow float starts at the flow position it was
     #: registered from; an ANCHORED float starts at its own page-absolute top,
-    #: so a line above the object is left at full width (Word's behaviour: the
+    #: so a line above the object is left at full width (OOXML's behaviour: the
     #: text only yields from the object's own band downwards).
     top: float
     bottom: float
@@ -5017,7 +5017,7 @@ def _layout_document(
     synchronous ``engine.layout`` path) nothing is ever yielded but the tree, so
     the pass runs straight through in a single uninterrupted frame.
     """
-    # Tall bands PUSH the content box (Word): a header taller than its margin
+    # Tall bands PUSH the content box (OOXML): a header taller than its margin
     # moves contentTop down; a tall footer raises contentBottom. Heights are
     # estimated per section by pre-laying each band variant once with
     # representative page numbers.
@@ -5146,7 +5146,7 @@ def _layout_document(
         """
         ``(left, right, page margins)`` for a page of this side.
 
-        Without mirroring the gutter rides on the left edge, as Word adds it to
+        Without mirroring the gutter rides on the left edge, as OOXML adds it to
         the binding side. With mirroring the pair swaps, which is the usual
         even-page shift ``dx = margin_right - margin_left - gutter``; the content
         WIDTH is identical on both sides and only the box's x moves.
@@ -5382,7 +5382,7 @@ def _layout_document(
             return
         if not p.runs:
             return
-        # Word formats a list number with the numbering level's run properties,
+        # OOXML formats a list number with the numbering level's run properties,
         # falling back to the paragraph's own defaults - never with a character
         # style applied inline to the paragraph's first word. A list that starts
         # with a monospaced or emphasised run would otherwise paint its number
@@ -6268,7 +6268,7 @@ def _layout_document(
                 take = remaining
             else:
                 take = fit
-                # Widow/orphan control is Word's default (ON).
+                # Widow/orphan control is OOXML's default (ON).
                 widow = block.style.widow_control is not False
                 if widow and remaining - take == 1:
                     take -= WIDOW_MIN - 1
@@ -6292,7 +6292,7 @@ def _layout_document(
         """Line box at ``yy`` in the CURRENT column, shrunk by floats.
 
         ``None`` means no line box exists at all at this y - a float covers
-        the whole line box with no usable gutter, and Word drops the text
+        the whole line box with no usable gutter, and OOXML drops the text
         below the float rather than running it across the image.
         """
         x0 = col_x()
@@ -6319,7 +6319,7 @@ def _layout_document(
                 return x0, left_w, None
             if right_ok:
                 return right_x0, right_w, None
-            # A float spans the whole column and no gutter fits: Word drops the
+            # A float spans the whole column and no gutter fits: OOXML drops the
             # text below the float instead of running it across the image.
             return None
         if x1 <= x0:
@@ -6361,9 +6361,9 @@ def _layout_document(
         else:
             oy = sec.margin_px.top  # margin
         # wp:positionH/@wp:align positions the BOX inside its reference frame
-        # instead of an offset (Word writes one OR the other, never both):
+        # instead of an offset (OOXML writes one OR the other, never both):
         # the page edges for relativeFrom="page", the column/text area
-        # otherwise. Word's full-page behindDoc picture aligned right on the
+        # otherwise. OOXML's full-page behindDoc picture aligned right on the
         # page lands at page_width - width. Only ImageAnchor.align decides
         # this - ImageBlock.align also carries the paragraph alignment when no
         # anchor align was written, so it must not reposition offset anchors.
@@ -6411,7 +6411,7 @@ def _layout_document(
             )
         )
         if img.wrap == "square":
-            # Square wrap is symmetric in Word: text falls into whichever side
+            # Square wrap is symmetric in OOXML: text falls into whichever side
             # still has room, which is what the "center" carve-out does.
             floats.append(
                 _Float(
@@ -6706,7 +6706,7 @@ def _layout_document(
                 snapshot = list(run_cursors)
                 box = line_box_at(y)
                 if box is None:
-                    # Word drops text below a float that swallows the whole
+                    # OOXML drops text below a float that swallows the whole
                     # line box (full-page image); the paragraph continues
                     # under it, spilling to the next page when that is past
                     # the bottom margin.
@@ -6946,7 +6946,7 @@ def _layout_document(
         header_rows = list(rows[:header_count]) if repeat_header else []
         header_height = sum(r.height for r in header_rows)
         if repeat_header and header_rows:
-            # Word: repeated header rows don't stay alone at the bottom of a page.
+            # OOXML: repeated header rows don't stay alone at the bottom of a page.
             # When the first row after the header rows can't start under
             # them there, and the page already holds something, the table starts
             # on the next page. Rows here are never split mid-row (the chunk
@@ -6968,7 +6968,7 @@ def _layout_document(
                 fit += 1
             if fit == 0:
                 if col_has_content():
-                    # Word breaks a row at a line boundary unless w:cantSplit
+                    # OOXML breaks a row at a line boundary unless w:cantSplit
                     # holds it together.  Only plain paragraph rows are cut;
                     # anything with spacing, a span or an object moves whole.
                     row = rows[ri]
@@ -7096,7 +7096,7 @@ def _layout_document(
             ri += fit
             if ri < len(rows):
                 # The next row may still leave at least one line worth of
-                # room.  Word cuts it there instead of moving the whole row
+                # room.  OOXML cuts it there instead of moving the whole row
                 # and leaving a gap at the bottom of the page.
                 row = rows[ri]
                 props = m.block.rows[ri].props if ri < len(m.block.rows) else None
@@ -7177,7 +7177,7 @@ def _layout_document(
         Each page aligns the body as the section it STARTED in asks - a design
         finished when the next section begins still aligns as its own. The free
         space sits below the footnote reservation and INCLUDES the last
-        paragraph's space-after (Word for Mac 16.113.4 keeps space-after inside
+        paragraph's space-after (OOXML for Mac 16.113.4 keeps space-after inside
         the justified height); notes are appended after this pass has run.
         """
         if not any(s.props.valign in ("center", "both", "bottom") for s in sections):
@@ -7209,7 +7209,7 @@ def _layout_document(
                     if delta:
                         _shift_placed_inplace(b, delta)
                 continue
-            # "both" = Word's Justified: even gaps between the top-level
+            # "both" = OOXML's Justified: even gaps between the top-level
             # blocks, the last one's bottom landing on the bottom margin.
             front = len(pg.blocks)
             start = 0
@@ -7610,7 +7610,7 @@ def _layout_document(
                 # keep only the leading gap before their flow position.
                 if m.block.wrap != "block" and not prev_atomic:
                     y += ATOMIC_GAP
-                # A block image is the content of its own zero-spacing Word
+                # A block image is the content of its own zero-spacing OOXML
                 # paragraph. Its dimensions supply that paragraph's line box;
                 # explicit block flow has no extra atomic gap after it either.
                 # A block image is atomic - drop below any float still active at y.
@@ -7669,7 +7669,7 @@ def _layout_document(
                 yield from _flow_slice_boundary(publish_partial)
                 continue
             if isinstance(m, _MTable):
-                # Word adds NO table-adjacent gap of its own: the gap around a
+                # OOXML adds NO table-adjacent gap of its own: the gap around a
                 # table is the previous paragraph's space-after (already applied)
                 # plus the next paragraph's space-before (applied when it flows).
                 # Ground-truthed on the charter: para(sa=0) -> table gap 0.8px,
@@ -7701,7 +7701,7 @@ def _layout_document(
             elif block.style.column_break_before is True and col_has_content():
                 new_page()
                 fresh_page = True
-            # Word suppresses space-before on a paragraph that STARTS a page - the
+            # OOXML suppresses space-before on a paragraph that STARTS a page - the
             # first paragraph on a page never gets its space-before. The natural
             # overflow path already absorbs it via the y >= bottom new_page below;
             # the page/column-break path resets y BEFORE the space-before below, so
@@ -7759,7 +7759,7 @@ def _layout_document(
                                 ok = False
                         break
                     if m2.block.style.page_break_before is True:
-                        # A forced page break SEVERS the keep-chain: Word never
+                        # A forced page break SEVERS the keep-chain: OOXML never
                         # drags kept blocks across a PBB boundary (Charter keeps
                         # the empty post-table heading on page 2 while the carried
                         # break paragraph break-starts page 3).
@@ -7786,7 +7786,7 @@ def _layout_document(
                         k += 1
                         continue
                     # A blank separator only carries the keep when an atomic
-                    # block ends the chain. Before text, Word keeps the
+                    # block ends the chain. Before text, OOXML keeps the
                     # heading with the blank paragraph itself.
                     if (
                         k + 1 < len(measured)
@@ -7887,7 +7887,7 @@ def _layout_document(
                     # Copy the old placement: a restored prefix may still be
                     # owned by an earlier incremental layout artifact.
                     # The collapsed margin between the two boxes still occupies
-                    # vertical space; Word paints the group's shading across it,
+                    # vertical space; OOXML paints the group's shading across it,
                     # so extend the upper box down to the lower box's top edge.
                     join_gap = max(
                         0.0,
@@ -8762,7 +8762,7 @@ def _layout_document(
     ]
 
     # Displayed page numbers: continue counting across sections unless a
-    # section restarts the sequence (Word's "start at"). The prior numbers are
+    # section restarts the sequence (OOXML's "start at"). The prior numbers are
     # captured BEFORE the reassignment below so the field/band post-passes can
     # compare each adopted page's PRIOR number (the one its tokens were
     # resolved with) against the new one.
@@ -9027,7 +9027,7 @@ def _layout_document(
                 _toc_width_cache[dot_key] = dot_advance
             # A right-aligned tab stop fills whole period advances up to the
             # number's left edge; the last advance's trailing space is what
-            # leaves Word's small gap before the digits.
+            # leaves OOXML's small gap before the digits.
             leader_text = toc_leader_dots(num_x - text_end, dot_advance)
             prev = rec.chunk.toc
             if (
@@ -9190,7 +9190,7 @@ def _layout_document(
                 )
                 y0 = header_band_top(ps, band.height)
                 if _band_has_valign(header[0]):
-                    # A vertically aligned anchor (Word's picture watermark)
+                    # A vertically aligned anchor (OOXML's picture watermark)
                     # resolves against the page's MARGIN frame - lay the band
                     # out again with that frame once its origin is known. The
                     # band's own height never changes (anchored images claim no
@@ -9469,7 +9469,7 @@ def _layout_document(
 
 #: linesCache value: ``(revision, width, lines, markerOverhang)`` - the
 #: overhang is part of the key because a list marker wider than its hanging
-#: indent pushes the FIRST line's text right (Word), so one (revision, width)
+#: indent pushes the FIRST line's text right (OOXML), so one (revision, width)
 #: can yield two different line breaks for the same paragraph.
 _LinesCacheVal = tuple[
     int,
@@ -9634,7 +9634,7 @@ class _EngineImpl:
         """
         How far a list marker overruns its hanging indent on the FIRST line.
 
-        Word pushes the first line's text right by ``marker_w - hanging`` when
+        OOXML pushes the first line's text right by ``marker_w - hanging`` when
         the marker is wider than the indent it hangs into, and leaves every
         continuation line at the base indent. RTL already measures the marker
         at placement time, so only LTR needs it here.
@@ -10119,7 +10119,7 @@ class _EngineImpl:
             set_active_hebrew_fallback(self._hebrew_fallback)
             apply_cjk_locale(self._cjk_locale)
             # Honor the document's w:defaultTabStop (settings.xml) for this pass;
-            # a '\t' past the last explicit stop advances by this interval (Word).
+            # a '\t' past the last explicit stop advances by this interval (OOXML).
             dts = doc.default_tab_stop_px
             _active_default_tab_stop_px = (
                 dts if dts is not None and dts > 0 else DEFAULT_TAB_STOP_PX

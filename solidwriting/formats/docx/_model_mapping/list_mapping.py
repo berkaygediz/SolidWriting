@@ -93,9 +93,9 @@ def build_list_level(ir: IRListLevel | None, i: int) -> ListLevel:
     format_: ListNumberFormat = (
         mapped if mapped is not None else ("bullet" if ir.format == "none" else "decimal")
     )
-    # A level that carries no w:ind contributes no indent of its own: Word falls
+    # A level that carries no w:ind contributes no indent of its own: OOXML falls
     # back to the paragraph's own indent and to nothing else, so inventing a
-    # per-level step here pushed every heading 24-96px deeper than Word draws it.
+    # per-level step here pushed every heading 24-96px deeper than OOXML draws it.
     # With both of these at zero the number simply occupies the text area and
     # the engine's marker-overhang rule pushes the first line clear of it.
     indent_left = (

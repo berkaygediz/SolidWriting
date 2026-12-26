@@ -88,7 +88,7 @@ class _TablesMixin(_MapperBase):
         are set only when the table carries border info at SOME layer (style,
         table, or any cell) - otherwise left absent so the renderer draws its
         default grid. `cond_borders` is this cell's raw w:tblStylePr band
-        (firstRow/...); Word resolves it above the table's own borders, and
+        (firstRow/...); OOXML resolves it above the table's own borders, and
         only the IR layer keeps an explicit w:val="nil" cancel.
         """
         row_span = p.cell.row_span if p.cell.row_span is not None else 1
@@ -102,7 +102,7 @@ class _TablesMixin(_MapperBase):
         # the most specific layer that DEFINES shading wins, and an
         # explicit clear (None) at that layer suppresses the inherited fill
         # instead of falling through. `cond_shd` is the style's conditional
-        # firstRow/band fill for THIS cell (Word: conditional beats the style's
+        # firstRow/band fill for THIS cell (OOXML: conditional beats the style's
         # whole-table fill; direct cell/table still beat both). `styled.shd` is
         # None when the style declares no fill.
         cell_shd = p.ir.shd if p.ir is not None else MISSING
@@ -153,7 +153,7 @@ class _TablesMixin(_MapperBase):
             if ir_cell.grid_span > 1:
                 cell_kw["col_span"] = ir_cell.grid_span
             # Cell-margin cascade: this cell's w:tcMar over the table's w:tblCellMar
-            # over Word's defaults, resolved per side (a cell may set only top/bottom).
+            # over OOXML's defaults, resolved per side (a cell may set only top/bottom).
 
             def side(s: str) -> float:
                 value = getattr(ir_cell.margin_twips, s) if ir_cell.margin_twips else None
@@ -268,9 +268,9 @@ class _TablesMixin(_MapperBase):
         # Borders/shading after all rows so each owner's rowSpan is final.
         styled = self._table_style(ir.style_id) if ir.style_id else ResolvedTableStyle()
         # Style-conditional shading (firstRow / band cells) as its own cascade
-        # layer: direct cell > direct table > style-COND > style base (Word).
+        # layer: direct cell > direct table > style-COND > style base (OOXML).
         # The style's conds come from the model table styles the pipeline built
-        # from w:tblStylePr; a missing tblLook means Word's defaults
+        # from w:tblStylePr; a missing tblLook means OOXML's defaults
         # (firstRow + row banding on, per DEFAULT_TBL_LOOK).
         cond_map: dict[TableCond, TableCondProps] | None = None
         # Raw IR conds: the model CellBorders view drops an explicit
@@ -346,7 +346,7 @@ class _TablesMixin(_MapperBase):
                     shade = effective_cell_props(cond_map, flags).shading
                     if shade is not None:
                         cond_shd = shade
-                    # Word's conditional-border priority is FIRST definition
+                    # OOXML's conditional-border priority is FIRST definition
                     # wins (the charter's Medium List 2 proves firstRow beats
                     # firstCol: the header keeps firstRow's bottom single while
                     # firstCol would nil it, and firstRow's right nil beats

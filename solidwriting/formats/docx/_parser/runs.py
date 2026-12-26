@@ -160,7 +160,7 @@ def parse_run(r: XmlNode, out: list[IRInline], ctx: ParseCtx, field: FieldState)
                 if not field.suppress_result:
                     # Positioned tab (header/footer chrome): anchors the text
                     # that follows to the margin center/right edge instead of
-                    # the paragraph's tab-stop chain (Word ignores stops for
+                    # the paragraph's tab-stop chain (OOXML ignores stops for
                     # these). Margin-relative alignments become C0 sentinels
                     # (\x02 = center, \x03 = right) - real w:t text can never
                     # contain them - and the layout/export sides resolve the
@@ -279,7 +279,7 @@ def parse_run(r: XmlNode, out: list[IRInline], ctx: ParseCtx, field: FieldState)
             elif tag == "w:fldChar":
                 handle_fld_char(node, props, out, ctx, field)
             elif tag == "mc:AlternateContent":
-                # Word wraps newer markup (drawings, groups) in
+                # OOXML wraps newer markup (drawings, groups) in
                 # AlternateContent: mc:Choice carries the real content,
                 # mc:Fallback a legacy stand-in.
                 choice = el(node, "mc:Choice")
@@ -334,7 +334,7 @@ def parse_run(r: XmlNode, out: list[IRInline], ctx: ParseCtx, field: FieldState)
 
 def symbol_glyph(char_hex: str) -> str:
     """
-    Decode a w:sym/@w:char hex code point to its glyph. Word stores symbol-
+    Decode a w:sym/@w:char hex code point to its glyph. OOXML stores symbol-
     font glyphs in the Private-Use range (e.g. "F0E0"). Falls back to a
     replacement char for an unparseable code.
     """

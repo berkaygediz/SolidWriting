@@ -3,11 +3,11 @@
 """
 Capture and re-emit ``word/people.xml`` verbatim.
 
-The part pairs comment authors with the presence information Word keeps for
+The part pairs comment authors with the presence information OOXML keeps for
 them (``w:person``/``w:presenceInfo``). None of it is content; it is presence
 metadata the source author chose to persist, so the raw subtree is kept
 as-is and written back verbatim on save — the same rule as the docDefaults
-and latentStyles pass-throughs. Word opens an empty or reformatted part as
+and latentStyles pass-throughs. OOXML opens an empty or reformatted part as
 invalid only when the XML itself is not well-formed, so parse-validate once
 on import and either carry the exact bytes or drop the part entirely.
 """

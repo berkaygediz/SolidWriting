@@ -646,7 +646,7 @@ class ObjectFrame:
         h = drag.start_h + (sy * (ev.client_y - drag.start_y)) / z
         corner = sx != 0 and sy != 0
         if corner:
-            # Word behavior: corner handles preserve aspect ratio.
+            # OOXML behavior: corner handles preserve aspect ratio.
             ratio = drag.start_w / max(1, drag.start_h)
             by_w = abs(w - drag.start_w) >= abs(h - drag.start_h) * ratio
             if by_w:

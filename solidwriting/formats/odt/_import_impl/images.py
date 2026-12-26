@@ -369,7 +369,7 @@ def _image_frame_image_node(
         return None
     if len(image_nodes) == 1:
         return image_nodes[0]
-    # LibreOffice stores a vector original plus a raster fallback as sibling
+    # ODF stores a vector original plus a raster fallback as sibling
     # draw:image nodes; render the raster one since SVG is not painted.
     for node in image_nodes:
         href = (_attr(node, _XLINK, "href", ns) or "").lower()

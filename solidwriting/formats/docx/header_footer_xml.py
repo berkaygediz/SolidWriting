@@ -14,13 +14,13 @@ from solidwriting.model.document import Block, Watermark
 
 __all__ = ["header_footer_xml", "watermark_paragraph"]
 
-# The VML namespaces Word declares on a header that carries a watermark.
+# The VML namespaces OOXML declares on a header that carries a watermark.
 _VML_NS: dict[str, str] = {
     "xmlns:v": "urn:schemas-microsoft-com:vml",
     "xmlns:o": "urn:schemas-microsoft-com:office:office",
 }
 
-# The shape type a Word watermark uses: a textpath stretched to fit the box.
+# The shape type a OOXML watermark uses: a textpath stretched to fit the box.
 _SHAPETYPE_ID = "_x0000_t136"
 _SHAPETYPE_PATH = "m0,0l21600,0m0,21600l21600,21600e"
 
@@ -41,13 +41,13 @@ def _esc_text(s: str) -> str:
 
 def watermark_paragraph(wm: Watermark, index: int, page_w_px: float, page_h_px: float) -> str:
     """
-    A ``w:p`` holding Word's VML watermark shape, sized like Word draws it:
+    A ``w:p`` holding OOXML's VML watermark shape, sized like OOXML draws it:
     half the page width across (or half the page diagonal when diagonal), with
     the height following the text's length. ``index`` disambiguates multiple
-    header parts (Word numbers the shape id per part).
+    header parts (OOXML numbers the shape id per part).
     """
     text = wm.text[:200]
-    # Page px -> pt (96px = 72pt) for the VML style, which Word writes in pt.
+    # Page px -> pt (96px = 72pt) for the VML style, which OOXML writes in pt.
     pw = max(72.0, min(4000.0, page_w_px * 0.75))
     ph = max(72.0, min(4000.0, page_h_px * 0.75))
     across = (pw * pw + ph * ph) ** 0.5 if wm.diagonal else pw
@@ -92,7 +92,7 @@ def header_footer_xml(
 ) -> str:
     root = "w:hdr" if kind == "header" else "w:ftr"
     body = emit_blocks(blocks, 0, ctx) if len(blocks) > 0 else el("w:p")
-    # Word draws the watermark on every page from every header part; a footer
+    # OOXML draws the watermark on every page from every header part; a footer
     # never carries one, so only a header re-emits it.
     ns = dict(WML_NS)
     if watermark is not None and kind == "header":

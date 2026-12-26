@@ -4,7 +4,7 @@
 
 The ordinary line step moves one line entry in document order, and cell lines
 are indexed ``row → cell → block → line``, so ArrowDown from the last line of
-cell (r, c) lands on the first line of cell (r, c+1). Word keeps the caret in
+cell (r, c) lands on the first line of cell (r, c+1). OOXML keeps the caret in
 its column there, and this implementation deliberately deviates:
 
 Measurement: same autouse fixture as ``test_input_selection_controller`` (the

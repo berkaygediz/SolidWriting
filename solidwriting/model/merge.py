@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Concatenate a SOURCE document's content after a DESTINATION's in the pure model: destination
 ids are left untouched (caller-held ids stay valid) and every SOURCE id is remapped, so the
-two documents can't collide or alias - the headless equivalent of Word's "insert file at
+two documents can't collide or alias - the headless equivalent of OOXML's "insert file at
 end", including its style import."""
 
 from __future__ import annotations

@@ -4,7 +4,7 @@
 ``w:commentRangeStart/End`` anchors.
 
 The module under test closes a real data-loss gap - before it, opening a
-commented Word file and saving it destroyed every comment silently."""
+commented OOXML file and saving it destroyed every comment silently."""
 
 from __future__ import annotations
 
@@ -172,7 +172,7 @@ def test_a_comment_without_anchor_markers_keeps_its_text_but_has_no_range() -> N
 
 
 def test_a_block_level_comment_range_marker_attaches_to_the_next_paragraph() -> None:
-    # Word sometimes parks the markers between paragraphs rather than inside one.
+    # OOXML sometimes parks the markers between paragraphs rather than inside one.
     body = (
         '<w:p><w:r><w:t>first</w:t></w:r></w:p>'
         '<w:commentRangeStart w:id="0"/>'

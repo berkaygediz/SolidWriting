@@ -127,7 +127,7 @@ def _run_pdf_export_inner(
     # Measure through the REAL font advances for this layout pass, not the
     # deterministic ``u16*size*0.5`` context: the editor host measures with a
     # font-backed context, so the deterministic formula paginates differently
-    # (e.g. a private Word sample's export came out 9 pages where Word and the
+    # (e.g. a private OOXML sample's export came out 9 pages where OOXML and the
     # editor both say 7). ``swap`` restores the prior injected context
     # afterwards so the layout suites, which pin the deterministic path,
     # never see this.
@@ -148,7 +148,7 @@ def _run_pdf_export_inner(
         if toc_refreshed.changed:
             doc = toc_refreshed.doc
             tree = engine.layout(doc)
-        # A stored field result goes stale when the document repaginates, so Word
+        # A stored field result goes stale when the document repaginates, so OOXML
         # refreshes PAGEREF results as it saves. Their page is only known after a
         # layout pass: when one has a stale result, rewrite it and lay out again
         # so the printed numbers match this PDF's own pagination.

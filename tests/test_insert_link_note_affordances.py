@@ -414,7 +414,7 @@ def test_this_document_link_dialog_lists_headings_under_their_label(
     build: Callable[..., Any],
 ) -> None:
     """Headings appear under their own label, indented by level, ahead of the
-    bookmarks (the / Word 'Place in This Document' list)."""
+    bookmarks (the / OOXML 'Place in This Document' list)."""
     editor = build(doc=heading_doc())
     editor.open_link_dialog("")
     pop = editor._ribbon_ctl.active_pop

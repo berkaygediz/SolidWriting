@@ -132,7 +132,7 @@ def _twips(tw: int | None, default: float) -> float:
 
 # --- sprm -> value tables -------------------------------------------------
 
-#: Word's automatic-colour ico palette (1..16); index 0 = "auto" = inherit.
+#: OOXML's automatic-colour ico palette (1..16); index 0 = "auto" = inherit.
 _ICO_HEX = (
     None,  # 0 auto
     "#000000",  # 1 black
@@ -180,7 +180,7 @@ _ALIGN = ("left", "center", "right", "justify")
 #: The classic family a F0xx private-use glyph renders in when the run has
 #: no ``sprmCRgFtc3`` (ftcSym) slot - the same family knowledge the docx
 #: side's ``bullet_glyph`` carries. Anything else in F0xx falls back to
-#: ``"Symbol"`` (Word's default symbol face).
+#: ``"Symbol"`` (OOXML's default symbol face).
 _PUA_FACE = {
     0xF0B7: "Symbol",
     0xF0A7: "Wingdings",
@@ -199,7 +199,7 @@ _CH_TAB = "\t"
 _CH_LINE_BREAK = "\x0b"
 _CH_PAGE_BREAK = "\x0c"
 
-#: Autolink: a plain http(s) run in the corpus is a real URL (Word
+#: Autolink: a plain http(s) run in the corpus is a real URL (OOXML
 #: writers typed it), so it gets the same CharStyle.link a HYPERLINK field
 #: would carry. Trailing sentence punctuation is NOT part of the target.
 _URL = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
@@ -207,7 +207,7 @@ _URL_TRAIL = ".,;:!?)]}>\"'…"
 
 
 def _toggle(byte: int) -> bool:
-    """Word toggle operand: 0x00/0x80 = off, 0x01/0x81 = on."""
+    """OOXML toggle operand: 0x00/0x80 = off, 0x01/0x81 = on."""
     return bool(byte & 1)
 
 
@@ -292,7 +292,7 @@ def _char_style(
 def _symbol_font_name(prls: tuple[Prl, ...], font_names: tuple[str, ...]) -> str | None:
     """The run's ``ftcSym`` font name (``sprmCRgFtc3``), when present.
 
-    Word stores an F0xx private-use glyph under the regular font plus an
+    OOXML stores an F0xx private-use glyph under the regular font plus an
     ftcSym slot; the slot is absent in this corpus, so the caller falls back
     to :data:`_PUA_FACE`. Same 2-byte-index encoding as ``sprmCRgFtc0``.
     """
@@ -306,7 +306,7 @@ def _symbol_font_name(prls: tuple[Prl, ...], font_names: tuple[str, ...]) -> str
 
 
 def _first_pua(text: str) -> int | None:
-    """First F0xx private-use code point in ``text``, if any (Word glyphs)."""
+    """First F0xx private-use code point in ``text``, if any (OOXML glyphs)."""
     for ch in text:
         cp = ord(ch)
         if 0xF000 <= cp <= 0xF0FF:
@@ -388,7 +388,7 @@ def _build_stylesheet(
     grpprl changes the file makes (never baked-in defaults), basedOn
     survives only when the parent is included and of the same kind,
     default style first then casefolding name order, and a file with no
-    ``fQFormat`` anywhere gets Word's usual gallery appended and the whole
+    ``fQFormat`` anywhere gets OOXML's usual gallery appended and the whole
     thing re-sorted. Returns the design and the paragraph istd -> id map
     (run-level character style refs need ``sprmCIstd``, out of scope).
     """
@@ -441,7 +441,7 @@ def _build_stylesheet(
 
     styles.sort(key=_key)
     sheet = Stylesheet(styles=tuple(styles), default_style_id=default_sid)
-    # No fQFormat anywhere -> Word's usual gallery (same rule as the docx
+    # No fQFormat anywhere -> OOXML's usual gallery (same rule as the docx
     # importer).
     if not any(s.quick for s in styles):
         sheet = add_default_gallery(sheet)
@@ -706,7 +706,7 @@ def _runs_for_segment(
             style = cur_style
             pua = _first_pua(raw_text)
             if pua is not None:
-                # Word keeps the F0xx glyph and renders it in a symbol face;
+                # OOXML keeps the F0xx glyph and renders it in a symbol face;
                 # stamp the same text+font_family+SymbolGlyph contract the
                 # symbol command and the docx mapper use (paint + w:sym).
                 face = cur_sym_font or _PUA_FACE.get(pua, "Symbol")
@@ -1065,7 +1065,7 @@ def load_document(
 
     Raises :class:`~unified_libs.msdoc.errors.EncryptedDocError` when the FIB says the
     file is password-protected, and :class:`~unified_libs.msdoc.errors.DocError` (or
-    :class:`~unified_libs.cfb.cfb.CfbError`) for anything else that is not a Word 97+
+    :class:`~unified_libs.cfb.cfb.CfbError`) for anything else that is not a OOXML 97+
     binary document.
     """
     cfb = CfbFile(data)
@@ -1161,7 +1161,7 @@ def load_document(
     # the absolute ranges + hyperlink results for assembly below. Band
     # custom fields are NOT registered in Document.fields (main-body
     # registry parity only) - a deliberate simplification. Slot order and
-    # group selection: hdd.py (LibreOffice 6/6 ground truth).
+    # group selection: hdd.py (ODF 6/6 ground truth).
     band_ranges: list[tuple[str, int, int, tuple[tuple[int, int, str], ...]]] = []
     if len(text) == story_end:  # sanitisation kept CP alignment (no stray NULs)
         group = section_bands(read_plcf_hdd(table_stream, fib))

@@ -700,8 +700,8 @@ def run_odt_import(
             lists=state.lists or None,
             footnotes=state.footnotes or None,
             endnotes=state.endnotes or None,
-            # ODF paragraph margins are additive unless LibreOffice's
-            # settings.xml sets AddParaTableSpacing=false (Word-collapsed).
+            # ODF paragraph margins are additive unless ODF's
+            # settings.xml sets AddParaTableSpacing=false (OOXML-collapsed).
             compat_do_not_use_html_paragraph_auto_spacing=additive_para_spacing,
         ),
         warnings=tuple(warnings.list),

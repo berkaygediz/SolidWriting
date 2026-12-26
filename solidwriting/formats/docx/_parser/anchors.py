@@ -79,7 +79,7 @@ def parse_anchor_props(anchor: XmlNode) -> ParsedAnchor:
         and pos_h is not None
         and (
             el(pos_h, "wp:posOffset") is not None
-            # Word also anchors a page-background float with wp:align alone -
+            # OOXML also anchors a page-background float with wp:align alone -
             # no wp:posOffset (e.g. a full-page behindDoc picture aligned to
             # the page edge). behindDoc/anchorId name it an anchor; a bare
             # square float with align and neither signal stays a plain float.
@@ -127,7 +127,7 @@ def parse_anchor_props(anchor: XmlNode) -> ParsedAnchor:
 
 def pos_offset_emu(pos: XmlNode | None) -> float:
     """
-    wp:positionH|V → wp:posOffset (EMU, signed). Absent/non-numeric → 0. Word
+    wp:positionH|V → wp:posOffset (EMU, signed). Absent/non-numeric → 0. OOXML
     wraps wp14 *percentage* positioning in ``mc:AlternateContent``, which
     pushes the absolute ``wp:posOffset`` down into ``mc:Fallback`` - recover it
     by descending (within a wp:positionH|V the only nested posOffset IS the

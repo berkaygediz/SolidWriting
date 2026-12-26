@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""``docProps/core.xml`` and ``docProps/app.xml`` - the package-level document properties Word
+"""``docProps/core.xml`` and ``docProps/app.xml`` - the package-level document properties OOXML
 shows under File > Info > Properties.
 
-Two different treatments on purpose, and both were missing before this module (exported Word
-files lost their Title/Author/Company on every save):
+Two different treatments on purpose, and both were missing before this module
+(exported OOXML files lost their Title/Author/Company on every save):
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ _CORE_FIELDS: Final[tuple[tuple[str, str], ...]] = (
     ("version", "version"),
 )
 
-# dcterms:W3CDTF-typed fields carry an ``xsi:type`` Word validates.
+# dcterms:W3CDTF-typed fields carry an ``xsi:type`` OOXML validates.
 _W3CDTF_FIELDS: Final[frozenset[str]] = frozenset({"created", "modified"})
 
 _CORE_NS: Final[dict[str, str]] = {

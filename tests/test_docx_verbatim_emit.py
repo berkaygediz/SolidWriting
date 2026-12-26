@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Byte-level verbatim round-trip for tracked-change and settings subtrees.
 
-``stringify_verbatim`` exists so Word sees the exact bytes of a tracked-format
+``stringify_verbatim`` exists so OOXML sees the exact bytes of a tracked-format
 revision subtree (``w:pPrChange`` / ``w:rPrChange`` / ``w:tblPrChange`` /
 ``w:rPrChange`` / ``w:numberingChange``) and ``w:documentProtection`` on a
 load/save cycle. The owned core never trims text children or attribute values,

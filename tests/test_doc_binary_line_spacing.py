@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Binary Word LSPD line-spacing decoding."""
+"""Binary OOXML LSPD line-spacing decoding."""
 
 import struct
 from dataclasses import replace

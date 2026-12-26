@@ -3,7 +3,7 @@
 """Write ``numbering.xml`` from ``Document.lists``.
 
 Each list becomes one ``w:abstractNum`` plus a ``w:num`` that maps an
-integer numId onto it. ``listIdMap`` gives Word-valid integer numIds and is
+integer numId onto it. ``listIdMap`` gives OOXML-valid integer numIds and is
 shared with the document's ``w:numPr`` references.
 
 No Qt, no I/O.

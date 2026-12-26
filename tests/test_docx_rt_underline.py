@@ -150,7 +150,7 @@ def test_preserves_an_explicit_underline_color_and_pairs_it_with_a_style() -> No
 
 def test_folds_word_s_heavy_long_underline_variants_onto_the_model_s_base_styles() -> None:
     r"""
-    "folds Word's heavy/long underline variants onto the model's base styles"
+    "folds OOXML's heavy/long underline variants onto the model's base styles"
     """
     # dottedHeavy/dashedHeavy/wavyDouble aren't model styles - they only arrive on
     # import, so exercise the real DOCX path rather than an impossible model value.

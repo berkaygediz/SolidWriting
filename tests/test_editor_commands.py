@@ -347,7 +347,7 @@ def test_insert_footnote_cmd_inserts_the_ref_and_drops_caret_in_the_note() -> No
     note_id = txn.ops[1].note_id
     assert after.footnotes is not None and note_id in after.footnotes
     note_para = after.footnotes[note_id][0]
-    # Word drops the caret into the new note for immediate typing.
+    # OOXML drops the caret into the new note for immediate typing.
     assert txn.selection_after == caret(note_para.id, 0)
 
 
@@ -378,7 +378,7 @@ def test_backspace_stops_at_the_first_paragraph_of_the_note() -> None:
 
 
 def test_backspace_over_a_marker_deletes_the_note_and_renumbers() -> None:
-    """Word: deleting the MARK deletes the note - registry and numbering too.
+    """OOXML: deleting the MARK deletes the note - registry and numbering too.
 
     Before this routing the plain DeleteRangeOp left the note body orphaned
     (measured: registry kept the id), so the footnote never really went away.
@@ -434,7 +434,7 @@ def test_delete_forward_over_a_marker_deletes_the_note_too() -> None:
 
 
 def test_selection_delete_over_a_marker_removes_the_note_and_renumbers() -> None:
-    """Word: a drag that swallows the MARK deletes the note too; a collapsed
+    """OOXML: a drag that swallows the MARK deletes the note too; a collapsed
     range passed to ``with_selection_deleted`` must not orphan either end."""
     host = Paragraph(
         id="p1",

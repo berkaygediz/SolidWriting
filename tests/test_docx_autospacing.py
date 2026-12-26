@@ -27,7 +27,7 @@ def exported_xml(d) -> str:
         return zf.read("word/document.xml").decode("utf-8")
 
 
-# A paragraph with autospacing on and explicit before/after = 0 (what Word writes).
+# A paragraph with autospacing on and explicit before/after = 0 (what OOXML writes).
 AUTOSPACED = (
     '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:beforeAutospacing="1"'
     ' w:afterAutospacing="1"/></w:pPr><w:r><w:t>auto</w:t></w:r></w:p>'

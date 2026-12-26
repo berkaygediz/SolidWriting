@@ -217,8 +217,8 @@ STRINGS: dict[str, str] = {
         "Fərdi aralıq: 1, 3-5 kimi səhifə nömrələri və ya aralıqlar."
     ),
     "Cut": "Kəs",
-    "DOCM (Word, macros)": "DOCM (Word, makroslar)",
-    "DOCX (Word)": "DOCX (Word sənədi)",
+    "DOCM (OOXML, macros)": "DOCM (OOXML, makroslar)",
+    "DOCX (OOXML)": "DOCX (OOXML sənədi)",
     "Dark Mode": "Qaranlıq Rejim",
     "Dark Page": "Tünd Səhifə",
     "Dark page": "Tünd səhifə",
@@ -276,11 +276,11 @@ STRINGS: dict[str, str] = {
         " "
         "edilmir."
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.": (
-        "LibreOffice və digər ODF redaktorları üçün redaktə edilə bilən OpenDocument mətn faylı."
+    "Editable OpenDocument text file for ODF and other ODF editors.": (
+        "ODF və digər ODF redaktorları üçün redaktə edilə bilən OpenDocument mətn faylı."
     ),
-    "Editable Word document for sharing and further editing.": (
-        "Paylaşmaq və əlavə redaktə üçün redaktə edilə bilən Word sənədi."
+    "Editable OOXML document for sharing and further editing.": (
+        "Paylaşmaq və əlavə redaktə üçün redaktə edilə bilən OOXML sənədi."
     ),
     "Editing": "Redaktə",
     "Enable for 5 Minutes": "5 Dəqiqəlik Aktivləşdir",
@@ -435,10 +435,10 @@ STRINGS: dict[str, str] = {
     "MCP client configuration": "MCP müştəri konfiqurasiyası",
     "MCP stdio tools": "MCP stdio alətləri",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ): (
-        ".docm konteyneri tələb edən iş axınları üçün makro dəstəkli Word paketi; ixrac "
+        ".docm konteyneri tələb edən iş axınları üçün makro dəstəkli OOXML paketi; ixrac "
         "edilən fayllar makrosları çıxarır."
     ),
     "Markdown": "Markdown formatı",
@@ -997,8 +997,8 @@ STRINGS: dict[str, str] = {
     "Web Layout": "Veb Düzəni",
     "Welcome to SolidWriting": "SolidWriting-ə xoş gəlmisiniz",
     "White": "Ağ",
-    "Word document (.docx)": "Word sənədi (.docx)",
-    "Word macro-enabled (.docm)": "Makro dəstəkli Word (.docm)",
+    "OOXML document (.docx)": "OOXML sənədi (.docx)",
+    "OOXML macro-enabled (.docm)": "Makro dəstəkli OOXML (.docm)",
     "Words": "Sözlər",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "

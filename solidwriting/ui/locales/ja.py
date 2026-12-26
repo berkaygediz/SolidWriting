@@ -212,8 +212,8 @@ STRINGS: dict[str, str] = {
         "カスタム範囲: 1, 3-5 のようなページ番号または範囲。"
     ),
     "Cut": "切り取り",
-    "DOCM (Word, macros)": "DOCM (Word、マクロ)",
-    "DOCX (Word)": "DOCX (Word 文書)",
+    "DOCM (OOXML, macros)": "DOCM (OOXML、マクロ)",
+    "DOCX (OOXML)": "DOCX (OOXML 文書)",
     "Dark Mode": "ダークモード",
     "Dark Page": "ダークページ",
     "Dark page": "ダークページ",
@@ -271,11 +271,11 @@ STRINGS: dict[str, str] = {
         "キー）の完全なカタログを備えています。右から左に記述するインターフェースロケールは"
         "このリリースでは同梱されません。"
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.": (
-        "LibreOffice やその他の ODF エディター用の編集可能な OpenDocument テキストファイル。"
+    "Editable OpenDocument text file for ODF and other ODF editors.": (
+        "ODF やその他の ODF エディター用の編集可能な OpenDocument テキストファイル。"
     ),
-    "Editable Word document for sharing and further editing.": (
-        "共有やさらなる編集のための編集可能な Word ドキュメント。"
+    "Editable OOXML document for sharing and further editing.": (
+        "共有やさらなる編集のための編集可能な OOXML ドキュメント。"
     ),
     "Editing": "編集",
     "Enable for 5 Minutes": "5 分間有効にする",
@@ -426,10 +426,10 @@ STRINGS: dict[str, str] = {
     "MCP client configuration": "MCP クライアント設定",
     "MCP stdio tools": "MCP stdio ツール",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ): (
-        ".docm コンテナーを必要とするワークフロー用のマクロ有効 Word "
+        ".docm コンテナーを必要とするワークフロー用のマクロ有効 OOXML "
         "パッケージ。エクスポートされたファイルからはマクロが削除されます。"
     ),
     "Markdown": "Markdown 形式",
@@ -981,8 +981,8 @@ STRINGS: dict[str, str] = {
     "Web Layout": "Web レイアウト",
     "Welcome to SolidWriting": "SolidWriting へようこそ",
     "White": "白",
-    "Word document (.docx)": "Word ドキュメント (.docx)",
-    "Word macro-enabled (.docm)": "Word マクロ有効 (.docm)",
+    "OOXML document (.docx)": "OOXML ドキュメント (.docx)",
+    "OOXML macro-enabled (.docm)": "OOXML マクロ有効 (.docm)",
     "Words": "単語",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "

@@ -41,7 +41,7 @@ def _primary_hex(theme: ThemeName) -> str:
 
 
 def _ready(text: str) -> bool:
-    """Word's OK gate: an ``=`` and at least one character after it."""
+    """OOXML's OK gate: an ``=`` and at least one character after it."""
     trimmed = text.strip()
     return trimmed.startswith("=") and len(trimmed) > 1
 

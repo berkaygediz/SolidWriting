@@ -5,7 +5,7 @@ describe how a sheet's INSIDE edge is found.
 
 * ``w:mirrorMargins`` (settings.xml) flips the inside/outside pair on even pages
   so a bound document has its binding edge on the same side of every sheet.
-* ``w:pgMar/@w:gutter`` is the extra binding margin Word adds to that edge.
+* ``w:pgMar/@w:gutter`` is the extra binding margin OOXML adds to that edge.
 
 Both were measured as DROPPED before this round: neither reached the model and
 neither came back out of the exporter. The layout side follows, because the
@@ -107,7 +107,7 @@ def test_export_leaves_wmirror_margins_off_for_an_unmirrored_document() -> None:
 def test_wmirror_margins_rides_before_the_default_tab_stop() -> None:
     r"""
     CT_Settings is an xsd:sequence - w:mirrorMargins(15) comes after
-    w:displayBackgroundShape(7) and before w:defaultTabStop(39), or Word
+    w:displayBackgroundShape(7) and before w:defaultTabStop(39), or OOXML
     rejects the part.
     """
     doc = run_import(_package("<w:mirrorMargins/>")).doc
@@ -134,7 +134,7 @@ def test_reads_the_binding_gutter_from_wpgmar() -> None:
     r"""
     "reads the binding gutter from w:pgMar"
     """
-    # 360 twips is Word's 0.25in gutter -> 24px.
+    # 360 twips is OOXML's 0.25in gutter -> 24px.
     doc = run_import(_package(pg_mar_extra=' w:gutter="360"')).doc
     assert doc.section.gutter_px == 24.0
 
@@ -156,7 +156,7 @@ def test_export_re_emits_the_binding_gutter() -> None:
 
 def test_a_zero_gutter_stays_off_wpgmar() -> None:
     r"""
-    Word's default is 0, so emitting ``w:gutter="0"`` would be noise the
+    OOXML's default is 0, so emitting ``w:gutter="0"`` would be noise the
     importer throws straight back out.
     """
     out = write_docx(run_import(_package()).doc).bytes
@@ -293,7 +293,7 @@ def test_without_mirror_margins_every_page_keeps_the_same_box() -> None:
 
 def test_the_gutter_widens_the_binding_side_of_an_unmirrored_page() -> None:
     r"""
-    Word adds ``w:gutter`` to the left margin, so the box starts 24px further in.
+    OOXML adds ``w:gutter`` to the left margin, so the box starts 24px further in.
     """
     pages = create_layout_engine().layout(
         _sheet_doc(mirror=False, gutter=24.0)

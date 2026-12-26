@@ -4250,21 +4250,21 @@ class BackstageView(QWidget):
         raw_specs: tuple[tuple[str, str, str, Callable[[], object] | None], ...] = (
             (
                 "docx",
-                "Word document (.docx)",
-                "Editable Word document for sharing and further editing.",
+                "OOXML document (.docx)",
+                "Editable OOXML document for sharing and further editing.",
                 self._opts.on_export_docx,
             ),
             (
                 "docm",
-                "Word macro-enabled (.docm)",
-                "Macro-enabled Word package for workflows that require a .docm "
+                "OOXML macro-enabled (.docm)",
+                "Macro-enabled OOXML package for workflows that require a .docm "
                 "container; exported files strip macros.",
                 self._opts.on_export_docm,
             ),
             (
                 "odt",
                 "OpenDocument Text (.odt)",
-                "Editable OpenDocument text file for LibreOffice and other ODF editors.",
+                "Editable OpenDocument text file for ODF-compatible editors.",
                 self._opts.on_export_odt,
             ),
             (

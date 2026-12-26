@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""A producer that never writes ``w:qFormat`` (LibreOffice) still gets Word's usual Quick Styles
+"""A producer that never writes ``w:qFormat`` (ODF) still gets OOXML's usual Quick Styles
 gallery.
 
 Three rules are pinned here, all from implementation:
@@ -19,8 +19,8 @@ from solidwriting.model.stylesheet import (
     default_stylesheet,
 )
 
-# A LibreOffice-style part: its own names, no w:qFormat anywhere, and none of
-# Word's built-in style definitions.
+# A ODF-style part: its own names, no w:qFormat anywhere, and none of
+# OOXML's built-in style definitions.
 _LO_STYLES = (
     '<w:style w:type="paragraph" w:default="1" w:styleId="Standard">'
     '<w:name w:val="Standard"/><w:rPr><w:sz w:val="22"/></w:rPr></w:style>'
@@ -32,7 +32,7 @@ _LO_STYLES = (
     '<w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>'
 )
 
-# Word's own part - it marks Normal quick.
+# OOXML's own part - it marks Normal quick.
 _WORD_STYLES = (
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">'
     '<w:name w:val="Normal"/><w:qFormat/>'

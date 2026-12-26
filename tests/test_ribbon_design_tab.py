@@ -138,7 +138,7 @@ def test_the_design_tab_registers_watermark_and_selects(build: Any) -> None:
     controller = editor._ribbon_ctl
 
     # the References tab lands between
-    # Layout and Review (Word's position).
+    # Layout and Review (OOXML's position).
     assert tuple(controller.tabs()) == (
         "file",
         "home",

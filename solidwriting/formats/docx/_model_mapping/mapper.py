@@ -161,8 +161,8 @@ class Mapper(
         self._ref_pg_size = ref_pg_size
         self._ref_section_own = ref_section_own
         # Size a run with no resolvable w:sz takes, when the document carries
-        # style definitions at all (Word: 10pt). None keeps DEFAULT_CHAR's
-        # 12pt, which is what Word renders when the file defines no styles.
+        # style definitions at all (OOXML: 10pt). None keeps DEFAULT_CHAR's
+        # 12pt, which is what OOXML renders when the file defines no styles.
         self._unsized_size_px: float | None = (
             WORD_UNSPECIFIED_SIZE_PX if has_style_definitions else None
         )
@@ -279,7 +279,7 @@ def create_mapper(
     the body sectPr describes the LAST section, so it's the "following section" for the final
     in-paragraph break - would stop those properties bleeding backward across a dropped break.
     ``has_style_definitions`` reports whether the document actually defines any styles; it
-    selects Word's 10pt size for runs that resolve no w:sz (documented on
+    selects OOXML's 10pt size for runs that resolve no w:sz (documented on
     ``WORD_UNSPECIFIED_SIZE_PX``) over the bare-document 12pt. ``table_styles`` is the
     """
     return Mapper(

@@ -62,7 +62,7 @@ def test_treats_an_explicit_empty_wtblborders_as_no_borders_not_the_default_grid
     """
     r = run_import(simple_docx(tbl("<w:tblBorders></w:tblBorders>", GRID2)))
     # Present-but-empty borders → defined with no edges, so the renderer draws
-    # nothing instead of falling back to its gray grid (matching Word).
+    # nothing instead of falling back to its gray grid (matching OOXML).
     assert cell(table(r), 0, 0).borders == CellBorders()
 
 
@@ -247,7 +247,7 @@ def mar(sides: dict[str, int]) -> str:
 
 def test_falls_back_to_word_defaults_0_vertical_72px_horizontal_when_nothing_is_set() -> None:
     r"""
-    "falls back to Word defaults (0 vertical, ~7.2px horizontal) when nothing is set"
+    "falls back to OOXML defaults (0 vertical, ~7.2px horizontal) when nothing is set"
     """
     r = run_import(simple_docx(f"<w:tbl>{GRID2}</w:tbl>"))
     assert cell(table(r), 0, 0).margin == CellMargin(top=0, right=7.2, bottom=0, left=7.2)

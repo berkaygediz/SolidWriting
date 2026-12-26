@@ -151,7 +151,7 @@ def test_preserves_an_explicit_snap_to_grid_off_w_snap_to_grid() -> None:
     r"""
     "preserves an explicit snap-to-grid OFF (w:snapToGrid)"
     """
-    # Word's default is ON, so the meaningful override is the explicit `false`
+    # OOXML's default is ON, so the meaningful override is the explicit `false`
     # (w:val="0"); a plain run must not gain the field.
     p = round_trip((styled_run("gridOff", snap_to_grid=False), styled_run("plain")))
     assert run_of(p, "gridOff").style.snap_to_grid is False

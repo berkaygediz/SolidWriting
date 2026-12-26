@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """A right/center/decimal tab stop past the content edge clamps to it.
 
-Word clamps a right tab stop that lands beyond the right content edge back to
+OOXML clamps a right tab stop that lands beyond the right content edge back to
 that edge, so a footer's 624px right tab in a narrower body still ends at the
 edge instead of wrapping into narrow slices ("Page 1 of" / "797").
 
@@ -99,7 +99,7 @@ def test_right_tab_stop_past_the_content_edge_clamps_to_the_edge():
 
 def test_left_tab_stop_past_the_content_edge_is_not_clamped():
     """A LEFT tab stop past the content edge keeps its position (no clamp)."""
-    # Word does not clamp a left tab; the piece simply starts at the stop and
+    # OOXML does not clamp a left tab; the piece simply starts at the stop and
     # wraps normally, so this locks the clamp to right/center/decimal only.
     lines = _lines(_doc(_para("Left\tRight", (TabStop(pos_px=700, align="left"),))))
     # the left stop is honoured as-is, so the piece wraps to a second line.

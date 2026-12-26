@@ -96,7 +96,7 @@ def parse_drawing(drawing: XmlNode, ctx: ParseCtx) -> IRInline | None:
                 "svg-companion-unresolved",
                 "An SVG companion has no embedded image relationship.",
             )
-    # wp14:anchorId/editId - Word's persistent drawing ids, on the container.
+    # wp14:anchorId/editId - OOXML's persistent drawing ids, on the container.
     apply_drawing_ids(kwargs, container)
     cx = num_attr(extent, "cx")
     if cx is not None:

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Source preservation and format safety when saving Word documents."""
+"""Source preservation and format safety when saving OOXML documents."""
 
 from __future__ import annotations
 
@@ -131,7 +131,7 @@ def test_docm_export_and_save_as_write_real_docm_and_warn(
     save_as_target = tmp_path / "save-as.docm"
     with file_dialogs(
         save_path=str(save_as_target),
-        selected="Word macro-enabled document (*.docm)",
+        selected="OOXML macro-enabled document (*.docm)",
     ):
         editor.save_docx_as()
     assert editor._save_path == save_as_target
@@ -151,7 +151,7 @@ def test_docm_export_and_save_as_write_real_docm_and_warn(
     typed_save_target = tmp_path / "typed-save.docm"
     with file_dialogs(
         save_path=str(typed_save_target),
-        selected="Word document (*.docx)",
+        selected="OOXML document (*.docx)",
     ):
         editor.save_docx_as()
     assert editor._save_path == typed_save_target

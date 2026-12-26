@@ -24,7 +24,7 @@ same model runs on desktop and in the Android packaging pipeline.
 Standard-library-only helpers live in the sibling `unified-libs` repository and
 import as `unified_libs`. The package provides text segmentation, XML tree query
 helpers, compound-file, font obfuscation, crypto, formula, hyphenation, text
-preparation, math, binary Word (`msdoc`), OOXML units/schema/theme plus
+preparation, math, legacy binary document (`msdoc`), OOXML units/schema/theme plus
 WordprocessingML IR and decoders (`ooxml`), and Open Packaging Convention (`opc`)
 modules. No module depends on Qt. Lower-level format libraries may depend one-way
 on base packages such as `unified_libs.xml`; dependencies are acyclic and

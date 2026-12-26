@@ -28,7 +28,7 @@ from solidwriting.ui.image_registry import registered_images, resolve_image
 
 #: ``tools/fixtures/docx`` - the real .docx corpus.
 INPUTS = Path(__file__).resolve().parents[1] / "tools" / "fixtures" / "docx"
-#: A real Word-produced file (the shell's own sample corpus).
+#: A real OOXML-produced file (the shell's own sample corpus).
 REAL_DOCX = INPUTS / "00_real_word_basic.docx"
 #: The corpus file that carries an embedded image (``sw-media:0``).
 IMAGE_DOCX = INPUTS / "05_sdt_image_rtl_sections.docx"
@@ -88,7 +88,7 @@ def file_button(editor: Any, item_id: str) -> Any:
 def test_file_tab_open_replaces_the_document_and_resets_undo(
     build: Any, qapp: Any
 ) -> None:
-    """File ▸ ``Open .docx`` imports a real Word file into the LIVE shell.
+    """File ▸ ``Open .docx`` imports a real OOXML file into the LIVE shell.
 
 assertions pin: the incoming document is the import pipeline's own output,
     the outgoing session is gone (no undo can reach back into it - the fresh
@@ -156,7 +156,7 @@ def test_file_tab_open_imports_odt_from_the_default_supported_filter(
 
     assert filters == [
         "Documents (*.docx *.docm *.doc *.odt);;"
-        "Word documents (*.docx *.docm *.doc);;"
+        "OOXML documents (*.docx *.docm *.doc);;"
         "OpenDocument Text (*.odt);;All files (*)"
     ]
     assert wait_for_open(editor, qapp)

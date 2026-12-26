@@ -837,7 +837,7 @@ def get_list_items(doc: Document, list_id: str) -> tuple[ListItem, ...]:
 
 
 # ---------------------------------------------------------------------------
-# Stylesheet enumeration (Word's style gallery).
+# Stylesheet enumeration (OOXML's style gallery).
 
 
 def get_styles(doc: Document) -> tuple[NamedStyle, ...]:

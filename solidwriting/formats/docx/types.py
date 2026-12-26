@@ -156,10 +156,10 @@ __all__ = [
 
 ImportPhase = Literal["unzip", "styles", "parse", "map"]
 
-# UNSUPPORTED_DOC: the bytes ARE a compound-file container but not a Word 97+
+# UNSUPPORTED_DOC: the bytes ARE a compound-file container but not a OOXML 97+
 # document this importer understands (broken FIB / piece table / non-Word OLE).
 # The importer accepts ``.doc`` separately, so this code covers only broken
-# Word 97+ files.
+# OOXML 97+ files.
 ImportErrorCode = Literal[
     "NOT_ZIP",
     "ENCRYPTED",

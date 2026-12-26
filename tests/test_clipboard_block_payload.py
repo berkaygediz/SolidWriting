@@ -256,7 +256,7 @@ def test_a_copied_table_survives_into_the_pasted_document() -> None:
     assert txn is not None
     after = txn.ops[0].doc  # type: ignore[union-attr]
 
-    # Word's trailing-paragraph rule adds one after the table.
+    # OOXML's trailing-paragraph rule adds one after the table.
     assert [block.kind for block in after.blocks] == [
         "image",
         "paragraph",

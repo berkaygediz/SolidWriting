@@ -297,9 +297,9 @@ class HomeTabMixin:
         font_select = self.select("Font family", 142)
         for entry in _toolbar_fonts(self.app):
             self.opt(font_select, entry.value, entry.label)
-        # clones; Qt's editable combo lets a user type ANY family (Word
+        # clones; Qt's editable combo lets a user type ANY family (OOXML
         # does), and the drop-down also lists the installed system
-        # families after the presets (Word's own behaviour). The
+        # families after the presets (OOXML's own behaviour). The
         # ``QFontDatabase`` constructor is the only enumeration surface
         # this PySide6 build exposes (deprecated in Qt 6.9, no static
         # replacement bound) and needs the QApplication that exists here.
@@ -321,9 +321,9 @@ class HomeTabMixin:
             edit.editingFinished.connect(lambda: self._on_font_family(font_select))
         self._font_select = font_select
 
-        # - an editable point size with a caret menu of Word
+        # - an editable point size with a caret menu of OOXML
         # presets. The typed field + caret menu become ONE editable
-        # QComboBox (type a size, or pick one), which is what Word's own
+        # QComboBox (type a size, or pick one), which is what OOXML's own
         # size box is.
         size_combo = QComboBox(self.controls)
         size_combo.setFocusPolicy(Qt.FocusPolicy.NoFocus)

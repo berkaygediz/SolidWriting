@@ -190,8 +190,8 @@ STRINGS: dict[str, str] = {
         "自定义范围：页码或范围，例如 1, 3-5。"
     ),
     "Cut": "剪切",
-    "DOCM (Word, macros)": "DOCM（Word，含宏）",
-    "DOCX (Word)": "DOCX（Word）",
+    "DOCM (OOXML, macros)": "DOCM（OOXML，含宏）",
+    "DOCX (OOXML)": "DOCX（OOXML）",
     "Dark Mode": "深色模式",
     "Dark Page": "深色页面",
     "Dark page": "深色页面",
@@ -247,11 +247,11 @@ STRINGS: dict[str, str] = {
         "随附的每种语言都包含共享界面键的完整目录（英文共 {keys} "
         "个键）。此版本不随附从右到左的界面语言。"
     ),
-    "Editable OpenDocument text file for LibreOffice and other ODF editors.": (
-        "可在 LibreOffice 及其他 ODF 编辑器中编辑的 OpenDocument 文本文件。"
+    "Editable OpenDocument text file for ODF and other ODF editors.": (
+        "可在 ODF 及其他 ODF 编辑器中编辑的 OpenDocument 文本文件。"
     ),
-    "Editable Word document for sharing and further editing.": (
-        "可编辑的 Word 文档，便于分享和进一步编辑。"
+    "Editable OOXML document for sharing and further editing.": (
+        "可编辑的 OOXML 文档，便于分享和进一步编辑。"
     ),
     "Editing": "编辑",
     "Enable for 5 Minutes": "启用 5 分钟",
@@ -393,10 +393,10 @@ STRINGS: dict[str, str] = {
     "MCP client configuration": "MCP 客户端配置",
     "MCP stdio tools": "MCP stdio 工具",
     (
-        "Macro-enabled Word package for workflows that require a .docm container; exported "
+        "Macro-enabled OOXML package for workflows that require a .docm container; exported "
         "files strip macros."
     ): (
-        "适用于需要 .docm 容器的工作流的启用宏 Word 包；导出的文件会移除宏。"
+        "适用于需要 .docm 容器的工作流的启用宏 OOXML 包；导出的文件会移除宏。"
     ),
     "Markdown": "Markdown 格式",
     "Markdown (.md)": "Markdown（.md）",
@@ -881,8 +881,8 @@ STRINGS: dict[str, str] = {
     "Web Layout": "Web 版式",
     "Welcome to SolidWriting": "欢迎使用 SolidWriting",
     "White": "白色",
-    "Word document (.docx)": "Word 文档 (.docx)",
-    "Word macro-enabled (.docm)": "Word 启用宏 (.docm)",
+    "OOXML document (.docx)": "OOXML 文档 (.docx)",
+    "OOXML macro-enabled (.docm)": "OOXML 启用宏 (.docm)",
     "Words": "字数",
     (
         "Works with Meshranium Connect and Meshranium Mobile on this device. Turn on the "
