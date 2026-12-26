@@ -417,6 +417,14 @@ def run_odt_import(
         flat_pictures = _read_flat_picture_nodes(content_root, namespaces, warnings)
         flat_math_objects = _read_flat_math_objects(content_root, namespaces, warnings)
     else:
+        from unified_libs.ooxml_crypto import EncryptedDocumentError, is_encrypted_odt
+
+        if is_encrypted_odt(data):
+            raise ImportError(
+                "ENCRYPTED", "This document is password-protected."
+            ) from EncryptedDocumentError(
+                "Password required to open encrypted ODT document."
+            )
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 if (

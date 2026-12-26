@@ -7,6 +7,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Final
 
+from unified_libs.ooxml.symbol_fonts import decode_symbol_codepoint, is_symbol_font
+
 from solidwriting.formats.docx._model_mapping.style_mapping import map_char_patch
 from solidwriting.formats.docx.types import IRListDefinition, IRListLevel
 from solidwriting.formats.docx.units import round2, round4, twips_to_px
@@ -27,7 +29,7 @@ NUM_FORMAT_MAP: Final[dict[str, ListNumberFormat]] = {
 }
 
 
-def bullet_glyph(glyph: str) -> str:
+def bullet_glyph(glyph: str, font_family: str | None = None) -> str:
     if len(glyph) != 1:
         return glyph  # already a real char, or multi-char marker
     code = ord(glyph)
@@ -45,6 +47,15 @@ def bullet_glyph(glyph: str) -> str:
         return "\u2023"  # ‣
     if code == 0xF0FC:  # Wingdings (check)
         return "\u2714"  # ✔
+    if font_family and is_symbol_font(font_family):
+        mapped = decode_symbol_codepoint(font_family, code)
+        if mapped is not None:
+            return mapped
+    if 0xF020 <= code <= 0xF0FF:
+        for fallback_font in ("Wingdings", "Symbol", "Webdings"):
+            mapped = decode_symbol_codepoint(fallback_font, code)
+            if mapped is not None:
+                return mapped
     return glyph
 
 
@@ -109,7 +120,16 @@ def build_list_level(ir: IRListLevel | None, i: int) -> ListLevel:
     if ir.jc is not None:
         kw["jc"] = ir.jc
     if format_ == "bullet":
-        kw["bullet_char"] = "" if ir.format == "none" else bullet_glyph(ir.lvl_text)
+        marker_font = None
+        if ir.marker_run_props:
+            marker_font = (
+                ir.marker_run_props.font_ascii
+                or ir.marker_run_props.font_h_ansi
+                or ir.marker_run_props.font_cs
+            )
+        kw["bullet_char"] = (
+            "" if ir.format == "none" else bullet_glyph(ir.lvl_text, font_family=marker_font)
+        )
     if ir.marker_run_props:
         marker = map_char_patch(ir.marker_run_props)
         if marker:

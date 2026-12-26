@@ -161,7 +161,12 @@ ImportPhase = Literal["unzip", "styles", "parse", "map"]
 # The importer accepts ``.doc`` separately, so this code covers only broken
 # Word 97+ files.
 ImportErrorCode = Literal[
-    "NOT_ZIP", "ENCRYPTED", "NO_DOCUMENT_PART", "MALFORMED_XML", "UNSUPPORTED_DOC"
+    "NOT_ZIP",
+    "ENCRYPTED",
+    "INVALID_PASSWORD",
+    "NO_DOCUMENT_PART",
+    "MALFORMED_XML",
+    "UNSUPPORTED_DOC",
 ]
 
 
@@ -241,6 +246,8 @@ class RunImportOpts:
     # Collect raw image bytes (and skip session image URL creation) for
     # callers that content-address media themselves.
     collect_media_bytes: bool | None = None
+    # Optional password for decrypting MS-OFFCRYPTO OOXML or encrypted ODT files.
+    password: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

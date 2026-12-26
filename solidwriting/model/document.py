@@ -260,6 +260,8 @@ class CharStyle:
     position_px: float | None = None
     # Kerning threshold in px (w:kern); absent = no explicit threshold.
     kerning_min_px: float | None = None
+    # OpenType ligatures mode (w14:ligatures/@w14:val); absent = default.
+    ligatures: str | None = None
     # Character width scaling % (w:w, 1..600; 100 = normal). Absent = 100.
     width_scale_pct: float | None = None
     # Emphasis marks over each character (w:em). Absent = none.

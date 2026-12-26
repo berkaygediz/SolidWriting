@@ -6456,7 +6456,41 @@ class EditorApp(QObject):
             staged, source_target=path if _is_content_uri(path) else staged
         )
 
-    def open_docx_path(self, path: str | Path) -> bool:
+    @staticmethod
+    def _can_retry_with_password(error: BaseException) -> bool:
+        """Return True when ``error`` indicates a password-decryptable OOXML/ODT file."""
+        code = getattr(error, "code", None)
+        if code not in {"ENCRYPTED", "INVALID_PASSWORD"}:
+            return False
+        from unified_libs.ooxml_crypto import (
+            EncryptedDocumentError,
+            EncryptionIntegrityError,
+            UnsupportedEncryptionError,
+        )
+
+        cause = getattr(error, "__cause__", None)
+        if isinstance(cause, (UnsupportedEncryptionError, EncryptionIntegrityError)):
+            return False
+        return isinstance(cause, EncryptedDocumentError)
+
+    def prompt_document_password(self, name: str, *, retry: bool = False) -> str | None:
+        """Ask the user for the password to decrypt ``name``."""
+        from PySide6.QtWidgets import QInputDialog, QLineEdit
+
+        prompt = (
+            f'Incorrect password. Enter the password to open "{name}":'
+            if retry
+            else f'"{name}" is password-protected. Enter the password to open it:'
+        )
+        password, ok = QInputDialog.getText(
+            self.window,
+            "Password required",
+            prompt,
+            QLineEdit.EchoMode.Password,
+        )
+        return password if ok else None
+
+    def open_docx_path(self, path: str | Path, *, password: str | None = None) -> bool:
         from solidwriting.ui.android_entry import stage_content_uri
 
         name = Path(str(path)).name
@@ -6464,15 +6498,33 @@ class EditorApp(QObject):
             staged = stage_content_uri(path)
             name = staged.name
             data = staged.read_bytes()
-            if staged.suffix.lower() in {".docx", ".docm"}:
-                from solidwriting.formats.docx.pipeline import run_import
-                from solidwriting.formats.docx.types import RunImportOpts
+            current_password = password
+            while True:
+                try:
+                    if staged.suffix.lower() in {".docx", ".docm"}:
+                        from solidwriting.formats.docx.pipeline import run_import
+                        from solidwriting.formats.docx.types import RunImportOpts
 
-                result: Any = run_import(data, None, RunImportOpts(collect_media_bytes=True))
-            else:
-                from solidwriting.formats.document_input import load_document_bytes
+                        result: Any = run_import(
+                            data,
+                            None,
+                            RunImportOpts(collect_media_bytes=True, password=current_password),
+                        )
+                    else:
+                        from solidwriting.formats.document_input import load_document_bytes
 
-                result = load_document_bytes(data, staged.name)
+                        result = load_document_bytes(
+                            data, staged.name, password=current_password
+                        )
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    if not self._can_retry_with_password(exc):
+                        raise
+                    retry = getattr(exc, "code", None) == "INVALID_PASSWORD"
+                    entered = self.prompt_document_password(name, retry=retry)
+                    if entered is None:
+                        raise
+                    current_password = entered
             self._install_import_result(
                 result, staged, save_target=path if _is_content_uri(path) else staged
             )
@@ -7076,7 +7128,11 @@ class EditorApp(QObject):
         self.open_document_from_meshranium(result.doc, name)
 
     def open_docx_path_async(
-        self, path: str | Path, *, source_target: Path | str | None = None
+        self,
+        path: str | Path,
+        *,
+        source_target: Path | str | None = None,
+        password: str | None = None,
     ) -> bool:
         """Import ``path`` on a daemon worker and apply it on the UI thread.
 
@@ -7126,7 +7182,7 @@ class EditorApp(QObject):
         self._open_progress_dialog = dialog
         worker = threading.Thread(
             target=self._run_open_import,
-            args=(target, generation),
+            args=(target, generation, password),
             daemon=True,
             name="docx-open",
         )
@@ -7140,7 +7196,9 @@ class EditorApp(QObject):
         self.flash_status(tl("Opening {name}...").format(name=target.name))
         return True
 
-    def _run_open_import(self, path: Path, generation: int) -> None:
+    def _run_open_import(
+        self, path: Path, generation: int, password: str | None = None
+    ) -> None:
         """Worker half of :meth:`open_docx_path_async` - no Qt, no widgets."""
         payload: tuple[int, bool, Any, Path, Exception | None]
         try:
@@ -7152,12 +7210,12 @@ class EditorApp(QObject):
                 result: Any = run_import(
                     data,
                     self._open_progress,
-                    RunImportOpts(collect_media_bytes=True),
+                    RunImportOpts(collect_media_bytes=True, password=password),
                 )
             else:
                 from solidwriting.formats.document_input import load_document_bytes
 
-                result = load_document_bytes(data, path.name)
+                result = load_document_bytes(data, path.name, password=password)
             payload = (generation, True, result, path, None)
         except Exception as exc:  # noqa: BLE001 - reported on the UI thread
             payload = (generation, False, None, path, exc)
@@ -7219,6 +7277,14 @@ class EditorApp(QObject):
         source_target = self._open_source_target
         self._open_source_target = None
         if not ok:
+            if error is not None and self._can_retry_with_password(error):
+                retry = getattr(error, "code", None) == "INVALID_PASSWORD"
+                entered = self.prompt_document_password(path.name, retry=retry)
+                if entered is not None:
+                    self.open_docx_path_async(
+                        path, source_target=source_target, password=entered
+                    )
+                    return
             self.flash_status(f'Could not open "{path.name}": {error}')
             return
         try:

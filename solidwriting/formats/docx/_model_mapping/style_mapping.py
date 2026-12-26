@@ -151,6 +151,8 @@ def apply_run_props(style: dict[str, Any], props: IRRunProps) -> None:
         style["position_px"] = round2(half_points_to_px(props.position_half_points))
     if props.kerning_half_points is not None:
         style["kerning_min_px"] = round2(half_points_to_px(props.kerning_half_points))
+    if props.ligatures is not None:
+        style["ligatures"] = props.ligatures
     if props.width_scale_pct is not None:
         style["width_scale_pct"] = props.width_scale_pct
     if props.emphasis_mark:

@@ -81,6 +81,8 @@ from solidwriting.layout.prepare_cache import (
     WORD_PARA_WHITE_SPACE,
     PrepareCache,
     PreparedSegment,
+    active_consecutive_hyphen_limit,
+    active_hyphenation_zone_px,
     apply_cjk_locale,
     compact_inline_fractions,
     hidden_run_ranges,
@@ -715,13 +717,21 @@ def _break_next_line(
     run_starts: Sequence[int],
     run_cursors: list[int],
     line_grid_px: float | None = None,
+    *,
+    allow_soft_hyphen: bool = True,
 ) -> _BrokenLine | None:
     """
     Mutates ``run_cursors`` (snapshot before calling if the line might be
     rejected and re-broken at another width).
     """
     start = cursor if cursor is not None else RichInlineCursor(0, 0, 0)
-    line_range = layout_next_rich_inline_line_range(seg.prepared, max_width, start)
+    line_range = layout_next_rich_inline_line_range(
+        seg.prepared,
+        max_width,
+        start,
+        hyphenation_zone=active_hyphenation_zone_px(),
+        allow_soft_hyphen=allow_soft_hyphen,
+    )
     if line_range is None:
         return None
     line = materialize_rich_inline_line_range(seg.prepared, line_range)
@@ -1560,17 +1570,41 @@ def paragraph_lines(
         run_cursors = [0] * len(seg.runs)
         cursor: RichInlineCursor | None = None
         produced = False
+        consecutive_hyphens = 0
+        hyphen_limit = active_consecutive_hyphen_limit()
 
         while True:
             indent = (p.style.indent_first_line_px if first else 0.0) + (
                 marker_overhang if first else 0.0
             )
             line_max_width = content_width - indent
+            allow_hyphen = (
+                hyphen_limit is None
+                or hyphen_limit <= 0
+                or consecutive_hyphens < hyphen_limit
+            )
             bl = _break_next_line(
-                p, seg, line_max_width, cursor, run_starts, run_cursors, line_grid_px
+                p,
+                seg,
+                line_max_width,
+                cursor,
+                run_starts,
+                run_cursors,
+                line_grid_px,
+                allow_soft_hyphen=allow_hyphen,
             )
             if bl is None:
                 break
+            if bl.frags and bl.frags[-1].frag.text.endswith("-"):
+                last_f = bl.frags[-1].frag
+                # Only count discretionary hyphenations invented by the layout
+                # (their offset_map marks the synthetic trailing hyphen).
+                if last_f.offset_map is not None:
+                    consecutive_hyphens += 1
+                else:
+                    consecutive_hyphens = 0
+            else:
+                consecutive_hyphens = 0
             raw.append(
                 _RawLine(
                     frags=bl.frags,
@@ -9494,7 +9528,7 @@ class _EngineImpl:
             tuple[int, CustomFontRegistry, int, int] | None
         ) = None
         self._last_compat_spacing: bool | None = None
-        self._last_auto_hyphenation: bool | None = None
+        self._last_auto_hyphenation: tuple[bool, bool, float | None, int | None] | None = None
         self._last_tab_stop_px: float | None = None
         #: Tier 1: prepared rich-inline segments per (block id, revision).
         self._prep = PrepareCache()
@@ -10074,7 +10108,21 @@ class _EngineImpl:
             # that changes what every paragraph measures, so it is pass state like
             # the tab interval and the HTML-spacing flag above.
             auto_hyphenation = doc.auto_hyphenation is True
-            set_active_auto_hyphenation(auto_hyphenation)
+            do_not_hyphenate_caps = doc.do_not_hyphenate_caps is True
+            hyphenation_zone_px = doc.hyphenation_zone_px
+            consecutive_hyphen_limit = doc.consecutive_hyphen_limit
+            hyphenation_state = (
+                auto_hyphenation,
+                do_not_hyphenate_caps,
+                hyphenation_zone_px,
+                consecutive_hyphen_limit,
+            )
+            set_active_auto_hyphenation(
+                auto_hyphenation,
+                do_not_hyphenate_caps=do_not_hyphenate_caps,
+                hyphenation_zone_px=hyphenation_zone_px,
+                consecutive_hyphen_limit=consecutive_hyphen_limit,
+            )
             registry = active_font_registry()
             measure_fingerprint = (
                 measure_context_generation(),
@@ -10098,7 +10146,7 @@ class _EngineImpl:
                     != (doc.compat_do_not_use_html_paragraph_auto_spacing is True))
                 or (
                     self._last_auto_hyphenation is not None
-                    and self._last_auto_hyphenation != auto_hyphenation
+                    and self._last_auto_hyphenation != hyphenation_state
                 )
                 or (
                     self._last_measure_fingerprint is not None
@@ -10111,7 +10159,7 @@ class _EngineImpl:
             self._last_tab_stop_px = _active_default_tab_stop_px
             self._last_page_fields = page_fields
             self._last_compat_spacing = doc.compat_do_not_use_html_paragraph_auto_spacing is True
-            self._last_auto_hyphenation = auto_hyphenation
+            self._last_auto_hyphenation = hyphenation_state
             self._last_measure_fingerprint = measure_fingerprint
             raw_band = options.raw_band if options is not None else None
             # A cold pass starts with every per-block cache empty, so there is
@@ -10230,7 +10278,12 @@ class _EngineImpl:
                         _active_default_tab_stop_px = (
                             dts if dts is not None and dts > 0 else DEFAULT_TAB_STOP_PX
                         )
-                        set_active_auto_hyphenation(auto_hyphenation)
+                        set_active_auto_hyphenation(
+                            auto_hyphenation,
+                            do_not_hyphenate_caps=do_not_hyphenate_caps,
+                            hyphenation_zone_px=hyphenation_zone_px,
+                            consecutive_hyphen_limit=consecutive_hyphen_limit,
+                        )
                         if budget is not None:
                             budget.arm()
                         continue

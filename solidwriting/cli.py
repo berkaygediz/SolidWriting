@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -52,7 +53,33 @@ def inspect_document(doc: Document) -> dict[str, Any]:
     }
 
 
-def convert(source: Path, target: Path) -> None:
+def _resolve_cli_password(args: argparse.Namespace) -> str | None:
+    password = getattr(args, "password", None)
+    if password is not None:
+        return str(password)
+    env_name = getattr(args, "password_env", None)
+    if env_name:
+        value = os.environ.get(str(env_name))
+        if value is None:
+            raise ValueError(f"Password environment variable {env_name!r} is not set.")
+        return value
+    return None
+
+
+def _add_password_args(subparser: argparse.ArgumentParser) -> None:
+    subparser.add_argument(
+        "--password",
+        default=None,
+        help="password for encrypted DOCX/DOCM/ODT/OTT input",
+    )
+    subparser.add_argument(
+        "--password-env",
+        default=None,
+        help="environment variable holding the password for encrypted input",
+    )
+
+
+def convert(source: Path, target: Path, *, password: str | None = None) -> None:
     """Import a document, preserve its media and atomically install the result."""
     from solidwriting.formats.export_pipeline import run_export, run_export_to_path
 
@@ -64,7 +91,7 @@ def convert(source: Path, target: Path) -> None:
     suffix = target.suffix.lower().lstrip(".")
     if suffix not in FORMATS:
         raise ValueError(f"Unsupported output format: {target.suffix or '(no extension)'}")
-    result = load_document_bytes(source.read_bytes(), source.name)
+    result = load_document_bytes(source.read_bytes(), source.name, password=password)
     images = {medium.src: medium.bytes for medium in result.media}
     for warning in result.warnings:
         print(f"[import:{warning.code}] {warning.message}", file=sys.stderr)
@@ -94,12 +121,16 @@ def main(argv: list[str] | None = None) -> int:
     conversion = commands.add_parser("convert", help="convert one local file")
     conversion.add_argument("input", type=Path)
     conversion.add_argument("output", type=Path)
+    _add_password_args(conversion)
     batch = commands.add_parser("batch", help="convert several local files")
     batch.add_argument("inputs", type=Path, nargs="+")
     batch.add_argument("--format", choices=FORMATS, required=True)
     batch.add_argument("--out-dir", type=Path, required=True)
+    _add_password_args(batch)
     for name in ("inspect", "stats"):
-        commands.add_parser(name, help=f"report document {name}").add_argument("input", type=Path)
+        sub = commands.add_parser(name, help=f"report document {name}")
+        sub.add_argument("input", type=Path)
+        _add_password_args(sub)
     control = commands.add_parser("control", help="query the active editor through local IPC")
     control.add_argument("action", choices=("ping", "stats", "inspect"))
     mcp_cmd = commands.add_parser("mcp", help="run the MCP stdio JSON-RPC 2.0 server")
@@ -166,14 +197,15 @@ def main(argv: list[str] | None = None) -> int:
                     return 1
             return serve_stdio(roots=resolved_roots)
         if args.command == "convert":
-            convert(args.input, args.output)
+            convert(args.input, args.output, password=_resolve_cli_password(args))
         elif args.command == "batch":
             targets = [args.out_dir / f"{path.stem}.{args.format}" for path in args.inputs]
             if len(set(targets)) != len(targets):
                 raise ValueError("Input files would produce the same output filename.")
             args.out_dir.mkdir(parents=True, exist_ok=True)
+            pw = _resolve_cli_password(args)
             for source, target in zip(args.inputs, targets, strict=True):
-                convert(source, target)
+                convert(source, target, password=pw)
         elif args.command == "control":
             from solidwriting.integrations.local_automation import request_automation
 
@@ -182,7 +214,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if response.get("status") == "ok" else 1
         else:
             source = args.input
-            result = load_document_bytes(source.read_bytes(), source.name)
+            result = load_document_bytes(
+                source.read_bytes(), source.name, password=_resolve_cli_password(args)
+            )
             report: dict[str, Any] = (
                 document_stats(result.doc)
                 if args.command == "stats"
