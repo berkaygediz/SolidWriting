@@ -32,6 +32,7 @@ from solidwriting.formats.docx.media import MediaStore
 from solidwriting.formats.docx.styles import ResolvedTableStyle, TblCondDef
 from solidwriting.formats.docx.types import (
     IRBorders,
+    IRParaProps,
     IRPreferredWidthPct,
     IRTable,
     IRTableCell,
@@ -46,8 +47,10 @@ from solidwriting.model.document import (
     Block,
     CellMargin,
     CellPreferredWidth,
+    Paragraph,
     RowHeight,
     RowProps,
+    Run,
     TableBlock,
     TableBorders,
     TableCell,
@@ -126,6 +129,89 @@ class _TablesMixin(_MapperBase):
                 style=styled.borders,
             )
             object.__setattr__(p.cell, "borders", resolve_cell_borders(src, pos))
+
+    def _apply_cond_text_props(
+        self,
+        p: PlacedCell,
+        table_style_id: str | None,
+        eff_cond: TableCondProps,
+    ) -> None:
+        """Apply conditional table-style char/para overrides onto unstyled cell text."""
+        char_patch = eff_cond.char
+        para_patch = eff_cond.para
+        if not char_patch and not para_patch:
+            return
+        default_char = self._mark_char_for(None, None)
+        default_para, _ = self._para_style_for(IRParaProps(), True, table_style_id)
+        # Collect explicit per-paragraph/per-run overrides from the raw IR cell
+        # when present so an explicit value that happens to equal the default
+        # (e.g. w:b w:val="0") is never overwritten by the band style.
+        ir_paras = (
+            [b for b in p.ir.blocks if b.kind == "paragraph"]
+            if p.ir is not None
+            else []
+        )
+        para_idx = 0
+        new_blocks: list[Block] = []
+        changed = False
+        for blk in p.cell.blocks:
+            if not isinstance(blk, Paragraph):
+                new_blocks.append(blk)
+                continue
+            ir_para = ir_paras[para_idx] if para_idx < len(ir_paras) else None
+            para_idx += 1
+            new_style = blk.style
+            if para_patch:
+                # Per ECMA-376 §17.7.2, paragraph-style spacing/line-height
+                # outranks table-style pPr; only inherit alignment from a
+                # conditional band when neither the paragraph nor its style
+                # explicitly aligned it.
+                band_align = para_patch.get("align")
+                if (
+                    band_align is not None
+                    and new_style.align == default_para.align
+                    and (ir_para is None or ir_para.props.align is None)
+                ):
+                    new_style = replace(new_style, align=band_align)
+            new_runs = blk.runs
+            if char_patch:
+                explicit_bold_false = False
+                explicit_italic_false = False
+                if ir_para is not None:
+                    for inl in ir_para.inlines:
+                        if inl.kind == "run":
+                            if inl.props.bold is False:
+                                explicit_bold_false = True
+                            if inl.props.italic is False:
+                                explicit_italic_false = True
+                updated_runs: list[Run] = []
+                runs_changed = False
+                for r in blk.runs:
+                    char_updates: dict[str, Any] = {}
+                    for k, v in char_patch.items():
+                        if v is None:
+                            continue
+                        if k == "bold" and explicit_bold_false:
+                            continue
+                        if k == "italic" and explicit_italic_false:
+                            continue
+                        cur = getattr(r.style, k, None)
+                        if cur is None or cur == getattr(default_char, k, None):
+                            char_updates[k] = v
+                    if char_updates:
+                        updated_runs.append(replace(r, style=replace(r.style, **char_updates)))
+                        runs_changed = True
+                    else:
+                        updated_runs.append(r)
+                if runs_changed:
+                    new_runs = tuple(updated_runs)
+            if new_style is not blk.style or new_runs is not blk.runs:
+                new_blocks.append(replace(blk, style=new_style, runs=new_runs))
+                changed = True
+            else:
+                new_blocks.append(blk)
+        if changed:
+            object.__setattr__(p.cell, "blocks", tuple(new_blocks))
 
     def _map_table(self, ir: IRTable, media: MediaStore, resolve_link: LinkResolver):
 
@@ -323,6 +409,11 @@ class _TablesMixin(_MapperBase):
             )
             or any(cd.borders is not None for cd in ir_conds.values())
         )
+        band_cond_map: dict[TableCond, TableCondProps] | None = (
+            {k: v for k, v in cond_map.items() if k != "wholeTable"}
+            if cond_map is not None
+            else None
+        )
         row_count = len(ir.rows)
         for row in placed_rows:
             for p in row:
@@ -343,9 +434,13 @@ class _TablesMixin(_MapperBase):
                         row_band_size=band_sizes[0],
                         col_band_size=band_sizes[1],
                     )
-                    shade = effective_cell_props(cond_map, flags).shading
-                    if shade is not None:
-                        cond_shd = shade
+                    eff_cond = effective_cell_props(cond_map, flags)
+                    if eff_cond.shading is not None:
+                        cond_shd = eff_cond.shading
+                    if band_cond_map:
+                        band_eff = effective_cell_props(band_cond_map, flags)
+                        if band_eff.char or band_eff.para:
+                            self._apply_cond_text_props(p, ir.style_id, band_eff)
                     # OOXML's conditional-border priority is FIRST definition
                     # wins (the charter's Medium List 2 proves firstRow beats
                     # firstCol: the header keeps firstRow's bottom single while

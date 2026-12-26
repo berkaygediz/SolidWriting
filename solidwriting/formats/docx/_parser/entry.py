@@ -63,6 +63,8 @@ def _parse_document_children(
     *,
     source: BodyStreamInfo,
     theme: Theme,
+    part_resolver: Callable[[str], str | None] | None = None,
+    diagram_resolver: Callable[[str], str | None] | None = None,
 ) -> IRDocument:
     """Walk body children into an :class:`IRDocument`.
 
@@ -71,7 +73,15 @@ def _parse_document_children(
     tags used for SVG namespace bindings and the ``w:background`` snippet.
     """
     sdts: dict[str, IRSdtProps] = {}
-    ctx = _new_ctx(warnings, field_tokens=False, sdts=sdts, track_fields=True, theme=theme)
+    ctx = _new_ctx(
+        warnings,
+        field_tokens=False,
+        sdts=sdts,
+        track_fields=True,
+        theme=theme,
+        part_resolver=part_resolver,
+        diagram_resolver=diagram_resolver,
+    )
 
     blocks: list[IRBlock] = []
     sect_pr: XmlNode | None = None
@@ -134,7 +144,13 @@ def _parse_document_children(
 
 
 def parse_document_xml(
-    xml_text: str, part_name: str, warnings: WarningSink, *, theme: Theme = EMPTY_THEME,
+    xml_text: str,
+    part_name: str,
+    warnings: WarningSink,
+    *,
+    theme: Theme = EMPTY_THEME,
+    part_resolver: Callable[[str], str | None] | None = None,
+    diagram_resolver: Callable[[str], str | None] | None = None,
 ) -> IRDocument:
     if not has_element(xml_text, "w:body"):
         raise ImportError("MALFORMED_XML", f"{part_name} has no w:document/w:body root.")
@@ -144,6 +160,8 @@ def parse_document_xml(
         warnings,
         source=_document_source_from_text(xml_text),
         theme=theme,
+        part_resolver=part_resolver,
+        diagram_resolver=diagram_resolver,
     )
 
 
@@ -153,6 +171,8 @@ def parse_document_stream(
     warnings: WarningSink,
     *,
     theme: Theme = EMPTY_THEME,
+    part_resolver: Callable[[str], str | None] | None = None,
+    diagram_resolver: Callable[[str], str | None] | None = None,
 ) -> IRDocument:
     """Parse the main part from a fresh UTF-8 byte-chunk stream.
 
@@ -170,6 +190,8 @@ def parse_document_stream(
         warnings,
         source=info,
         theme=theme,
+        part_resolver=part_resolver,
+        diagram_resolver=diagram_resolver,
     )
 
 

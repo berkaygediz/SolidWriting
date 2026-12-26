@@ -612,21 +612,36 @@ def _r2(n: float) -> float:
 _caps_segmenter = GraphemeSegmenter()
 
 
-def _upper_cp(cp: str) -> str:
+def _is_turkic_lang(lang: Any) -> bool:
+    """True when the run language uses Turkic dotted-I case mapping (tr/az)."""
+    for field_name in ("val", "bidi"):
+        val = getattr(lang, field_name, None)
+        if isinstance(val, str) and val:
+            primary = val.strip().lower().replace("_", "-").split("-", 1)[0]
+            if primary in ("tr", "az"):
+                return True
+    return False
+
+
+def _upper_cp(cp: str, *, turkic: bool = False) -> str:
     """Length-preserving uppercase of ONE code point.
 
     occupies the same number of UTF-16 units (keeps offsets 1:1); else the
     original (rare expanding cases like ß→SS, ﬀ ligatures stay as authored).
     """
+    if turkic and cp == "i":
+        return "\u0130"
     up = cp.upper()
     return up if u16_len(up) == u16_len(cp) else cp
 
 
-def _is_small_capped(cp: str) -> bool:
+def _is_small_capped(cp: str, *, turkic: bool = False) -> bool:
     """A lowercase letter small-caps should shrink.
 
     changing its UTF-16 length.
     """
+    if turkic and cp == "i":
+        return True
     up = cp.upper()
     return u16_len(up) == u16_len(cp) and up != cp
 
@@ -654,9 +669,15 @@ def apply_case_transforms(runs: Sequence[Run]) -> tuple[Run, ...]:
         if (not caps and not small_caps) or run.style.equation or run.text == "":
             out.append(run)
             continue
+        turkic = _is_turkic_lang(run.style.lang)
         base_style = replace(run.style, caps=None, small_caps=None)
         if not small_caps:
-            out.append(Run(text="".join(_upper_cp(c) for c in run.text), style=base_style))
+            out.append(
+                Run(
+                    text="".join(_upper_cp(c, turkic=turkic) for c in run.text),
+                    style=base_style,
+                )
+            )
             continue
         reduced_size = _r2(run.style.font_size_px * SMALL_CAPS_SCALE)
         reduced_style = replace(base_style, font_size_px=reduced_size)
@@ -665,12 +686,15 @@ def apply_case_transforms(runs: Sequence[Run]) -> tuple[Run, ...]:
         for seg in _caps_segmenter.segment(run.text):
             # The cluster's BASE code point decides reduction (combining marks ride along).
             base = seg.segment[0]
-            reduced = _is_small_capped(base)
+            reduced = _is_small_capped(base, turkic=turkic)
             if buf_reduced is not None and reduced != buf_reduced:
                 out.append(Run(text=buf, style=reduced_style if buf_reduced else base_style))
                 buf = ""
             buf_reduced = reduced
-            buf += "".join(_upper_cp(c) for c in seg.segment) if reduced else seg.segment
+            if reduced:
+                buf += "".join(_upper_cp(c, turkic=turkic) for c in seg.segment)
+            else:
+                buf += seg.segment
         if buf:
             out.append(Run(text=buf, style=reduced_style if buf_reduced else base_style))
     return tuple(out)

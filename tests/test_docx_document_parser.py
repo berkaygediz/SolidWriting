@@ -719,8 +719,8 @@ def test_run_content_roundtrips_ptab_markers() -> None:
 
     xml = run_content("A\x02B\x03C\tD")
     assert "\x02" not in xml and "\x03" not in xml
-    assert '<w:ptab w:relativeTo="margin" w:alignment="center"/>' in xml
-    assert '<w:ptab w:relativeTo="margin" w:alignment="right"/>' in xml
+    assert '<w:ptab w:relativeTo="margin" w:alignment="center" w:leader="none"/>' in xml
+    assert '<w:ptab w:relativeTo="margin" w:alignment="right" w:leader="none"/>' in xml
     assert "<w:tab/>" in xml
     assert "<w:t>A</w:t>" in xml and "<w:t>B</w:t>" in xml
     assert "<w:t>C</w:t>" in xml and "<w:t>D</w:t>" in xml

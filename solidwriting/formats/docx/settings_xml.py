@@ -30,7 +30,7 @@ _WORD_NS = WML_NS["xmlns:w"]
 _MATH_NS = WML_NS["xmlns:m"]
 _SCHEMA_LIBRARY_NS = "http://schemas.openxmlformats.org/schemaLibrary/2006/main"
 _W15_GUID_RE = re.compile(
-    r"^\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}$"
+    r"^\{?[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}?$"
 )
 _W14_HEX_RE = re.compile(r"^[0-9A-Fa-f]{8}$")
 

@@ -204,11 +204,15 @@ def _apply_h_merge(
 
 
 def _custom_xml_table_children(node: XmlNode, tag: str, ctx: ParseCtx) -> tuple[XmlNode, ...]:
-    """Find direct table rows or cells through custom XML wrappers."""
+    """Find direct table rows or cells through custom XML and SDT wrappers."""
     result: list[XmlNode] = []
     for child in children(node):
         if child.tagName == tag:
             result.append(child)
+        elif child.tagName == "w:sdt":
+            content = el(child, "w:sdtContent")
+            if content is not None:
+                result.extend(_custom_xml_table_children(content, tag, ctx))
         elif child.tagName == "w:customXml":
             ctx.warnings.add(
                 "custom-xml-unwrapped",
