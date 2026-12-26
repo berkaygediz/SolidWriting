@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """
 Markers are PAINT-ONLY: they live in the hanging indent and never affect line
-breaking (matching Word's overlap behavior for very long markers).
+breaking (matching OOXML's overlap behavior for very long markers).
 """
 
 from __future__ import annotations
@@ -51,12 +51,12 @@ class ListLevel:
     marker_style: dict[str, Any] | None = None
     # w:lvlRestart w:val - this level restarts counting after level N.
     restart_after_level: int | None = None
-    # w:isLgl - Word's "legal view": show decimal at this level even when numFmt
+    # w:isLgl - OOXML's "legal view": show decimal at this level even when numFmt
     # is something else (the rest of the level's format still applies).
     legal_view: bool = False
     # w:lvlJc w:val - marker justification ("start" / "center" / "end").
     jc: str | None = None
-    # None retains the editor's own list behavior; imported Word levels
+    # None retains the editor's own list behavior; imported OOXML levels
     # explicitly record the default tab when w:suff is absent.
     suffix: Literal["tab", "space", "nothing"] | None = None
 

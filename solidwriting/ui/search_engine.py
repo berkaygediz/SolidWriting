@@ -87,7 +87,7 @@ class EditorSearch:
         needle = q if match_case else q.lower()
         doc = self._deps.document()
         # Body + cell paragraphs; band stories are excluded (their selection needs
-        # story scope - find lands in the body, like Word's default scope).
+        # story scope - find lands in the body, like OOXML's default scope).
         band_ids = {
             p.id for band in BAND_CONTAINERS for p in band_paragraphs(doc, band)
         }
@@ -124,7 +124,7 @@ class EditorSearch:
         self, q: str, match_case: bool, whole_word: bool
     ) -> None:
         """The opt-in regex mode (the bar's ``.*`` toggle).
-        An invalid pattern behaves like no matches (Word's stance); zero-width
+        An invalid pattern behaves like no matches (OOXML's stance); zero-width
         matches are skipped and ``whole_word`` checks the same character
         neighbourhood the literal walk does. Replacement stays LITERAL."""
         try:

@@ -3,7 +3,7 @@
 """Tracked changes (``w:ins`` / ``w:del``) round-trip through the package.
 
 The module under test closes the last of the three review-related data-loss gaps - before it,
-opening a reviewed Word file and saving it silently ACCEPTED every insertion and threw away
+opening a reviewed OOXML file and saving it silently ACCEPTED every insertion and threw away
 every deletion. It also carries MOVE tracking (``w:moveFrom``/``w:moveTo``), the same two
 shapes reused under their own element names: a moved-in span brackets its text like an
 insertion, a moved-out span keeps its text off the document like a deletion. Format revisions
@@ -135,7 +135,7 @@ def test_a_tracked_deletion_keeps_its_text_out_of_the_document_but_on_the_record
 
 
 def test_an_insertion_wrapping_whole_paragraphs_is_not_dropped_on_import() -> None:
-    # Word marks a newly typed paragraph by wrapping it in w:ins at BODY level.
+    # OOXML marks a newly typed paragraph by wrapping it in w:ins at BODY level.
     # The wrapper would fall through to "everything else is ignored", so an
     # entirely inserted paragraph vanished the moment the file was opened.
     body = (
@@ -330,7 +330,7 @@ def test_round_trips_a_reviewed_document_end_to_end() -> None:
 def test_a_bookmark_inside_an_insertion_nests_correctly() -> None:
     # The insertion brackets the bookmark, so the export must close the
     # bookmark FIRST and the insertion after it - the other order would emit
-    # an end tag with nothing open and Word would refuse the file.
+    # an end tag with nothing open and OOXML would refuse the file.
     body = (
         "<w:p><w:r><w:t>ab</w:t></w:r>"
         '<w:ins w:id="5" w:author="A">'
@@ -415,7 +415,7 @@ def test_export_restores_a_move_out_as_plain_run_text_not_del_text() -> None:
     # The mirror of the deletion export: same self-contained point, but the
     # element is w:moveFrom and its payload stays w:t because the runs are
     # still CT_R - spelling it w:delText would put the wrong element in a
-    # move-from that Word never accepted it in.
+    # move-from that OOXML never accepted it in.
     p = para("keep here")
     out = write_docx(
         doc(
@@ -777,7 +777,7 @@ def test_a_section_without_a_revision_leaves_the_field_unset() -> None:
 # nothing here to decode that a file ever stated.
 #
 # It needs a real numbering.xml: without a definition for the numId the whole
-# list reference is dropped, revision included (the same warning Word-adjacent
+# list reference is dropped, revision included (the same warning OOXML-adjacent
 # producers would earn).
 
 _NUMBERING = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -866,7 +866,7 @@ def test_a_list_without_a_revision_leaves_the_field_unset() -> None:
 # ---------------------------------------------------------------------------
 # Move-range markers (w:moveFromRangeStart/End, w:moveToRangeStart/End)
 #
-# Word brackets a tracked move with TWO extra empty markers, siblings of the
+# OOXML brackets a tracked move with TWO extra empty markers, siblings of the
 # move element, paired on their own w:id. They are how an accept/reject tells
 # WHICH move a paragraph belonged to; before this round they fell through to
 # the ignored branch, so the range was gone by the time the file was saved.

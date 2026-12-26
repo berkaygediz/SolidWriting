@@ -54,7 +54,7 @@ class FileTabMixin:
                 lambda: self._note_unavailable("online", "share link"),
             )
         # Save (user request): the "Export" group folded into the two
-        # Word-standard save flows - Save writes in place (or opens the save
+        # standard save flows - Save writes in place (or opens the save
         # dialog with no target), Save As always opens the dialog, whose type
         # filter picks the format. "Export" as a separate concept is gone.
         self.group(panel, "Save")

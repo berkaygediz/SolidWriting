@@ -212,7 +212,7 @@ def _place_of(item: QListWidgetItem) -> tuple[str, Any]:
 
 
 def _place_items(w: QListWidget, places: Any) -> None:
-    """Fill the place list the way Word's / does: the top of the
+    """Fill the place list the way OOXML's / does: the top of the
     document first, then the headings (indented by level) and the bookmarks
     under their own labels."""
     top = QListWidgetItem("Top of the Document")

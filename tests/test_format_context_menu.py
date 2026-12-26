@@ -711,7 +711,7 @@ def test_the_autofit_rows_tick_the_current_width_mode(build: Any) -> None:
 
     editor = _table_editor(build)
     table = next(b for b in editor.runtime.doc.blocks if getattr(b, "kind", "") == "table")
-    # A freshly inserted table is Word's default: fixed column widths.
+    # A freshly inserted table is OOXML's default: fixed column widths.
     assert (table.width_mode or "fixed") == "fixed"
 
     entries = context_menu_entries(editor)
@@ -816,7 +816,7 @@ def test_the_table_properties_row_opens_the_dialog(
 def test_the_split_cells_row_opens_the_dialog_and_splits_with_its_numbers(
     build: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """G2: the row not dispatches the fixed 2x1 split - it opens Word's
+    """G2: the row not dispatches the fixed 2x1 split - it opens OOXML's
     own Split Cells dialog (the same opener the Table tab's button uses), and
     only the dialog's OK hands its numbers to ``split_cells_cmd``. The dialog
     is never really shown here (the header's no-modal rule) - the opener is
@@ -842,7 +842,7 @@ def test_the_split_cells_row_opens_the_dialog_and_splits_with_its_numbers(
     opts = cap["opts"]
     assert opts.title == "Split Cells"
     assert opts.theme == editor.theme_name
-    # Word's own dialog defaults: 2 columns x 1 row.
+    # OOXML's own dialog defaults: 2 columns x 1 row.
     assert (opts.initial_columns, opts.initial_rows) == (2, 1)
     # Opening changed nothing - the split is the OK's job.
     assert len(table().rows) == 2 and len(table().rows[0].cells) == 2
@@ -853,7 +853,7 @@ def test_the_split_cells_row_opens_the_dialog_and_splits_with_its_numbers(
 
 
 def test_the_delete_cells_row_shifts_from_the_carets_own_cell(build: Any) -> None:
-    """G4: "Delete Cells" runs the command's default radio - Word's "Shift
+    """G4: "Delete Cells" runs the command's default radio - OOXML's "Shift
     cells left" - straight from the caret's pick: the neighbour slides into
     the gap, a fresh blank cell takes the tail, and the grid keeps its size."""
     editor = _table_editor(build, rows=2, cols=2)

@@ -1882,7 +1882,7 @@ class RibbonController(
         on_clear: Callable[[], None] | None = None,
         active: Callable[[CurrentFormat], bool] | None = None,
     ) -> None:
-        """Word's split colour button: full-height face with inset live colour bar
+        """OOXML's split colour button: full-height face with inset live colour bar
         and a matched-height caret button so highlight and text colour stay flush
         with neighbouring Font buttons on both desktop and mobile."""
         state = {"last": initial}

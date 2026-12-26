@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Legacy Word binary (``.doc``) import: dispatch and structural decoding.
+"""Legacy OOXML binary (``.doc``) import: dispatch and structural decoding.
 
 The dispatch layer needs no sample files: the compound-file signature is sniffed before
 ``open_archive``, a non-Word OLE container surfaces as ``UNSUPPORTED_DOC``, and the docx paths
@@ -35,7 +35,7 @@ def _err_code(fn: Callable[[], object]) -> str:
 def test_non_word_compound_file_reports_unsupported_doc():
     """OLE magic but no readable FIB -> UNSUPPORTED_DOC, never ENCRYPTED."""
     # Right signature, corrupt body: the header's sector-size field is 0, so
-    # the container reader rejects it long before any Word-format parsing.
+    # the container reader rejects it long before any OOXML-format parsing.
     blob = _OLE + bytes(600)
     assert _err_code(lambda: run_import(blob)) == "UNSUPPORTED_DOC"
 

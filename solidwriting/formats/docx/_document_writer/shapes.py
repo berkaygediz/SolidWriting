@@ -345,7 +345,7 @@ def shape_paragraph_xml(shape: ShapeBlock, ctx: PartCtx) -> str:
             + graphic,
         ),
     )
-    # Pin zero paragraph spacing + single line (like the image path) so Word lays
+    # Pin zero paragraph spacing + single line (like the image path) so OOXML lays
     # the shape flush.
     spacing = el("w:spacing", {"w:before": 0, "w:after": 0, "w:line": 240, "w:lineRule": "auto"})
     return el(

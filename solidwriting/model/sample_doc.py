@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""It exercises nearly the full Word feature surface (TOC, fields, content controls
+"""It exercises nearly the full OOXML feature surface (TOC, fields, content controls
 complex/merged + cross-page tables, images, lists, footnotes, bookmarks, hidden text,
 headers/footers, shapes, equations) so a first-time visitor sees how much the editor
 supports. Built as plain model data - the same ``Document`` the editor/exporter/collab
@@ -829,7 +829,7 @@ def table_defaults_table() -> TableBlock:
             TableRow(cells=(c("Shading fill"), c("w:shd"))),
             TableRow(cells=(c("Cell margins / padding"), c("w:tblCellMar"))),
             # A cell that explicitly CLEARS the table default shading -
-            # Word's "No Color". It stays unshaded (white) among its shaded siblings and
+            # OOXML's "No Color". It stays unshaded (white) among its shaded siblings and
             # re-emits <w:shd w:val="clear" w:fill="auto"/> so the clear round-trips.
             TableRow(
                 cells=(
@@ -889,7 +889,7 @@ def sample_doc() -> Document:
             [
                 run(
                     "Footnotes lay out at the bottom of their page, with a separator rule "
-                    "- just like Word.",
+                    "- just like OOXML.",
                     {"font_size_px": 12.0},
                 )
             ],
@@ -902,7 +902,7 @@ def sample_doc() -> Document:
             [
                 run(
                     "Endnotes collect at the very end of the document, under their own "
-                    "separator rule - Word's “end of document” placement.",
+                    "separator rule - OOXML's “end of document” placement.",
                     {"font_size_px": 12.0},
                 )
             ],
@@ -1140,7 +1140,7 @@ def sample_doc() -> Document:
                     "a blue double",
                     {"underline": True, "underline_style": "double", "underline_color": "#1a73e8"},
                 ),
-                run(" - each round-trips through Word's w:u (style + color)."),
+                run(" - each round-trips through OOXML's w:u (style + color)."),
             ]
         ),
         # Minor run typography & effects (w:rPr extras): dstrike, position, w:w scaling,
@@ -1177,7 +1177,7 @@ def sample_doc() -> Document:
                 run("French-tagged", {"lang": RunLang(val="fr-FR")}),
                 run(" run (w:lang), and "),
                 run("fitText", {"fit_text_px": 60.0}),
-                run(" - all round-trip through Word's w:rPr."),
+                run(" - all round-trip through OOXML's w:rPr."),
             ]
         ),
         # Case transforms (w:caps / w:smallCaps): the model text stays as typed; only the
@@ -1802,7 +1802,7 @@ def sample_doc() -> Document:
         para(
             [
                 run(
-                    "A whole paragraph can carry a border box and a background fill - Word's "
+                    "A whole paragraph can carry a border box and a background fill - OOXML's "
                     "w:pBdr and paragraph-level w:shd. The box hugs the paragraph between "
                     "its indents and round-trips to .docx and PDF."
                 )
@@ -1838,7 +1838,7 @@ def sample_doc() -> Document:
         ),
         # Explicit "No Color" over a shaded named style. The "Callout" style
         # carries a green fill; the first paragraph inherits it, the second CLEARS it with
-        # Word's "Shading → No Color" (w:shd w:val="clear" w:fill="auto") so the fill can't
+        # OOXML's "Shading → No Color" (w:shd w:val="clear" w:fill="auto") so the fill can't
         # silently return on the next save.
         para(
             [
@@ -1864,7 +1864,7 @@ def sample_doc() -> Document:
                 run(
                     "Contextual spacing - each verse line below carries 12px after-spacing, "
                     "yet w:contextualSpacing collapses the gaps between adjacent same-style "
-                    "paragraphs (Word's list-style default); only the run's outer edges keep "
+                    "paragraphs (OOXML's list-style default); only the run's outer edges keep "
                     "their space:"
                 )
             ],
@@ -1877,16 +1877,16 @@ def sample_doc() -> Document:
             {"contextual_spacing": True, "space_after_px": 12.0},
         ),
         para(
-            [run("the way Word's list paragraphs do.")],
+            [run("the way OOXML's list paragraphs do.")],
             {"contextual_spacing": True, "space_after_px": 12.0},
         ),
-        # Automatic paragraph spacing: Word's w:beforeAutospacing/afterAutospacing
+        # Automatic paragraph spacing: OOXML's w:beforeAutospacing/afterAutospacing
         # attributes round-trip. The spacing is baked to an approximate auto value,
         # so a web-sourced doc's paragraphs don't collapse together.
         para(
             [
                 run(
-                    "This paragraph uses Word's automatic before/after spacing "
+                    "This paragraph uses OOXML's automatic before/after spacing "
                     "(w:beforeAutospacing / w:afterAutospacing) rather than an explicit "
                     "value - common in documents converted from HTML."
                 )
@@ -1946,7 +1946,7 @@ def sample_doc() -> Document:
         heading("Miscellaneous OOXML - symbols, image crop & tab stops", 1),
         para(
             [
-                run("Symbol-font glyphs (Word's "),
+                run("Symbol-font glyphs (OOXML's "),
                 run("w:sym", {"font_family": "Consolas, monospace", "font_size_px": 13.0}),
                 run(
                     ") carry their font and code point, so they survive a round-trip instead "
@@ -1993,7 +1993,7 @@ def sample_doc() -> Document:
             [
                 run(
                     "These run-level details survive a full .docx round-trip (import → edit "
-                    "→ export), matching what Word stores on every run."
+                    "→ export), matching what OOXML stores on every run."
                 )
             ],
             {"space_after_px": 8.0},
@@ -2062,7 +2062,7 @@ def sample_doc() -> Document:
         para(
             [
                 run(
-                    "East-Asian and right-to-left scripts lay out the way Word does - "
+                    "East-Asian and right-to-left scripts lay out the way OOXML does - "
                     "measured on canvas, with Unicode line-breaking and the bidirectional "
                     "algorithm (UAX #9), rather than an HTML editing surface."
                 )
@@ -2210,7 +2210,7 @@ def sample_doc() -> Document:
                 run(
                     "وفقرة عربية مضبوطة (justify) تمتد على عدة أسطر: تُوزَّع المسافات بين "
                     "الكلمات حتى يمتلئ كل سطر من الحافة إلى الحافة، مع إعادة الترتيب البصري "
-                    "للكلمات والأرقام - تمامًا كما يفعل Word مع النص ثنائي الاتجاه. " * 3
+                    "للكلمات والأرقام - تمامًا كما يفعل OOXML مع النص ثنائي الاتجاه. " * 3
                 )
             ],
             {"direction": "rtl", "align": "justify", "space_before_px": 6.0},
@@ -2231,7 +2231,7 @@ def sample_doc() -> Document:
                 run(" as "),
                 run("OMML", {"bold": True}),
                 run(
-                    ", the math format Word itself uses. They typeset with the STIX Two Math "
+                    ", the math format OOXML itself uses. They typeset with the STIX Two Math "
                     "font (real math glyphs, growing delimiters and big operators), and you "
                     "can author them by typing "
                 ),
@@ -2336,7 +2336,7 @@ def sample_doc() -> Document:
             [
                 run("Line spacing is usually a "),
                 run("multiplier", {"bold": True}),
-                run(" of the font size (single, 1.5×, double). Word also supports "),
+                run(" of the font size (single, 1.5×, double). OOXML also supports "),
                 run("fixed", {"bold": True}),
                 run(" point spacing via "),
                 run("w:lineRule", {"font_family": "Consolas, monospace", "font_size_px": 14.0}),
@@ -2358,7 +2358,7 @@ def sample_doc() -> Document:
             [
                 run(
                     "This paragraph uses EXACT 28px line spacing - every line box is exactly "
-                    "28px tall regardless of the text. Word stores it as w:spacing "
+                    "28px tall regardless of the text. OOXML stores it as w:spacing "
                     'w:line="420" w:lineRule="exact". Notice the lines sit tight at a '
                     "constant pitch even though this run is long enough to wrap across "
                     "several lines on the page."
@@ -2374,7 +2374,7 @@ def sample_doc() -> Document:
                 ),
                 run("like this 30px word", {"font_size_px": 30.0}),
                 run(
-                    ", grows to fit it. Word stores it as w:spacing "
+                    ", grows to fit it. OOXML stores it as w:spacing "
                     'w:line="360" w:lineRule="atLeast".'
                 ),
             ],
@@ -2387,7 +2387,7 @@ def sample_doc() -> Document:
         para(
             [
                 run(
-                    "Word sections can force their first page onto an odd or even page "
+                    "OOXML sections can force their first page onto an odd or even page "
                     "number, and print a number beside every line in the margin. The section "
                     "that follows demonstrates both: it starts on an odd page (a blank "
                     "filler page is inserted when the running page count is even) and "
@@ -2404,7 +2404,7 @@ def sample_doc() -> Document:
             [
                 run(
                     "Every line below carries a small margin line number. Counting restarts "
-                    "on each new page (Word's default), and the numbers round-trip to .docx "
+                    "on each new page (OOXML's default), and the numbers round-trip to .docx "
                     "and PDF. This justified, multi-line paragraph makes the per-line "
                     "numbering easy to see: " + LOREM * 6
                 )
@@ -2475,7 +2475,7 @@ def sample_doc() -> Document:
         para(
             [
                 run(
-                    "a canvas-rendered, page-accurate Word editor - feature showcase",
+                    "a canvas-rendered, page-accurate OOXML editor - feature showcase",
                     {"italic": True, "color": "#5f6368"},
                 )
             ],

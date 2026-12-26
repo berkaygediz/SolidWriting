@@ -3,7 +3,7 @@
 """Text direction, for a CELL (``w:tcPr/w:textDirection``) and for a SECTION
 (``w:sectPr/w:textDirection``, ECMA-376 Part 1 §17.6.20).
 
-Word's default text direction is horizontal and is written as NOTHING at all; the five
+OOXML's default text direction is horizontal and is written as NOTHING at all; the five
 vertical spellings are the ones a file normally carries. That default is a trap for
 round-tripping: a file may state ``<w:textDirection w:val="lrTb"/>`` OUTRIGHT, which is not
 the same document as one that leaves the element out - it opted out of a right-to-left layout

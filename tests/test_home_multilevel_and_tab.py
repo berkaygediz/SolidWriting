@@ -174,7 +174,7 @@ def test_shift_tab_in_the_first_cell_stays_put_and_tab_in_the_last_adds_a_row(
     build: Any,
 ) -> None:
     """The two edges of the same walk: Shift+Tab in the very first cell stays
-    put (Word), and Tab in the very last cell appends a row below and lands in
+    put (OOXML), and Tab in the very last cell appends a row below and lands in
     the cell it just created.
     """
     editor = build(doc=_table_document())
@@ -193,7 +193,7 @@ def test_shift_tab_in_the_first_cell_stays_put_and_tab_in_the_last_adds_a_row(
     table_after = editor.runtime.doc.blocks[1]
     assert isinstance(table_after, TableBlock)
     assert len(table_after.rows) == rows_before + 1, "Tab in the last cell added no row"
-    # Word keeps the caret in the COLUMN it came from, in the row it just made.
+    # OOXML keeps the caret in the COLUMN it came from, in the row it just made.
     new_row = table_after.rows[-1]
     caret_block = new_row.cells[1].blocks[0].id
     assert _selection(editor) == ((caret_block, 0), (caret_block, 0)), (

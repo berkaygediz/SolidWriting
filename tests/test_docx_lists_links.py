@@ -148,7 +148,7 @@ def test_numbers_a_list_item_only_once_when_it_contains_soft_breaks() -> None:
     r"""
     "numbers a list item only once when it contains soft breaks"
     """
-    # Word: a Shift+Enter inside a list item is the SAME item - one number, the
+    # OOXML: a Shift+Enter inside a list item is the SAME item - one number, the
     # wrapped line carries no marker. The inline break stays within its one
     # numbered paragraph.
     body = (

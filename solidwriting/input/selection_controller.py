@@ -328,7 +328,7 @@ class SelectionControllerDeps:
     # commit clamps with - the preview guide must not promise a width the
     # drop would then cut back. ``None`` = bare grip floor (headless fixture).
     table_col_mins: Callable[[str], tuple[float, ...]] | None = None
-    # Table move handle (Word's top-left corner icon): paints the live
+    # Table move handle (OOXML's top-left corner icon): paints the live
     # handle while the pointer rests on the corner and while it is dragged
     # (``None`` clears it - the host resets the cursor with it), then fires on
     # release with the table, the page it was dropped on and the pointer's
@@ -542,7 +542,7 @@ def _round_half_up(x: float) -> int:
     return math.floor(x + 0.5)
 
 
-#: A resize may not shrink a column below this (a grip-sized minimum Word also
+#: A resize may not shrink a column below this (a grip-sized minimum OOXML also
 #: honours), nor a row to nothing.
 _RESIZE_MIN_PX: float = 12.0
 
@@ -556,7 +556,7 @@ def clamp_outer_grid_width(
 ) -> float:
     """A table's new grid width when its RIGHT border is dragged to page-x ``x``.
 
-    Word's two limits, in order. The preview (``on_mouse_move``) and the commit
+    OOXML's two limits, in order. The preview (``on_mouse_move``) and the commit
     (``EditorApp._end_column_drag``) both run this function, so the guide can never land where
     the drop then refuses to go:
     """
@@ -581,7 +581,7 @@ def clamp_corner_grid_width(
     page_limit: float,
     col_mins: Sequence[float] | None = None,
 ) -> float:
-    """A corner drag's new grid width: ``clamp_outer_grid_width`` plus Word's
+    """A corner drag's new grid width: ``clamp_outer_grid_width`` plus OOXML's
     content floor (the summed longest-word + padding span, the same
     ``table_col_mins`` the interior grip clamps with).
 
@@ -632,7 +632,7 @@ def corner_drag_geometry(
     """The table a bottom-corner drag would commit - ONE function the live ghost preview and the
     release commit both run.
 
-    Word's corner semantics: the ``"end"`` (bottom-right) corner drags the grid's right
+    OOXML's corner semantics: the ``"end"`` (bottom-right) corner drags the grid's right
     border, so width AND height follow the pointer; the ``"start"`` (bottom-left) corner
     resizes HEIGHT ONLY - the grid is anchored at the table's left edge, so widening from
     there would move the left edge/indent, which stays out of scope. The width goes through
@@ -984,7 +984,7 @@ class SelectionController:
         if pt is None:
             return
 
-        # ---- modifier routing (Word semantics) ---------------------------
+        # ---- modifier routing (OOXML semantics) ---------------------------
         # Ctrl+click on a hyperlink opens it; on a TOC entry it jumps.
         if ev.ctrl_key or ev.meta_key:
             href = link_at(deps.get_tree(), pt.page_index, pt.x, pt.y, self._scope())
@@ -1080,7 +1080,7 @@ class SelectionController:
                             last_y=pt.y,
                         )
                         return
-                    # The table's corner handle: Word's four-way-arrow
+                    # The table's corner handle: OOXML's four-way-arrow
                     # icon, grabbed to move the whole block. Probed AFTER the
                     # grips - a corner and a border share no pixel (the left
                     # border carries no column grip), so the old owners keep
@@ -1243,7 +1243,7 @@ class SelectionController:
                 return
         elif margin is not None and (ev.detail >= 2 or band is not None):
             if ev.detail < 2:
-                return  # a single click in a band that EXISTS does nothing (Word);
+                return  # a single click in a band that EXISTS does nothing (OOXML);
                 # an empty margin never enters this branch, so one click there
                 # still falls through to the body caret below.
             # The zone may hold no band yet: seed it first so the caret the
@@ -1319,7 +1319,7 @@ class SelectionController:
         self._auto_scroll_frame = self._deps.schedule_frame(self._auto_scroll_tick)
 
     def _page_sides(self, page_index: int) -> tuple[float, float]:
-        """``(width, height)`` of the page a grip drag is running on - the Word
+        """``(width, height)`` of the page a grip drag is running on - the OOXML
         limit that stops a resize at the PAPER edge (bleeding into the margin
         stays legal, see ``clamp_outer_grid_width``). Per-page truth lives on
         the Page (sections can change the size mid-document); the tree-level
@@ -1433,7 +1433,7 @@ class SelectionController:
                 page_width, page_height = self._page_sides(bd.page_index)
                 if isinstance(hit, ColumnBoundaryHit):
                     # Follow the pointer, clamped so both columns keep a usable
-                    # width (Word refuses to collapse a column to nothing) and
+                    # width (OOXML refuses to collapse a column to nothing) and
                     # the border never leaves the PAGE (a table may bleed into
                     # the margin, never past the paper edge).
                     raw = hit.x + (pt.x - bd.start_x)
@@ -1774,7 +1774,7 @@ class SelectionController:
             if in_body and col_hit is None and row_hit is None and pt is not None
             else None
         )
-        # The move handle's VISIBILITY is the whole table: Word keeps the icon
+        # The move handle's VISIBILITY is the whole table: OOXML keeps the icon
         # findable while the pointer rests anywhere over the block (the
         # affordance), so a user sees the thing to grab instead of hunting the
         # one pixel it lives on. The PRESS stays corner-quad-only (on_mouse_down
@@ -1872,7 +1872,7 @@ class SelectionController:
                 "nesw-resize" if corner_hit.corner == "start" else "nwse-resize"
             )
         elif mv_hit is not None:
-            container.set_cursor("move")  # the corner icon: Word's move pointer
+            container.set_cursor("move")  # the corner icon: OOXML's move pointer
         elif href or over_toc:
             container.set_cursor("pointer")
         else:
@@ -1954,7 +1954,7 @@ class SelectionController:
         if key in ("ArrowLeft", "ArrowRight"):
             dir_: Literal[-1, 1] = -1 if key == "ArrowLeft" else 1
             # A plain arrow on a non-collapsed selection collapses to its edge
-            # without moving (Word/native); otherwise step from focus.
+            # without moving (OOXML/native); otherwise step from focus.
             if not ev.shift_key and not sel.is_collapsed and not ctrl:
                 # Visual edge: in an RTL paragraph "min" (logical) is the right edge.
                 focus_block = self._block_at(sel.focus.block_id)

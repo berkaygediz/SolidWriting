@@ -556,7 +556,7 @@ def _bulk_delete_bookmarks(
 def _covered_note_refs(doc: Document, ops: Sequence[Op]) -> list[NoteAt]:
     """Notes whose marker runs a range delete is about to remove.
 
-    Word treats the superscript mark as the note's existence, so a drag that
+    OOXML treats the superscript mark as the note's existence, so a drag that
     swallows a marker must take the note with it. Markers are single runs; a
     ``DeleteRangeOp`` covers one when the run sits entirely inside its span
     and a ``RemoveBlockOp`` covers every marker of the dropped paragraph.
@@ -702,7 +702,7 @@ def with_selection_deleted(state: EditorState) -> _SelectionDeleted | None:
                 if b.kind == "paragraph":
                     at = DocPosition(block_id=b.id, offset=0)
                     break
-    # Word: deleting the MARK deletes the note. The range ops above drop the
+    # OOXML: deleting the MARK deletes the note. The range ops above drop the
     # marker text; the cleanup drops the note bodies and renumbers survivors,
     # so a drag-delete cannot orphan a footnote/endnote registry entry.
     notes = (
@@ -967,7 +967,7 @@ def _splice_block_fragment(
     paragraph splice), a non-empty tail merges into the last pasted paragraph; the pasted
     blocks in between are inserted verbatim with fresh ids. A paragraph at the very end of the
     body is appended when the fragment ends with a non-paragraph, so the document still
-    satisfies Word's trailing-paragraph rule.
+    satisfies OOXML's trailing-paragraph rule.
     """
     loc = container_of(doc, at.block_id)
     if loc is None:
@@ -1043,7 +1043,7 @@ def _splice_block_fragment(
 
     last_block = loc.index + 1 == len(blocks)
     if loc.where == "body" and last_block and not isinstance(pieces[-1], Paragraph):
-        # Word always keeps a final paragraph after a table/shape/image.
+        # OOXML always keeps a final paragraph after a table/shape/image.
         pieces.append(
             Paragraph(
                 id=fresh_block_id() if caret_id_used else current.id,
@@ -1192,7 +1192,7 @@ def delete_backward() -> Command:
         offset = sel.focus.offset
         if offset > 0:
             start = prev_grapheme(text_of_block(state.doc, block_id), offset)
-            # Word: deleting the MARK deletes the note. An exact marker grapheme
+            # OOXML: deleting the MARK deletes the note. An exact marker grapheme
             # routes through delete_note_cmd (drop + renumber + registry in one
             # transaction) instead of leaving an orphaned note body behind.
             marker = _marker_covered(state.doc, block_id, start, offset)
@@ -1274,7 +1274,7 @@ def delete_backward() -> Command:
                 )
             # first paragraph of a cell/text box: the boundary stops backspace
             return None
-        # Word's ladder: list level/membership goes first...
+        # OOXML's ladder: list level/membership goes first...
         ladder = list_backspace_ladder(state)
         if ladder is not None:
             return ladder
@@ -1394,7 +1394,7 @@ def delete_forward() -> Command:
         # UTF-16: compare the caret offset against the block's UTF-16 length.
         if offset < u16_len(text):
             end = next_grapheme(text, offset)
-            # Word: deleting the MARK deletes the note (same routing as backspace).
+            # OOXML: deleting the MARK deletes the note (same routing as backspace).
             marker = _marker_covered(state.doc, block_id, offset, end)
             if marker is not None:
                 noted = delete_note_cmd(marker.kind, marker.id)(state)
@@ -1521,7 +1521,7 @@ def split_paragraph() -> Command:
                 at_index, split_block = found
             else:
                 split_block = block_by_id(state.doc, base.at.block_id)
-        # Enter on an EMPTY list paragraph exits the list instead of splitting (Word).
+        # Enter on an EMPTY list paragraph exits the list instead of splitting (OOXML).
         if len(base.ops) == 0:
             if (
                 split_block is not None
@@ -1534,7 +1534,7 @@ def split_paragraph() -> Command:
                     "command",
                 )
         # Works everywhere: body, band stories, AND table cells (the op splices
-        # within the cell's paragraph list) - multi-paragraph cells, like Word.
+        # within the cell's paragraph list) - multi-paragraph cells, like OOXML.
         # List membership is inherited by the split (style is cloned). A block-level
         # content control wrapping this paragraph is inherited too, so Enter inside a
         # block-level SDT keeps the new paragraph in the control (carry its sdt_path).
@@ -1562,7 +1562,7 @@ def split_paragraph() -> Command:
 def selected_top_level_paragraphs(state: EditorState) -> tuple[Paragraph, ...]:
     """
     Paragraphs covered by the selection that can take a list: top-level body
-    paragraphs and body table-cell paragraphs (Word numbers a list straight
+    paragraphs and body table-cell paragraphs (OOXML numbers a list straight
     through cells in reading order). Bands and footnotes are excluded.
     """
     out: list[Paragraph] = []
@@ -1772,7 +1772,7 @@ def change_list_level(delta: Literal[1, -1]) -> Command:
 def list_backspace_ladder(state: EditorState) -> Transaction | None:
     """
     Backspace at the start of a list paragraph: demote, then leave the list -
-    Word's ladder, ahead of page-break removal and paragraph merging.
+    OOXML's ladder, ahead of page-break removal and paragraph merging.
     """
     sel = state.selection
     if sel is None or not sel.is_collapsed or sel.focus.offset != 0:
@@ -2231,7 +2231,7 @@ def page_setup_at(state: EditorState) -> SectionGeometry:
 
 def default_style_paragraphs(doc: Document) -> tuple[Paragraph, ...]:
     """
-    Paragraphs on the document's default style chain - the target of Word's
+    Paragraphs on the document's default style chain - the target of OOXML's
     Design > Paragraph Spacing gallery. Everything styled (Heading 1, Title,
     Quote, Code, ...) keeps its own spacing: the gallery never flattens a
     heading either.
@@ -2410,8 +2410,8 @@ def set_band_variant_enabled(
     kind: Literal["first", "even"], enabled: bool
 ) -> Command:
     """
-    Word's "Different first page" / "Different odd & even pages" checkboxes:
-    enabling seeds EMPTY first/even bands (Word starts them blank); disabling
+    OOXML's "Different first page" / "Different odd & even pages" checkboxes:
+    enabling seeds EMPTY first/even bands (OOXML starts them blank); disabling
     removes them so pages fall back to the default header/footer. Acts on
     ``doc.section`` (the band store story editing targets).
     """
@@ -2477,7 +2477,7 @@ def ensure_band_paragraph_cmd(band: BandContainer) -> Command:
     Returns None when the band already carries content - an edit is not a
     seed - which is what keeps a second click on the same button a no-op.
     Seeding mirrors :func:`set_band_variant_enabled`'s look (12px grey, the
-    footer centred) so a Word user sees the same blank band either way.
+    footer centred) so a OOXML user sees the same blank band either way.
     """
 
     def command(state: EditorState) -> Transaction | None:
@@ -2516,7 +2516,7 @@ def ensure_band_paragraph_cmd(band: BandContainer) -> Command:
 def remove_band_if_empty_cmd(band: BandContainer) -> Command:
     """Take a header/footer band away when it is still just one empty paragraph.
     A band seeded by a double-click and never typed in must not litter the
-    document: that is what Word's own close does, and models it as
+    document: that is what OOXML's own close does, and models it as
     closing an empty band -> ``new_empty_headers`` -> ``strip_headers``, which keeps only parts
     the session
     itself created and still reads as one blank paragraph. The caller does
@@ -2565,7 +2565,7 @@ def toc_options_from_existing(doc: Document) -> TocOptions:
     blocks = toc_entry_blocks(doc)
 
     # Title: reuse the existing generated title, or suppress it entirely when the
-    # TOC has none (the common imported case - Word's title is a separate heading
+    # TOC has none (the common imported case - OOXML's title is a separate heading
     # we don't touch). Without this, the default "Table of Contents" gets injected.
     title_para = next(
         (
@@ -2590,11 +2590,11 @@ def toc_options_from_existing(doc: Document) -> TocOptions:
     # Strip the run's stale in-document `link` (each entry links to its OWN heading
     # via the TOC entry's target id; a copied "#anchor" would point every entry at one) - and,
     # when the sample WAS a link, its underline + link color AND its "Hyperlink"
-    # character-style reference too: those come from the internal `\l` hyperlink Word
+    # character-style reference too: those come from the internal `\l` hyperlink OOXML
     # applies to TOC entries (imported as w:rStyle "Hyperlink", which sets both direct
     # formatting and a character style id), not an intentional look. Keeping them made a
     # regenerated TOC read as underlined blue links, and a retained character style id
-    # would re-emit `w:rStyle` on export so Word reapplies the underline on reopen.
+    # would re-emit `w:rStyle` on export so OOXML reapplies the underline on reopen.
     # Dropping all
     # three matches a freshly-generated TOC.
     levels: dict[int, TocLevelStyle] = {}
@@ -2620,7 +2620,7 @@ def toc_options_from_existing(doc: Document) -> TocOptions:
 
 def insert_toc_cmd(opts: TocOptions | None = None) -> Command:
     """
-    Insert a TOC at the caret, or REGENERATE the existing one (Word's F9). When
+    Insert a TOC at the caret, or REGENERATE the existing one (OOXML's F9). When
     regenerating WITHOUT an explicit look, the existing TOC's title presence and
     per-level styling are preserved - so the ribbon's insert/update button no
     longer clobbers an imported TOC with the editor defaults. An explicit
@@ -2665,7 +2665,7 @@ def insert_toc_cmd(opts: TocOptions | None = None) -> Command:
 
 def update_toc_field_cmd() -> Command:
     """
-    Refresh an existing TOC in place (Word's F9): re-list headings + recompute
+    Refresh an existing TOC in place (OOXML's F9): re-list headings + recompute
     page numbers while PRESERVING the current TOC's title presence and styling.
     Distinct from insert_toc_cmd, which (re)builds with the caller's/default look.
     """
@@ -2758,7 +2758,7 @@ def replace_field_result_cmd(field_id: str, blocks: Sequence[Block]) -> Command:
     return command
 
 
-# Placeholder text is gray and replaced WHOLE on first input (Word).
+# Placeholder text is gray and replaced WHOLE on first input (OOXML).
 
 
 @dataclass(slots=True)
@@ -3326,7 +3326,7 @@ def edit_field_cmd(
 
 def update_field_cmd(field_id: str, resolvers: CrossRefResolvers | None = None) -> Command:
     """
-    Recompute an existing field's result (Word's F9): DATE/TIME refresh to now,
+    Recompute an existing field's result (OOXML's F9): DATE/TIME refresh to now,
     IF re-evaluates, REF/PAGEREF re-resolve their bookmark. PAGE/NUMPAGES are
     layout-resolved per page, so they're a no-op.
     """
@@ -4074,7 +4074,7 @@ def insert_footnote_cmd() -> Command:
             ),
         )
         ops.append(SetFootnoteOp(note_id=note_id, paras=(note_para,)))
-        # Word drops the caret into the new note for immediate typing.
+        # OOXML drops the caret into the new note for immediate typing.
         return tr(ops, caret(note_para.id, 0), "command")
 
     return command
@@ -4174,7 +4174,7 @@ def insert_endnote_cmd() -> Command:
             ),
         )
         ops.append(SetEndnoteOp(note_id=note_id, paras=(note_para,)))
-        # Word drops the caret into the new note for immediate typing.
+        # OOXML drops the caret into the new note for immediate typing.
         return tr(ops, caret(note_para.id, 0), "command")
 
     return command
@@ -4285,7 +4285,7 @@ def insert_page_break() -> Command:
 def insert_column_break() -> Command:
     """
     Split; the new paragraph starts the next newspaper column (a layout no-op in
-    single-column sections, exactly like Word).
+    single-column sections, exactly like OOXML).
     """
 
     def command(state: EditorState) -> Transaction | None:
@@ -4310,7 +4310,7 @@ def toggle_char_style(
     ],
 ) -> Command:
     """Toggles the named inline style over the selection: if every covered
-    character already has it, remove it; otherwise apply it (Word behavior).
+    character already has it, remove it; otherwise apply it (OOXML behavior).
     Keys are the Python ``CharStyle`` field names."""
 
     def command(state: EditorState) -> Transaction | None:
@@ -4323,7 +4323,7 @@ def toggle_char_style(
         ti = block_index_of(state.doc, to.block_id)
 
         # Toggle semantics: if every covered character already has the style, remove
-        # it; otherwise apply it (Word behavior).
+        # it; otherwise apply it (OOXML behavior).
         segments: list[tuple[Paragraph, int, int]] = []
         for i in range(fi, ti + 1):
             # access); Python would silently hand back the LAST block for a negative
@@ -4558,7 +4558,7 @@ def insert_text_box(shape_id: str, para_id: str) -> Command:
     text body - as its own block at the caret (Insert → Shapes → Text Box,
     ). Unlike ``insert_shape`` it seeds ``text`` with one empty
     paragraph so the host can drop the caret inside right away, and it
-    round-trips as wps:txbx. A light fill + thin outline read like Word's
+    round-trips as wps:txbx. A light fill + thin outline read like OOXML's
     default text box. The shape + first-paragraph ids are supplied by the
     caller so it can enter the new body deterministically after dispatch.
     """
@@ -5347,13 +5347,13 @@ def unmerge_cell_cmd() -> Command:
 
 
 def split_cells_cmd(cols: int = 2, rows: int = 1) -> Command:
-    """Word's "Split Cells": divide the picked cell - or EVERY cell of an active cell selection -
-    into ``cols`` x ``rows`` pieces (Word's dialog numbers; no dialog yet, so the menu
+    """OOXML's "Split Cells": divide the picked cell - or EVERY cell of an active cell selection -
+    into ``cols`` x ``rows`` pieces (OOXML's dialog numbers; no dialog yet, so the menu
     dispatches the fast 2-column default).
 
     Unlike merge, a split MAY change the grid: a 1x1 cell cut into two columns grows the table
     by a column INSIDE the selection, cells outside the pick stretch across the new band
-    (Word's semantics - no row goes ragged), and the region's column width is shared equally
+    (OOXML's semantics - no row goes ragged), and the region's column width is shared equally
     by its new columns (``col_fractions`` still sums to 1). Content, ids, and styling stay in
     """
 
@@ -5385,7 +5385,7 @@ def split_cells_cmd(cols: int = 2, rows: int = 1) -> Command:
         fractions = table.col_fractions
         if plan.col_insert > 0 and fractions is not None and len(fractions) == grid.cols:
             # The region's width, shared equally by its new columns: the old
-            # column stays, the split carves its share out of it (Word).
+            # column stays, the split carves its share out of it (OOXML).
             region_cols = rect.c1 - rect.c0 + 1 + plan.col_insert
             part = sum(fractions[rect.c0 : rect.c1 + 1]) / region_cols
             op: Op = SetTableStructureOp(
@@ -5419,9 +5419,9 @@ AUTO_ROW_HEIGHT_PX = 19.0
 
 def distribute_rows_cmd() -> Command:
     """
-    Word's "Distribute Rows Evenly": every row of the picked band takes ONE
+    OOXML's "Distribute Rows Evenly": every row of the picked band takes ONE
     shared height - the band's combined height divided by its row count
-    (Word keeps the total height and evens it out), rows without an explicit
+    (OOXML keeps the total height and evens it out), rows without an explicit
     ``w:trHeight`` counted at ``AUTO_ROW_HEIGHT_PX``. One ``SetRowHeightOp`` per
     row, ONE transaction -> one Ctrl+Z step; all rows get the "atLeast" rule
     so a taller row still grows instead of clipping (distribute evens, it
@@ -5459,7 +5459,7 @@ def distribute_rows_cmd() -> Command:
 
 def distribute_columns_cmd() -> Command:
     """
-    Word's "Distribute Columns Evenly": every column of the picked band
+    OOXML's "Distribute Columns Evenly": every column of the picked band
     takes an EQUAL share of the band's current width - the selection's
     combined width divided by its column count, the column-count mirror of
     Distribute Rows - written as ONE ``SetTableColFractionsOp`` whose fractions
@@ -5497,7 +5497,7 @@ def distribute_columns_cmd() -> Command:
 def delete_cells_cmd(
     mode: Literal["shift_left", "shift_up", "delete_rows", "delete_columns"] = "shift_left",
 ) -> Command:
-    """Word's "Delete Cells" dialog - its four radio buttons as a command; the dialog itself is
+    """OOXML's "Delete Cells" dialog - its four radio buttons as a command; the dialog itself is
     deliberately deferred (the menu row and the context toolbar dispatch the default "Shift
     cells left").
 
@@ -5599,7 +5599,7 @@ def _sort_number(text: str) -> float | None:
 
 def _cell_text(cell: TableCell | None) -> str:
     """
-    Word-facing text of a cell: every paragraph's runs joined by a newline (the
+    OOXML-facing text of a cell: every paragraph's runs joined by a newline (the
     same separator ``cell_text`` uses). A missing cell - a grid gap
     under a merge, say - is empty text, not an error.
     """
@@ -6294,7 +6294,7 @@ def move_table_block_cmd(
 ) -> Command:
     """Reorder a top-level table block - the commit behind the corner move handle.
 
-    Word repositions a table by dropping it between two blocks; this document has no flow
+    OOXML repositions a table by dropping it between two blocks; this document has no flow
     position to rewrite, so the drop is a block reorder: Remove + Insert of the SAME block as
     ONE transaction, which is what makes the move revertible by a single Ctrl+Z
     (``move_anchored_object_to_index`` builds the identical pair). ``to_index`` counts the
@@ -6617,7 +6617,7 @@ def ungroup_shape(
     placed at its absolute page position (the group's page origin + the child's
     mapped local rect) and sized by the group's child→box scale, so the shapes
     stay exactly where they were drawn. Only one level is flattened (a
-    nested-group child becomes a top-level group shape, matching Word). The host
+    nested-group child becomes a top-level group shape, matching OOXML). The host
     resolves the group's current page origin from layout and passes it in.
     Returns None if ``block_id`` isn't a top-level body group shape.
     """
@@ -6896,7 +6896,7 @@ def set_table_width_and_mode_cmd(
 ) -> Command:
     """Commit a table's OUTER-border (grip) resize as ONE transaction: the new column fractions,
     the preferred total width they were derived from, and - when the table was on AutoFit -
-    the switch back to "fixed". Word applies all three as one resize (drag the right border of
+    the switch back to "fixed". OOXML applies all three as one resize (drag the right border of
     an autofit table and a single Ctrl+Z restores the AutoFit mode AND the old widths), so
     they must share one undo entry.
 
@@ -6934,7 +6934,7 @@ def resize_table_corner_cmd(
 
     A corner drag is the one gesture that resizes the WHOLE table: the grid (new fractions +
     the preferred px total they were derived from, exactly what the outer-border grip writes)
-    AND every row's height (scaled by the same ratio, one ``SetRowHeightOp`` each). Word
+    AND every row's height (scaled by the same ratio, one ``SetRowHeightOp`` each). OOXML
     applies the whole resize as a single undo step, so all of it must share one transaction.
     """
 
@@ -7134,7 +7134,7 @@ def set_cell_v_align_cmd(
 ) -> Command:
     """
     Set (or clear, with ``None``/"top") the vertical alignment of every cell in
-    the range - w:tcPr/w:vAlign. "top" is Word's default, so it clears the field.
+    the range - w:tcPr/w:vAlign. "top" is OOXML's default, so it clears the field.
     """
 
     def command(state: EditorState) -> Transaction | None:
@@ -7496,7 +7496,7 @@ def clear_char_formatting() -> Command:
     """
     Reset character formatting over the selection to plain text: drop the
     toggleable runs of style (bold/italic/…), colour and highlight, baseline
-    shift, letter spacing and link. Font family/size are left alone - Word's
+    shift, letter spacing and link. Font family/size are left alone - OOXML's
     "Clear All Formatting" also reverts the paragraph to Normal, which the caller
     pairs with apply_named_style("Normal"). No-op on a collapsed caret.
     """
@@ -7602,7 +7602,7 @@ def change_case_cmd(mode: CaseMode) -> Command:
 def adjust_indent_cmd(delta_px: float) -> Command:
     """
     Add (or remove, with a negative delta) left indent on every covered
-    paragraph, clamped at zero. Mirrors Word's Increase/Decrease Indent.
+    paragraph, clamped at zero. Mirrors OOXML's Increase/Decrease Indent.
     """
 
     def command(state: EditorState) -> Transaction | None:
@@ -7729,7 +7729,7 @@ def link_targets(doc: Document) -> LinkTargets:
 
 def _toc_bookmark_for(doc: Document, block_id: str) -> str:
     """The ``_Toc`` bookmark on a heading - reused when one is already there
-    (as in Word), else the next free ``_Toc#########``."""
+    (as in OOXML), else the next free ``_Toc#########``."""
     bookmarks = doc.bookmarks or {}
     for name, rng in bookmarks.items():
         if name.startswith("_Toc") and rng.start.block_id == block_id:
@@ -7753,7 +7753,7 @@ def insert_link_to_place_cmd(
     ``insert.link`` with a Place in This Document target:
     link to the top of the document, a bookmark or a heading. A heading gets
     a hidden ``_Toc`` bookmark (reused when one is already there, as in
-    Word); the text to display follows the choice until it is typed over.
+    OOXML); the text to display follows the choice until it is typed over.
     """
 
     def command(state: EditorState) -> Transaction | None:
@@ -7869,7 +7869,7 @@ PARA_BREAK_FLAGS: Final[tuple[str, ...]] = (
 )
 
 # Each flag needs its own "is it in force?" rule: `w:widowControl` absent means
-# ON (Word's own default, see the model comment), the other three absent means
+# ON (OOXML's own default, see the model comment), the other three absent means
 # OFF.
 _PARA_BREAK_ON: Final[dict[str, Any]] = {
     "keep_with_next": lambda v: v is True,
@@ -7980,7 +7980,7 @@ def restyle_ops(
     """
     Restyle one paragraph to a style's RESOLVED templates: para props the style
     defines are set (plus the named style reference); char fields the style defines are
-    patched onto every run - direct formatting on other fields survives (Word).
+    patched onto every run - direct formatting on other fields survives (OOXML).
     """
     para_patch = dict(para)
     if style_id is not None:
@@ -8271,7 +8271,7 @@ def upsert_named_style(spec: NamedStyleSpec) -> Command:
                 seen.add(p.id)
                 ops.extend(restyle_ops(p, resolved.char, resolved.para))
             # A brand-new paragraph style also applies to the current selection
-            # (like Word's "New style from selection").
+            # (like OOXML's "New style from selection").
             if existing is None and sel is not None:
                 for s in selected_segments(state):
                     if s.block.id in seen:
@@ -8287,7 +8287,7 @@ def upsert_named_style(spec: NamedStyleSpec) -> Command:
 
 def update_style_to_selection(style_id: str) -> Command:
     """
-    Word's "Update <style> to Match Selection": redefine the style from the caret
+    OOXML's "Update <style> to Match Selection": redefine the style from the caret
     formatting (self-contained - drops its based_on link), then re-bake referencing
     content.
     """
@@ -8387,7 +8387,7 @@ def rename_named_style(style_id: str, new_name: str) -> Command:
 
 def set_default_style(style_id: str) -> Command:
     """
-    Make ``style_id`` the document's default (Word's w:default="1").
+    Make ``style_id`` the document's default (OOXML's w:default="1").
     """
 
     def command(state: EditorState) -> Transaction | None:

@@ -61,9 +61,9 @@ def test_defaults_a_styleless_underline_to_a_plain_single_line():
 
 def test_keeps_the_runs_own_underline_on_external_links_for_word_parity():
     """
-    "keeps the run's own underline on external links (Word parity)"
+    "keeps the run's own underline on external links (OOXML parity)"
 
-    Word paints an external link with the run's own style - no forced link
+    OOXML paints an external link with the run's own style - no forced link
     affordance (COM: ``Font.Color = wdColorAutomatic``, no rStyle on the
     hyperlink runs) - so an explicit wave/colour survives untouched.
     """
@@ -84,10 +84,10 @@ def test_keeps_the_runs_own_underline_on_external_links_for_word_parity():
 
 def test_adds_no_link_affordance_when_the_run_has_no_underline():
     """
-    "adds no link affordance when the run has no underline (Word parity)"
+    "adds no link affordance when the run has no underline (OOXML parity)"
     """
     rp = run_paint(replace(CHAR, link="https://example.com", underline=False))
-    assert rp.underline is False  # Word would paint plain text here
+    assert rp.underline is False  # OOXML would paint plain text here
     assert rp.color == CHAR.color  # and the model's own colour
 
 

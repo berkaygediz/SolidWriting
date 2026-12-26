@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Display math paints in the automatic text ink, like Word.
+"""Display math paints in the automatic text ink, like OOXML.
 
 A display equation block carries no run colour, so the painter supplies one.
-Word draws such math in the paragraph's automatic ink (black); the editor's
+OOXML draws such math in the paragraph's automatic ink (black); the editor's
 default ink is a softer grey, which would be visible against the rest of the
 text.
 """

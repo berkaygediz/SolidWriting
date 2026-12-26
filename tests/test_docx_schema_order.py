@@ -168,7 +168,7 @@ def test_w_ppr_tabs_shading_borders_precede_spacing_jc() -> None:
         )
     )
     expect_schema_order(first_block(xml, "w:pPr"), PPR_ORDER)
-    # The specific violation Word rejected: w:tabs after w:spacing.
+    # The specific violation OOXML rejected: w:tabs after w:spacing.
     ppr = first_block(xml, "w:pPr")
     assert ppr.find("<w:tabs") < ppr.find("<w:spacing")
     assert ppr.find("<w:shd") < ppr.find("<w:tabs")
@@ -283,7 +283,7 @@ def test_every_property_block_in_the_real_showcase_document_is_schema_ordered() 
     "every property block in the real showcase document is schema-ordered"
     """
     # The offline showcase example exports exactly
-    # this document - the file the reporter could not open in Word. Scan
+    # this document - the file the reporter could not open in OOXML. Scan
     # EVERY w:pPr / w:rPr / w:tcPr / w:sectPr in the output, not just crafted cases.
     xml = exported_xml(sample_doc())
     # Collapse nested blocks to a self-closing stub so a container is checked on its

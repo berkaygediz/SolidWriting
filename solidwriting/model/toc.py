@@ -272,7 +272,7 @@ def _fields_of(obj: Any) -> dict[str, Any]:
 _TOC_BASE_CHAR: Final[CharStyle] = replace(DEFAULT_CHAR_STYLE, font_size_px=13.0)
 _TOC_INDENT_STEP_PX: Final[float] = 20.0
 _TOC_LEVELS: Final[int] = 3
-# Word's TOC field separates a numbered entry's number from its title with a
+# OOXML's TOC field separates a numbered entry's number from its title with a
 # left tab at w:pos="960" (48pt) - 64px on the 96dpi canvas we lay out in.
 _TOC_NUMBER_TAB_PX: Final[float] = 64.0
 
@@ -498,7 +498,7 @@ def toc_entry_style(
             TabStop(pos_px=content_width_px, align="right", leader=leader),
         )
         if content_width_px > _TOC_NUMBER_TAB_PX:
-            # Word separates a numbered entry's number from its title with a LEFT
+            # OOXML separates a numbered entry's number from its title with a LEFT
             # tab (w:pos="960" = 48pt = 64px at 96dpi), ahead of the right
             # dot-leader tab that carries the page number.
             stops = (
@@ -602,7 +602,7 @@ def build_toc_paragraphs(doc: Document, opts: TocOptions | None = None) -> tuple
                 )
             )
 
-    # Word reprints a heading's list number in the TOC as its own run, then a
+    # OOXML reprints a heading's list number in the TOC as its own run, then a
     # tab, then the title. Take the label from the same document-order numbering
     # pass the layout engine paints list markers with, so a regenerated entry
     # keeps the number the field already had.
@@ -650,7 +650,7 @@ def generate_toc_into_doc(doc: Document, opts: TocOptions | None = None) -> TocG
     Returns a NEW document (input not mutated). If the TOC field ALREADY has
     entries (imported and marked as ``tocEntry``), they are PRESERVED untouched.
     """
-    # Already populated (e.g. a Word/C#-rendered TOC) → keep it as-is.
+    # Already populated (e.g. a OOXML/C#-rendered TOC) → keep it as-is.
     if any(isinstance(b, Paragraph) and b.style.toc_entry for b in doc.blocks):
         return TocGeneration(doc=doc, generated=0, headings=0)
     if doc.toc_anchor_block_id is None:

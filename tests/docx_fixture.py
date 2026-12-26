@@ -59,7 +59,7 @@ def footer_part_xml(content: str) -> str:
 class RelTypes:
     """
     Attribute names keep the fixture keys verbatim; values are the relationship
-    type URIs Word writes.
+    type URIs OOXML writes.
     """
 
     image: str
@@ -115,7 +115,7 @@ def drawing_xml(
 ) -> str:
     """
     Minimal DrawingML inline/anchored image (namespaces left undeclared - the tolerant parser
-    matches qualified names directly, same as Word output parsing).
+    matches qualified names directly, same as OOXML output parsing).
     ``blip_ref`` selects r:embed (embedded bytes, default) or r:link ("Link to
     File" images whose bytes live outside the package, via a
     TargetMode="External" rel).

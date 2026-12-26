@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Round-trip the Word update-fields-on-open setting."""
+"""Round-trip the OOXML update-fields-on-open setting."""
 
 import pytest
 from test_docx_settings_verbatim import _package, _part

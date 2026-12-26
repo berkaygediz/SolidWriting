@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Numbering controls measured against Word's list labels."""
+"""Numbering controls measured against OOXML's list labels."""
 
 from __future__ import annotations
 

@@ -96,7 +96,7 @@ class ParseCtx:
     field_track: FieldTrack
     theme: Theme = EMPTY_THEME
     next_sdt: int = 0
-    # Word's Design > Watermark, captured while walking a header's ``w:pict``
+    # OOXML's Design > Watermark, captured while walking a header's ``w:pict``
     # runs and hoisted OUT of the block stream (document-wide, not a body shape).
     # First one wins; mapped to ``Document.watermark``.
     watermark: IRWatermark | None = None
@@ -115,7 +115,7 @@ class ParseCtx:
     # Bookmark markers (start/end + offset) inside the paragraph being walked.
     current_markers: list[BookmarkMarker] | None = None
     # Block-level comment range markers, attached at offset 0 of the NEXT
-    # paragraph (Word closes the previous range and opens the next one between
+    # paragraph (OOXML closes the previous range and opens the next one between
     # the two paragraphs).
     pending_comment_markers: list[CommentMarker] = dc_field(default_factory=list)
     # Comment range markers inside the paragraph being walked.
@@ -154,7 +154,7 @@ class FieldState:
     # Set between "separate" and "end" for a built-in inline field whose cached
     # result we keep (DATE/TIME/IF): the field id stamped on those result runs.
     result_field_id: str | None = None
-    # w:dirty from the BEGIN marker: the cached result is stale, so Word refreshes
+    # w:dirty from the BEGIN marker: the cached result is stale, so OOXML refreshes
     # it on open. Carried onto the FieldDef and re-emitted on the begin marker.
     dirty: bool = False
 

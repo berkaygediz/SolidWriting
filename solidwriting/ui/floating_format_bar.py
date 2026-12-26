@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-r"""Word's floating format mini-toolbar."""
+r"""OOXML's floating format mini-toolbar."""
 
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """The native Find and Replace dialog (Ctrl+H, project extension).
 
-Word pairs Ctrl+F's inline bar with a modeless dialog; this pin drives
+OOXML pairs Ctrl+F's inline bar with a modeless dialog; this pin drives
 the dialog against the SHARED search engine (counter, walking, replace)."""
 from __future__ import annotations
 

@@ -260,7 +260,7 @@ def test_parses_the_props_from_a_hand_written_w_ppr() -> None:
 
 def test_ignores_w_text_alignment_auto_words_default_instead_of_inventing_a_value() -> None:
     r"""
-    "ignores w:textAlignment='auto' (Word's default) instead of inventing a value"
+    "ignores w:textAlignment='auto' (OOXML's default) instead of inventing a value"
     """
     body = (
         '<w:p><w:pPr><w:textAlignment w:val="auto"/></w:pPr>'

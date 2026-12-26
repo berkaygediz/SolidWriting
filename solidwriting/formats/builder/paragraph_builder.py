@@ -103,7 +103,7 @@ class SpacingOptions:
     line_rule: Literal["exact", "atLeast"] | None = None
     # Fixed line height in px - used with `line_rule`.
     line_height_px: float | None = None
-    # Word's "automatic" space before/after: bakes the approximate
+    # OOXML's "automatic" space before/after: bakes the approximate
     # auto value and re-emits the attribute; overrides `before`/`after`.
     before_auto: bool | None = None
     after_auto: bool | None = None

@@ -85,7 +85,7 @@ EXPECTED_TALLY: dict[str, dict[str, int]] = {
     # Formula button joins the same Data group - enabled goes 11 -> 12, and it behaves exactly
     # like Sort (``open_formula`` returns without opening a dialog when ``table_at_selection``
     # finds no caret cell), so dispatched stays at 9. the Merge group's Split Cells button
-    # (Word's Split Cells rebuilt Python-side, ``split_cells_cmd``) not runs the fixed 2x1
+    # (OOXML's Split Cells rebuilt Python-side, ``split_cells_cmd``) not runs the fixed 2x1
     "table-design": {"enabled": 9, "dispatched": 6, "disabled": 0},
     "table": {"enabled": 21, "dispatched": 13, "disabled": 0},
     "equation": {"enabled": 5, "dispatched": 0, "disabled": 0},

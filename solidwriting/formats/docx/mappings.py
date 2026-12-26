@@ -48,7 +48,7 @@ def hex_color(c: str) -> str:
     """
     Normalize a model color to an OOXML color value: 6 lowercase hex digits (or
     the literal ``"auto"``). Strips a leading ``#`` and - crucially - expands
-    3-digit hex shorthand (``#fff`` → ``ffffff``), which Word's schema rejects
+    3-digit hex shorthand (``#fff`` → ``ffffff``), which OOXML's schema rejects
     as a color value. Every color attribute in the exporter (run ``w:color``,
     ``w:shd w:fill``, border ``w:color``, page color) routes through here, so
     all of them stay schema-valid.

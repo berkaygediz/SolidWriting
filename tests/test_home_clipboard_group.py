@@ -226,7 +226,7 @@ def test_the_cut_chord_deletes_only_after_the_write_succeeded(build: Any) -> Non
 def test_the_chord_is_claimed_only_with_ctrl_or_cmd_and_no_shift_or_alt(build: Any) -> None:
     """``_clipboard_chord``'s contract: ctrl/meta XOR, never shift/alt.
 
-    Ctrl+Shift+C is Word's "copy formatting" and Alt combinations belong to the
+    Ctrl+Shift+C is OOXML's "copy formatting" and Alt combinations belong to the
     host, so neither may be swallowed by the plain clipboard trio.
     """
     with clipboard_guard() as clipboard:
@@ -252,7 +252,7 @@ def test_the_chord_is_claimed_only_with_ctrl_or_cmd_and_no_shift_or_alt(build: A
 def test_ctrl_insert_copies_and_shift_insert_pastes_through_the_real_key_route(
     build: Any,
 ) -> None:
-    """Word's Insert-key clipboard: ``Ctrl+Insert`` copies, ``Shift+Insert`` pastes.
+    """OOXML's Insert-key clipboard: ``Ctrl+Insert`` copies, ``Shift+Insert`` pastes.
 
     ``Mod+Insert`` -> copy,
     ``Shift+Insert`` -> paste). The seam is ``_clipboard_chord``'s Insert

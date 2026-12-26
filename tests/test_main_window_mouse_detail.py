@@ -249,7 +249,7 @@ def test_press_release_press_reports_two_not_three(build: Any, clock: _Clock) ->
     assert calls == [("down", 1), ("up", 1), ("down", 2)]
 
     sel = _selection(editor)
-    # Word selection (anchor != focus), NOT the paragraph (0..len) and NOT a
+    # OOXML selection (anchor != focus), NOT the paragraph (0..len) and NOT a
     # collapsed caret (which would mean detail 1 - the click window missed).
     assert sel.anchor.offset != 0, "detail 3 selected the whole paragraph"
     assert sel.focus.offset < len(TEXT_1), "detail 3 selected the whole paragraph"

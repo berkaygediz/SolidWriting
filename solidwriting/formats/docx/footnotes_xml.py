@@ -16,7 +16,7 @@ __all__ = ["footnotes_xml"]
 
 
 def _marker_xml() -> str:
-    # The automatic-number placeholder for the note body. Word requires it in a
+    # The automatic-number placeholder for the note body. OOXML requires it in a
     # run; the built-in FootnoteReference character style carries the superscript.
     return el(
         "w:r",

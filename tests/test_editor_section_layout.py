@@ -392,7 +392,7 @@ def test_page_colour_applies_only_to_the_caret_governing_section() -> None:
     """Per-section scope (the Design tab's "why do all pages get it?" question).
 
     A single-section document has exactly one section, so a colour fills every
-    page - Word's own behaviour. With a break in place the two sides must keep
+    page - OOXML's own behaviour. With a break in place the two sides must keep
     SEPARATE colours: the break's props govern the first section, doc.section
     the one after it, and neither apply may reach across."""
     first = para("one")

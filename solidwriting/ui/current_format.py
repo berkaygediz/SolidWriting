@@ -36,7 +36,7 @@ class CurrentFormat:
     #: Run-level Font-dialog state at the caret (incl. the pending style): the
     #: caps / small-caps / double-strike quick-toggle pressed state, plus the
     #: initial values the Font dialog reads back. Booleans default false; the
-    #: rest are null when unset (inherit/Word-default).
+    #: rest are null when unset (inherit/OOXML-default).
     caps: bool
     small_caps: bool
     double_strikethrough: bool

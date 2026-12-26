@@ -149,7 +149,7 @@ class ReferencesTabMixin:
 
     def _open_field_constructor(self: Any, initial: FieldSpec | None) -> None:
         """Open the Insert/Edit field modal - insert mode when the caret sits on
-        no field, edit mode when it does (Word's double-click behaviour)."""
+        no field, edit mode when it does (OOXML's double-click behaviour)."""
         app = self.app
         existing = self._field_at_caret() if initial is not None else None
 
@@ -203,7 +203,7 @@ class ReferencesTabMixin:
         self._open_field_constructor(initial)
 
     def update_field_at_caret(self: Any) -> None:
-        """Word's F9 on the caret's field."""
+        """OOXML's F9 on the caret's field."""
         self._update_field()
 
     def open_toc_properties(self: Any) -> None:

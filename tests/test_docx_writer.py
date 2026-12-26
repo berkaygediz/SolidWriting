@@ -249,7 +249,7 @@ def test_round_trips_table_cell_margins_wtcmar_top_bottom_must_survive() -> None
     "round-trips table cell margins (w:tcMar) - top/bottom must survive"
     """
     # Regression: the writer would drop cell margins, so top/bottom re-imported as
-    # Word's default 0 - shrinking every row and drifting page count by ~5%.
+    # OOXML's default 0 - shrinking every row and drifting page count by ~5%.
     body = (
         "<w:tbl><w:tblPr><w:tblCellMar>"
         '<w:top w:w="100" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/>'
@@ -274,7 +274,7 @@ def test_reemits_table_level_borders_shading_cell_margins_at_tblpr_level() -> No
     """
     # w:tblBorders (incl. the interior insideH/insideV edges), w:tblPr/w:shd and
     # w:tblCellMar are parsed as table-WIDE defaults. They must survive a
-    # Word→edit→Word cycle at the table level, not only as the resolved per-cell
+    # OOXML→edit→OOXML cycle at the table level, not only as the resolved per-cell
     # copies - otherwise the table-level defaults are lost and every cell is bloated.
     tbl_borders = (
         "<w:tblBorders>"
@@ -409,10 +409,10 @@ def test_preserves_an_explicit_no_borders_table_does_not_revert_to_the_default_g
 
 def test_mirrors_a_vertical_merges_borders_onto_its_continue_cells() -> None:
     r"""
-    "mirrors a vertical merge's borders onto its continue cells (Word draws the
+    "mirrors a vertical merge's borders onto its continue cells (OOXML draws the
     merged box)"
     """
-    # A rowSpan owner carries the merged region's full borders, but Word renders
+    # A rowSpan owner carries the merged region's full borders, but OOXML renders
     # a merged cell's sides/bottom from its CONTINUE cells, not the restart cell.
     # A 2x2 table, fully bordered, with col 0 merged down both rows.
     border = (
@@ -916,7 +916,7 @@ def test_round_trips_an_imported_toc_field_as_a_live_field_with_the_preserved_in
     "round-trips an imported TOC field as a LIVE field with the preserved
     instruction"
     """
-    # A real Word TOC: outer TOC field wrapping HYPERLINK+PAGEREF entries, with the
+    # A real OOXML TOC: outer TOC field wrapping HYPERLINK+PAGEREF entries, with the
     # headings carrying _Toc bookmarks. Import flattens+marks the entries; export
     # must re-emit a live TOC field with the SAME instruction (not a hardcoded one).
 
@@ -971,7 +971,7 @@ def test_tags_a_toc_entrys_runs_with_its_target_anchor_nested_hyperlink_pageref(
     r"""
     "tags a TOC entry's runs with its target anchor (nested HYPERLINK + PAGEREF)"
     """
-    # Word writes a TOC entry as a HYPERLINK field wrapping the label and a nested
+    # OOXML writes a TOC entry as a HYPERLINK field wrapping the label and a nested
     # PAGEREF field for the page number - neither is a w:hyperlink element. The
     # importer must still surface the "_Toc1" target as an in-document link so
     # "recalculate TOC" can map the entry to its heading.

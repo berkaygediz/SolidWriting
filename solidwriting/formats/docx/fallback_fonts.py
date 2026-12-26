@@ -242,9 +242,9 @@ def collect_embedding(doc: Document):
 def read_face_metrics(ttf_bytes: bytes, family: str) -> FontTableEntry:
     """Best-effort OS/2 metrics for the fontTable panose/signature.
 
-    The panose/signature are informational for Word (font matching); on any
+    The panose/signature are informational for OOXML (font matching); on any
     parse failure a zeroed record is returned and embedding proceeds, because
-    the embedded bytes themselves are what Word actually uses.
+    the embedded bytes themselves are what OOXML actually uses.
     """
 
     try:

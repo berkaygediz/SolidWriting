@@ -66,8 +66,8 @@ PAGE_SIZE_SETUP_NAMES: Final[dict[str, str]] = {
 #: Formats the Save As backend accepts, ordered from everyday editable
 #: documents through export-only output.
 SAVE_FORMAT_OPTIONS: Final[tuple[tuple[str, str], ...]] = (
-    ("docx", "DOCX (Word)"),
-    ("docm", "DOCM (Word, macros)"),
+    ("docx", "DOCX (OOXML)"),
+    ("docm", "DOCM (OOXML, macros)"),
     ("odt", "ODT (OpenDocument)"),
     ("ott", "OTT (Template)"),
     ("fodt", "FODT (Flat XML)"),

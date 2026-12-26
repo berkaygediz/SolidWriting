@@ -354,7 +354,7 @@ The literal walk finds nothing for ``c.t``; with regex on the same query
 def test_an_invalid_regex_reports_no_matches_instead_of_raising(
     build: Callable[..., Any],
 ) -> None:
-    """An unclosed character class behaves like no matches (Word's stance)."""
+    """An unclosed character class behaves like no matches (OOXML's stance)."""
     editor = build(doc=doc_of(para("p0", "cat cot cut")))
     bar = open_query(editor, "[c")
     bar.regex_btn.click()

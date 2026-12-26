@@ -39,7 +39,7 @@ _RTL_RE: Final = re.compile(
 def base_level_for(direction: Literal["ltr", "rtl"] | None) -> Literal[0, 1]:
     """
     The bidi base embedding level for a paragraph: 1 (RTL) for
-    ``direction == "rtl"``, else 0 (LTR). Word's w:bidi forces the base
+    ``direction == "rtl"``, else 0 (LTR). OOXML's w:bidi forces the base
     regardless of content.
     """
     return 1 if direction == "rtl" else 0
@@ -109,7 +109,7 @@ def effective_align(
     base direction. In an RTL paragraph the "start" edge is the right, so
     ``left``/``right`` are interpreted as start/end and swap; center/justify
     are unchanged. This makes an RTL paragraph right-aligned by default
-    (matching Word's w:bidi behaviour).
+    (matching OOXML's w:bidi behaviour).
     """
     if direction != "rtl":
         return align

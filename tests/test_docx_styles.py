@@ -130,7 +130,7 @@ def test_keeps_style_chain_spacing_inside_table_cells() -> None:
         styled_docx("<w:p><w:r><w:t>body</w:t></w:r></w:p>" + TABLE, styles)
     )
     # Spacing that belongs to the paragraph's own style chain DOES size the cell
-    # (large-document's Normal carries 8pt after and Word renders it in cells).
+    # (large-document's Normal carries 8pt after and OOXML renders it in cells).
     assert _cell_paragraph(r).style.space_after_px == pytest.approx(
         10.67, rel=0.0, abs=0.5 * 10.0**-2
     )
@@ -149,7 +149,7 @@ def test_styles_empty_paragraphs_with_the_document_s_resolved_defaults_not_the_e
     "styles EMPTY paragraphs with the document's resolved defaults, not the editor's"
     """
     # Users leave empty paragraphs as intentional spacing - their height in
-    # Word comes from the document default font/size, which must survive.
+    # OOXML comes from the document default font/size, which must survive.
     r = import_styled("<w:p/>")
     run = para(r.doc.blocks[0]).runs[0]
     assert run.text == ""
@@ -258,7 +258,7 @@ def test_darkens_a_theme_color_by_wthemeshade() -> None:
 
 def test_keeps_the_concrete_wval_when_present_word_pre_bakes_the_tinted_hex_there() -> None:
     r"""
-    "keeps the concrete w:val when present (Word pre-bakes the tinted hex there)"
+    "keeps the concrete w:val when present (OOXML pre-bakes the tinted hex there)"
     """
     r = import_styled(
         '<w:p><w:r><w:rPr><w:color w:val="9CC3E5" w:themeColor="accent1" w:themeTint="99"/>'
@@ -327,20 +327,20 @@ def test_survives_basedon_cycles() -> None:
 
 def test_falls_back_to_word_s_bare_document_defaults_without_styles_xml() -> None:
     r"""
-    "falls back to Word's bare-document defaults without styles.xml"
+    "falls back to OOXML's bare-document defaults without styles.xml"
     """
     r = run_import(styled_docx("<w:p><w:r><w:t>x</w:t></w:r></w:p>"))
     p = para(r.doc.blocks[0])
     run = p.runs[0]
     assert run.style.font_family == "Times New Roman, serif"
     assert run.style.font_size_px == 16  # 12pt
-    assert p.style.line_height == 1  # single - Word's default, not the editor's
+    assert p.style.line_height == 1  # single - OOXML's default, not the editor's
     assert p.style.space_after_px == 0
 
 
 def test_sizes_unspecified_runs_at_word_s_10pt_when_the_document_defines_styles() -> None:
     r"""
-    "sizes unspecified runs at Word's 10pt when the document defines styles"
+    "sizes unspecified runs at OOXML's 10pt when the document defines styles"
     """
     r = run_import(
         styled_docx(
@@ -354,7 +354,7 @@ def test_sizes_unspecified_runs_at_word_s_10pt_when_the_document_defines_styles(
     run = para(r.doc.blocks[0]).runs[0]
     assert run.style.bold is True  # the document's own style really resolved
     # ...but it defines no w:sz, and w:szCs never applies to a Latin run, so
-    # Word renders at 10pt rather than the 12pt a document with no styles
+    # OOXML renders at 10pt rather than the 12pt a document with no styles
     # at all falls back to.
     assert run.style.font_size_px == 13.33  # 10pt
 

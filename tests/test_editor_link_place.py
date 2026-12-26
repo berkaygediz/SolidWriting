@@ -6,7 +6,7 @@ The command adds ``link.targets`` (a PURE command listing the top of the
 document, its headings and its bookmarks) and extends ``insert.link`` to accept
 a place target (``top`` / ``bookmark`` / ``heading``) instead of a URL. A
 heading gets a hidden ``_Toc`` bookmark, reused when one is already there, as
-in Word; the text to display follows the choice until it is typed over."""
+in OOXML; the text to display follows the choice until it is typed over."""
 
 from __future__ import annotations
 
@@ -197,7 +197,7 @@ def test_a_heading_target_synthesizes_a_toc_bookmark_and_links_to_it() -> None:
 
 
 def test_a_heading_that_already_has_a_toc_bookmark_reuses_it() -> None:
-    """As in Word: an existing ``_Toc`` bookmark on the heading is reused, so
+    """As in OOXML: an existing ``_Toc`` bookmark on the heading is reused, so
     no second one is synthesized."""
     rng = BookmarkRange(
         start=DocPosition(block_id="h1", offset=0),

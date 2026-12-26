@@ -274,7 +274,7 @@ class SectionGeometry:
     # one), so it rides at the end where a defaulted field belongs.
     gutter_px: float = 0.0
     # w:vAlign - the section's page vertical alignment (ST_VerticalJc): "center",
-    # "both" (Word's "Justified"), or "bottom". None = "top", the default, which
+    # "both" (OOXML's "Justified"), or "bottom". None = "top", the default, which
     # is written as nothing (same rule as a cell's v_align). Like gutter_px this
     # is a None-clears default riding at the end.
     valign: str | None = None
@@ -786,7 +786,7 @@ def _run_border_eq(a: CellBorder | None, b: CellBorder | None) -> bool:
 def normalize_runs(runs: Sequence[Run], fallback: CharStyle) -> tuple[Run, ...]:
     """
     An all-empty paragraph keeps ONE empty run so the paragraph mark still
-    carries a style (Word behavior).
+    carries a style (OOXML behavior).
     """
     non_empty = [
         r

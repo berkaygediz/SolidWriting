@@ -64,7 +64,7 @@ def test_rounds_to_the_nearest_half_point() -> None:
     """
     "rounds to the nearest half-point"
     """
-    assert px_to_half_points(14.6667) == 22  # 22.0 -> 22 (Word's 11pt default)
+    assert px_to_half_points(14.6667) == 22  # 22.0 -> 22 (OOXML's 11pt default)
 
 
 def test_coerces_non_finite_to_0() -> None:

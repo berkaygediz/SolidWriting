@@ -168,8 +168,8 @@ CLONE_METRICS: dict[str, tuple[float, float]] = {
     # Arimo = Liberation Sans (metric-identical): hhea ascent 1854 / descent 434
     # at upem 2048. The old canvas fontBoundingBox ratios (0.875, 0.1875) gave
     # floor(.875*13.33+.5)=12 + floor(.1875*13.33+.5)=2 = 14px per line while
-    # Word lays the same 10pt body of a private schema sample at 11.25pt = 15px
-    # (1.1172em -> 11.172pt, Word rounds up to the 1/8pt grid). The hhea ratios
+    # OOXML lays the same 10pt body of a private schema sample at 11.25pt = 15px
+    # (1.1172em -> 11.172pt, OOXML rounds up to the 1/8pt grid). The hhea ratios
     # restore (12, 3) = 15px and leave the Caladea/Carlito charter steps alone.
     "Arimo": (1854 / 2048, 434 / 2048),
     "Tinos": (0.875, 0.1875),
@@ -187,7 +187,7 @@ CLONE_METRICS: dict[str, tuple[float, float]] = {
     "Noto Sans KR": (1.16, 0.288),
 }
 
-# Per-clone extra leading as a fraction of em. Controlled 10pt Word PDFs put
+# Per-clone extra leading as a fraction of em. Controlled 10pt OOXML PDFs put
 # Arial (Arimo) lines at about 11.50pt and Courier New (Cousine) at 11.40pt.
 # Keep each measured delta local to its clone. The measured mixed-family line
 # adjustment is applied only to Arimo/Cousine pairs in the layout engine.
@@ -196,8 +196,8 @@ CLONE_LINE_GAP: dict[str, float] = {
     "Cousine": 0.015,
 }
 
-#: Ascent (fraction of em) of the symbol faces Word numbers list markers with.
-#: Word grows a numbered paragraph's FIRST line so the marker fits, and the
+#: Ascent (fraction of em) of the symbol faces OOXML numbers list markers with.
+#: OOXML grows a numbered paragraph's FIRST line so the marker fits, and the
 #: raise is the marker's ascent over the line's text ascent. These faces ship no
 #: bundled clone, so their ascent is baked here from the installed TTF (hhea
 #: ascent == usWinAscent for both). A family outside this table falls back to
@@ -281,7 +281,7 @@ def metrics_for(name: str) -> tuple[float, float]:
 def line_gap_for(name: str) -> float:
     """Extra leading (fractions of em) added on top of ascent+descent.
 
-    Arial and Courier New clone values are measured from controlled 10pt Word
+    Arial and Courier New clone values are measured from controlled 10pt OOXML
     baselines. Other bundled faces and custom families have no added leading.
     """
     return CLONE_LINE_GAP.get(name, 0.0)

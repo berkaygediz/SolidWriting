@@ -5,7 +5,7 @@
 The splitter must yield every top-level ``w:body`` child verbatim while never
 mistaking a ``<`` inside an attribute, a comment, a CDATA section or a
 processing instruction for a tag. These are the exact failure modes a naive
-``text.find("<")`` walk hits on real Word XML."""
+``text.find("<")`` walk hits on real OOXML XML."""
 
 from __future__ import annotations
 

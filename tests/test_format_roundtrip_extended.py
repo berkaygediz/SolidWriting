@@ -450,7 +450,7 @@ def test_a17a_ext_docm_warning_and_normalized_export() -> None:
 
 
 def test_rtf_stops_at_root_group_close_and_preserves_word_tables_and_shppict() -> None:
-    """RTF import stops at the root closing brace, preserves Word's repeated
+    """RTF import stops at the root closing brace, preserves OOXML's repeated
     {\\trowd...\\row} cells with \\cellx/\\trrh, parses page setup/spacing, and
     imports {\\*\\shppict{\\pict...}} using scaled \\picwgoal/\\pichgoal."""
     png_hex = _png_hex()

@@ -226,7 +226,7 @@ def test_anchors_at_the_toc_field_even_with_sdttabledrawing_noise() -> None:
     body = (
         cover_noise()
         + toc_caption()
-        + "<w:p/>"  # spacer between the caption and the field, like Word emits
+        + "<w:p/>"  # spacer between the caption and the field, like OOXML emits
         + empty_toc()
         + heading("_Toc1", "Introduction")
         + heading("_Toc2", "Methodology", 1, True)

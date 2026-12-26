@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Word-derived checks for adjacent paragraph border boxes."""
+"""OOXML-derived checks for adjacent paragraph border boxes."""
 
 from dataclasses import replace
 
@@ -68,7 +68,7 @@ def test_word_border_group_matching_paragraphs_share_spacing() -> None:
     tree = layout(doc_of(first, second))
     first_box = must_placed(tree, first.id).pb
     second_box = must_placed(tree, second.id).pb
-    # Word joins matching boxes with no internal top/bottom padding when
+    # OOXML joins matching boxes with no internal top/bottom padding when
     # there is no between border or paragraph spacing.
     assert second_box.y == pytest.approx(first_box.y + first_box.lines[0].height)
 
@@ -248,7 +248,7 @@ def test_bottomless_border_pair_uses_painted_pad_at_page_bottom() -> None:
     assert middle_decor.borders.top is None
     assert middle_decor.borders.bottom is None
     assert middle_decor.top_pad == 0.0
-    # The shared edges collapse, but Word paints the group shading across the
+    # The shared edges collapse, but OOXML paints the group shading across the
     # collapsed paragraph margin: each box reaches the next box's top edge.
     for upper, lower in zip(placed, placed[1:], strict=False):
         assert upper.pb.para_decor is not None

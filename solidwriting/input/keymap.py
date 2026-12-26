@@ -339,7 +339,7 @@ def create_keymap_handler(deps: KeymapDeps) -> Callable[[KeyEventLike], None]:
         # non-Latin keyboard layouts, where ev.key is the produced character (e.g. 'я'
         # for the physical Z), not the Latin letter.
         if key_matches("enter", ev):
-            # Ctrl+Enter = page break; Ctrl+Shift+Enter = column break (Word).
+            # Ctrl+Enter = page break; Ctrl+Shift+Enter = column break (OOXML).
             factory = insert_column_break if ev.shift_key else insert_page_break
             deps.dispatch(factory())
             ev.prevent_default()  # also stops the proxy from splitting or softening the key

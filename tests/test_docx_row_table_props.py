@@ -2,8 +2,8 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Row table property exceptions (``w:tblPrEx``, ECMA-376 Part 1 §17.4.61).
 
-Word lets a ROW override the TABLE's own properties - width, alignment, indent, layout, cell
-margins, shading and above all ``w:tblBorders``. Word carries them in ``w:tr/w:tblPrEx``, a
+OOXML lets a ROW override the TABLE's own properties - width, alignment, indent, layout, cell
+margins, shading and above all ``w:tblBorders``. OOXML carries them in ``w:tr/w:tblPrEx``, a
 SIBLING of ``w:trPr`` that PRECEDES it (CT_Row order).
 """
 
@@ -53,7 +53,7 @@ SECTION = SectionProps(
 
 _n = itertools.count()
 
-# Word writes the six edges in schema order; sizes are eighth-points, and the
+# OOXML writes the six edges in schema order; sizes are eighth-points, and the
 # model resolves ``sz / 6`` px, so every size below is a multiple of 6 → whole px.
 _TABLE_BORDERS = (
     '<w:tblBorders><w:top w:val="single" w:sz="6"/>'
@@ -226,10 +226,10 @@ def test_a_row_only_exception_still_counts_as_border_information():
 
 
 def test_an_auto_width_table_adopts_the_grid_total_as_preferred_width():
-    """Word renders a w:tblW=auto table at its w:tblGrid's absolute total.
+    """OOXML renders a w:tblW=auto table at its w:tblGrid's absolute total.
 
     Without this the engine rescales the column fractions to the FULL content
-    width (a private sample measured 624px against Word's 524.7px = the grid total)."""
+    width (a private sample measured 624px against OOXML's 524.7px = the grid total)."""
     _, document = rt(table_body(""))
     table = only_table(document)
     # grid 4500+4500 twips = 9000 twips = 600px, below the 624px content box.

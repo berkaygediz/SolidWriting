@@ -23,7 +23,7 @@ from solidwriting.model.document import (
 
 def pict_docx(vml: str) -> bytes:
     """
-    body; namespaces are matched by qualified name, like Word output)."""
+    body; namespaces are matched by qualified name, like OOXML output)."""
     return simple_docx(f"<w:p><w:r><w:pict>{vml}</w:pict></w:r></w:p>")
 
 
@@ -166,7 +166,7 @@ def test_does_not_warn_about_a_group_for_a_lone_shape_even_a_text_box() -> None:
 
 def test_accepts_a_named_fill_colour_and_words_hex_themeidx_form() -> None:
     r"""
-    "accepts a named fill colour and Word's '#hex [theme-idx]' form"
+    "accepts a named fill colour and OOXML's '#hex [theme-idx]' form"
     """
     named = shape_of('<v:rect style="width:20pt;height:20pt" fillcolor="red"/>')
     assert named.fill == ShapeFillSolid(color="#ff0000")

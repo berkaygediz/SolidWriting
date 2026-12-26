@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Section form protection (``w:formProt``, ECMA-376 Part 1 §17.11.3).
 
-Word lets a section be switched into FORMS mode: inside such a section a protected document
+OOXML lets a section be switched into FORMS mode: inside such a section a protected document
 accepts edits only in the fields, and the flag is written as a bare ``<w:formProt/>`` when it
 is on and ``<w:formProt w:val="0"/>`` when it is explicitly off.
 """

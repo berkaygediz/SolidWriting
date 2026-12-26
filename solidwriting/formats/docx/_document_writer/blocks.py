@@ -70,7 +70,7 @@ def equation_paragraph_xml(block: EquationBlock, ctx: PartCtx) -> str:
     if scale != 1:
         sz = px_to_half_points(EQUATION_DISPLAY_PX * scale)
         run_pr = el("w:rPr", None, el("w:sz", {"w:val": sz}) + el("w:szCs", {"w:val": sz}))
-        # The paragraph mark preserves the model scale on import; Word uses the
+        # The paragraph mark preserves the model scale on import; OOXML uses the
         # math runs' own character properties to size the visible equation.
         o_math = re.sub(r"(<m:r>(?:<m:rPr>.*?</m:rPr>)?)", lambda m: m[1] + run_pr, o_math)
         p_pr = el("w:pPr", None, run_pr)

@@ -802,16 +802,16 @@ _VIRTUAL_MARKS_THRESHOLD = 256
 
 
 def is_hidden_bookmark(name: str) -> bool:
-    """Word's "Hidden bookmarks" set - its own underscore-prefixed names."""
+    """OOXML's "Hidden bookmarks" set - its own underscore-prefixed names."""
     return name.startswith(BOOKMARK_HIDE_PREFIX)
 
 
 def sorted_bookmark_names(doc: Document, *, by_location: bool = False) -> list[str]:
     """
-    Every bookmark name, Word's own underscore-prefixed ones included.
+    Every bookmark name, OOXML's own underscore-prefixed ones included.
 
     ``by_location`` walks the document (block order, then offset) instead of
-    sorting alphabetically - the "Sort by Name or Location" pair in Word's
+    sorting alphabetically - the "Sort by Name or Location" pair in OOXML's
     Bookmark dialog.
     """
     names = list((doc.bookmarks or {}).keys())
@@ -833,7 +833,7 @@ def visible_bookmark_names(
     doc: Document, *, by_location: bool = False, hidden: bool = False
 ) -> list[str]:
     """
-    What the Marks list draws: Word's dialog hides its own `_`-prefixed
+    What the Marks list draws: OOXML's dialog hides its own `_`-prefixed
     bookmarks unless "Hidden bookmarks" is ticked.
     """
     return [
@@ -3262,7 +3262,7 @@ class ReviewPane(QWidget):
         self._app.focus_editor()
 
     def _delete_thread(self, thread_id: str) -> None:
-        """Delete the whole thread - Word's Delete Comment (the review pane
+        """Delete the whole thread - OOXML's Delete Comment (the review pane
         had no delete until now)."""
         self._app.runtime.remove_thread(thread_id)
         self._app.focus_editor()

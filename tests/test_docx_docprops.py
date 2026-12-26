@@ -53,7 +53,7 @@ PARA = ParaStyle(
     indent_left_px=0,
 )
 
-# Word's conventional prefixes.
+# OOXML's conventional prefixes.
 CORE_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties
   xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
@@ -188,7 +188,7 @@ def test_an_empty_property_element_is_treated_as_no_value() -> None:
 
 
 def test_the_extended_properties_part_rides_along_untouched() -> None:
-    """The model never interprets Word's counters, but a read must keep them."""
+    """The model never interprets OOXML's counters, but a read must keep them."""
     d = run_import(hand_written(core=CORE_XML, app=APP_XML)).doc
     assert d.properties is not None
     assert d.properties.app_xml == APP_XML
@@ -246,7 +246,7 @@ def test_declares_the_property_parts_in_content_types_and_root_relationships() -
 
 
 def test_the_emitted_core_properties_are_in_the_schema_sequence() -> None:
-    """ECMA-376 CT_CoreProperties is an xsd:sequence; Word rejects an
+    """ECMA-376 CT_CoreProperties is an xsd:sequence; OOXML rejects an
     out-of-order property element on open."""
     out = core_properties_xml(
         DocProperties(
@@ -280,7 +280,7 @@ def test_the_emitted_core_properties_are_in_the_schema_sequence() -> None:
     ]
     positions = [out.index(f"<{tag}") for tag in order if f"<{tag}" in out]
     assert positions == sorted(positions)
-    # The two date fields must carry the W3CDTF type Word validates against.
+    # The two date fields must carry the W3CDTF type OOXML validates against.
     assert '<dcterms:created xsi:type="dcterms:W3CDTF">' in out
     assert '<dcterms:modified xsi:type="dcterms:W3CDTF">' in out
 

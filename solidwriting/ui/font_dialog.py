@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Word-style character formatting beyond the ribbon's B/I/U: caps/small-caps/ double
+"""OOXML-style character formatting beyond the ribbon's B/I/U: caps/small-caps/ double
 strikethrough, underline style+color, baseline shift, width scale letter spacing, kerning,
 fit-text width, emphasis mark. Seeds from the selection's effective run style and hands a
 ``Partial<CharStyle>`` patch back on Apply (one undoable edit).
@@ -500,7 +500,7 @@ def show_font_dialog(opts: FontDialogOptions) -> FontDialogHandle:
         spacing_px = _num_or_undef(spacing_in.text())
         patch: dict[str, Any] = {
             # Explicit False for unchecked effects - the patch asserts the full
-            # effect state over the selection, Word-style.
+            # effect state over the selection, OOXML-style.
             "caps": caps[1].isChecked(),
             "small_caps": small[1].isChecked(),
             "double_strikethrough": dstrike[1].isChecked(),

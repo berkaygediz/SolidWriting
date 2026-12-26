@@ -235,7 +235,7 @@ def document_for_docx_with_review(
     The live ``doc`` and ``review`` are never mutated. Insertions stay in the
     live text and become ``w:ins`` ranges; deletion-suggestion text is removed
     from the exported body and stored on a ``w:del`` point record, matching
-    Word's tracked-deletion representation.
+    OOXML's tracked-deletion representation.
     """
     if review is None or (not review.suggestions and not review.threads):
         return doc, ()

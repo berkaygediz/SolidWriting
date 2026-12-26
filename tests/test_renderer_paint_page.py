@@ -164,7 +164,7 @@ def full_page(page: Page) -> Page:
     Synthetic additions (documented, colour-tagged): a shaded table block
     (steps 4-5), w:pgBorders (3), a column separator (11), a footnote rule
     (12), a line-number label (13) and a header band reusing the page's own
-    text-bearing block (step 1a, behind the floor overlays - Word z-order).
+    text-bearing block (step 1a, behind the floor overlays - OOXML z-order).
     Everything else (steps 2, 6-10, 15-19) comes from :func:`full_inputs`.
     """
     header = next((b for b in page.blocks if block_has_text(b)), None)

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Word numbering suffixes affect the first text position."""
+"""OOXML numbering suffixes affect the first text position."""
 
 from __future__ import annotations
 

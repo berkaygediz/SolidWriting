@@ -148,7 +148,7 @@ def _classify(line: list[tuple[float, str]], toc: dict[str, str], body: list[str
     if not line:
         return
     label = " ".join(word for x0, word in line if x0 <= _RIGHT_EDGE)
-    # Leaders are period glyphs of the entry font (Word draws them the same
+    # Leaders are period glyphs of the entry font (OOXML draws them the same
     # way), so the extracted label ends in a dotted run that is not text.
     label = re.sub(r"(?:\s*\.)+\s*$", "", label)
     if not label.startswith("Chapter "):
@@ -434,7 +434,7 @@ def _recalc_lines(doc: pymupdf.Document) -> tuple[dict[str, str], list[str]]:
 def test_the_pdf_paints_the_recalculated_numbers() -> None:
     """Two-pass (F9 route). the exported PDF shows the UPDATED digits.
 
-    Word-level extraction (MuPDF ``get_text("words")``, y-grouped) reads each
+    OOXML-level extraction (MuPDF ``get_text("words")``, y-grouped) reads each
     TOC line as ``<label> <digit>`` and each body heading as the bare label -
     the digits pass 1 wrote, not the stale ``1``s, and nothing foreign.
     """

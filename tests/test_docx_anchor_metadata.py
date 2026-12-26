@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Tests for anchored images/shapes carrying their wp:wrap* metadata.
 
-Anchored drawings (``<wp:anchor>``) carry a text-wrap child that Word
+Anchored drawings (``<wp:anchor>``) carry a text-wrap child that OOXML
 re-emits verbatim on save. SolidWriting parses the wrap kind into a coarse
 ``wrap`` flag for paint and keeps the raw wrap element (``wrap_xml``) so a
 load/save round trip re-emits ``wp:wrapTight`` (with its polygon),

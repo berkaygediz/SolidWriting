@@ -11,11 +11,11 @@ from unified_libs.math.layout.equation_layout import EQUATION_DISPLAY_PX
 from solidwriting.formats.docx.units import half_points_to_px
 from solidwriting.formats.docx.xml import XmlNode, _parse_number, attr, children, el
 
-# Word keeps its own scratch bookmarks in the file (`_GoBack`,
+# OOXML keeps its own scratch bookmarks in the file (`_GoBack`,
 # `_Toc_Placeholder`) and hides them behind the Bookmark dialog's "Hidden
 # bookmarks" box; keeps them in the model too and filters at display.
 # Visible names are the ones that are not hidden and do not start with '_'.
-# Dropping them here would lose them on every Word round trip, so they are
+# Dropping them here would lose them on every OOXML round trip, so they are
 # imported and filtered by the Marks list instead.
 
 

@@ -12,7 +12,7 @@ from solidwriting.model.fields import is_builtin_field, parse_field_instruction
 __all__ = ["FieldSpans", "parse_fields"]
 
 #: Keyword that opens a hyperlink field; instruction case insensitive
-#: (Word writes it upper-case, producers vary).
+#: (OOXML writes it upper-case, producers vary).
 _HYPERLINK = re.compile(r"HYPERLINK\b", re.IGNORECASE)
 
 #: Quoted or bare token - same shape as the model's field tokenizer.

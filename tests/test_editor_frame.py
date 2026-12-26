@@ -382,7 +382,7 @@ def _release_the_clipboard_before_teardown(qapp: Any) -> Generator[None]:
 
 def test_both_clipboard_flavors_travel_together_through_qmime_data() -> None:
     """
-    together (the HTML flavor is what keeps styles on paste into Word/Docs)."""
+    together (the HTML flavor is what keeps styles on paste into OOXML/Docs)."""
     flavors = ClipboardFlavors(html="<p>hi</p>", text="hi")
     mime = mime_from_flavors(flavors)
     assert (mime.html(), mime.text()) == ("<p>hi</p>", "hi")

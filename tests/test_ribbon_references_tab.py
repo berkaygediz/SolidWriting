@@ -130,7 +130,7 @@ def test_the_references_tab_takes_over_the_insert_group(build: Any) -> None:
     controller = editor._ribbon_ctl
 
     # the tab lands between Layout and
-    # Review, as in Word.
+    # Review, as in OOXML.
     assert tuple(controller.tabs()) == (
         "file",
         "home",

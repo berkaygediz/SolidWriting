@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Launcher support for Word and OpenDocument files."""
+"""Launcher support for OOXML and OpenDocument files."""
 
 from __future__ import annotations
 

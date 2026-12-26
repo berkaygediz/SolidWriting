@@ -353,7 +353,7 @@ def walk_inlines(
             "w:moveToRangeEnd",
         ):
             # The range markers a move sits inside: SIBLINGS of the move
-            # element, paired on their own w:id. Word writes them so an
+            # element, paired on their own w:id. OOXML writes them so an
             # accept/reject can tell WHICH move a paragraph belonged to; the
             # innermost open range of the move's own side is the one it takes.
             range_id = attr(node, "w:id")

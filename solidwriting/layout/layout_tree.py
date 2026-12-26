@@ -169,7 +169,7 @@ class TocDecor:
     style: CharStyle
     target_id: str
     #: Period glyphs filling the tab leader between the entry text and
-    #: ``num_x`` (Word draws leaders as period characters, not a dashed rule).
+    #: ``num_x`` (OOXML draws leaders as period characters, not a dashed rule).
     leader_text: str = ""
 
 

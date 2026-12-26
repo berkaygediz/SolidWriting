@@ -299,3 +299,22 @@ def test_security_gate_android_builder_agp9_debug_exemption_is_narrow(tmp_path: 
         finding.code == "debug-keystore" and str(finding.path).endswith("other.py")
         for finding in findings
     )
+
+
+def test_security_gate_flags_local_user_paths(tmp_path: Path) -> None:
+    """Hardcoded workstation user paths are flagged while placeholders are allowed."""
+    bad = tmp_path / "solidwriting" / "leak.py"
+    bad.parent.mkdir(parents=True, exist_ok=True)
+    bad.write_text(
+        'WIN = r"C:\\Users\\developer42\\repo"\n'
+        'WSL = "/mnt/c/Users/developer42/repo"\n'
+        'MAC = "/Users/developer42/repo"\n',
+        encoding="utf-8",
+    )
+    ok = tmp_path / "solidwriting" / "ok.py"
+    ok.write_text('EXAMPLE = r"C:\\Users\\user\\docs"\n', encoding="utf-8")
+
+    findings, _scanned = check_security.scan_paths(tmp_path, ["solidwriting"])
+    leaks = [f for f in findings if f.code == "local-user-path"]
+    assert len(leaks) == 3
+    assert all(str(f.path).endswith("leak.py") for f in leaks)

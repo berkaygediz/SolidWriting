@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Verbatim round-trip of Word VML horizontal rules (o:hr).
+"""Verbatim round-trip of OOXML VML horizontal rules (o:hr).
 
-Word's Insert > Horizontal Line emits a zero-width VML shape with ``o:hr="t"``
+OOXML's Insert > Horizontal Line emits a zero-width VML shape with ``o:hr="t"``
 inside ``w:pict``. SolidWriting keeps that fragment verbatim on the model
 (an atomic zero-width island run) and re-emits it unchanged on export. It is
 NOT rendered by the layout engine and its geometry/color are not modeled; a

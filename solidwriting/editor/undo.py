@@ -254,7 +254,7 @@ class UndoManager:
 
     def record(self, entry: UndoEntry) -> None:
         """
-        Coalescing rule (Word behavior): a "typing" entry folds into the
+        Coalescing rule (OOXML behavior): a "typing" entry folds into the
         previous entry when that entry is also "typing" and the gap is
         ``< COALESCE_MS``; anything else closes the open run and pushes a fresh
         entry. Recording always clears the redo stack first.

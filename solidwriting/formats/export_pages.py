@@ -84,7 +84,7 @@ def resolve_page_refs(doc: Document, tree: LayoutTree) -> Document | None:
     """Rewrite PAGEREF field results to the page each bookmark starts on.
 
     A stored field caches its last computed result, which goes stale as soon as
-    the document repaginates; Word refreshes those results when it saves. The
+    the document repaginates; OOXML refreshes those results when it saves. The
     page of a bookmark is only known after a layout pass, so the caller lays the
     document out once, asks this for the rewritten copy, and lays that out again.
     Returns ``None`` when the document has no page reference to update.

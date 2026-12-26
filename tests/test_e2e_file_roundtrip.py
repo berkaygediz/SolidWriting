@@ -4,7 +4,7 @@
 
 The round trip a user actually performs: type into the shell, export DOCX, import the bytes
 back, and check that what comes back is the document they wrote - including one opened from a
-REAL Word-produced file.
+REAL OOXML-produced file.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def test_the_paragraphs_a_user_split_survive_the_roundtrip(build: Any) -> None:
 def test_a_real_word_document_opens_edits_and_re_saves_without_losing_text(
     build: Any,
 ) -> None:
-    """A file Word wrote → open it in the shell → type at the end → save →
+    """A file OOXML wrote → open it in the shell → type at the end → save →
     reopen: everything that was in the file is still there, and so is the new
     text. This is the closest thing to "does my document survive?"."""
     original = run_import((INPUTS / "00_real_word_basic.docx").read_bytes()).doc

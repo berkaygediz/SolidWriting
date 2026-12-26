@@ -48,12 +48,12 @@ KNOWN_NUM_FORMATS: Final[frozenset[str]] = frozenset(
 _RESTARTS: Final[frozenset[str]] = frozenset({"continuous", "eachSect", "eachPage"})
 _POSITIONS: Final[frozenset[str]] = frozenset({"beneathText", "belowText"})
 
-# The 22 Hebrew alphabet letters, without final forms (Word's numeral
+# The 22 Hebrew alphabet letters, without final forms (OOXML's numeral
 # convention uses the regular series).
 _HEBREW_ALPHABET: Final[str] = "אבגדהוזחטיכלמנסעפצקרשת"
 
-# Word's symbolic asterisk footnote cycle. The sixth glyph is the double
-# vertical bar; Word's exact sixth symbol varies by version, the first five
+# OOXML's symbolic asterisk footnote cycle. The sixth glyph is the double
+# vertical bar; OOXML's exact sixth symbol varies by version, the first five
 # are the widely used sequence.
 _ASTERISK_CYCLE: Final[tuple[str, ...]] = ("*", "†", "‡", "§", "¶", "‖")
 
@@ -158,7 +158,7 @@ def first_note_numbering(xml_fragments: Iterable[str | None]) -> NoteNumberForma
     Resolve the document-global configuration from an iterable of verbatim
     fragments in effective-section order. The first fragment that declares a
     note-property element wins (a bare ``<w:footnotePr/>`` declares one and
-    resets to defaults, like Word); corrupt fragments are skipped, and when
+    resets to defaults, like OOXML); corrupt fragments are skipped, and when
     nothing declares one the all-``None`` decimal default is returned.
     """
 

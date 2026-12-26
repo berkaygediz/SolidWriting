@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Table ▸ Split Cells - the Qt dialog.
 
-Word's "Split Cells" modal: two spin boxes - ``Number of columns`` and ``Number of rows`` -
+OOXML's "Split Cells" modal: two spin boxes - ``Number of columns`` and ``Number of rows`` -
 between OK and Cancel. ``split_cells_cmd`` keeps a dialog-less default (2 columns, 1 row) for
 programmatic callers; this module is the full form, built on the same ``DialogShell`` scaffold
 as :mod:`solidwriting.ui.table_sort_dialog` (palette-stamped body labels, ``primary`` OK
@@ -43,7 +43,7 @@ class TableSplitDialogOptions:
 
     title: str
     on_submit: Callable[[int, int], None]
-    # Word's own dialog defaults (2 columns x 1 row - the split the bare row
+    # OOXML's own dialog defaults (2 columns x 1 row - the split the bare row
     # would dispatch); a caller that can see the pick's rectangle seeds it.
     initial_columns: int = 2
     initial_rows: int = 1

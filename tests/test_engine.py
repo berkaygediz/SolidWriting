@@ -407,7 +407,7 @@ def test_widow_control_moves_a_three_line_paragraph_whole():
     """
     "widow control moves a three-line paragraph whole"
     """
-    # Word: a three-line paragraph with room for two at the
+    # OOXML: a three-line paragraph with room for two at the
     # bottom of a page can't leave a widow (two and one) nor an orphan (one and
     # two), so it moves whole; a four-line one splits two and two. Sweep the
     # paragraph down the page a point at a time and check every split: no page
@@ -493,7 +493,7 @@ def test_blank_spacer_satisfies_keep_with_next_before_body_text():
     """
     "a blank spacer satisfies keep-with-next when body text follows"
     """
-    # Word keeps a heading with the immediate next paragraph, even when that
+    # OOXML keeps a heading with the immediate next paragraph, even when that
     # paragraph is an empty separator. The body then starts on the next page.
     filler = para(
         "x\n" * 49 + "x",
@@ -589,8 +589,8 @@ def test_keeps_inter_paragraph_spacing_without_the_flag_control():
     a, b = para("a", opts), para("b", opts)
     tree = layout(doc_of(a, b))
     gap = must_placed(tree, b.id).pb.y - must_placed(tree, a.id).pb.y
-    # No flag: Word never stacks both spacings - the gap between two paragraphs
-    # is the LARGER of a.after / b.before (Word COM: Charter transitions and
+    # No flag: OOXML never stacks both spacings - the gap between two paragraphs
+    # is the LARGER of a.after / b.before (reference engine: Charter transitions and
     # schema sample TOC pairs both measure max(), the sum is never observed).
     assert gap == line_advance() + 20
 
@@ -603,7 +603,7 @@ def test_does_not_collapse_against_a_paragraph_of_a_different_style():
     b = para("b", {"space_before_px": 20, "contextual_spacing": True, "named_style": "Body"})
     tree = layout(doc_of(a, b))
     gap = must_placed(tree, b.id).pb.y - must_placed(tree, a.id).pb.y
-    # Different named_style → contextual suppression doesn't apply, but Word's
+    # Different named_style → contextual suppression doesn't apply, but OOXML's
     # spacing rule is still max(after, before): the larger side (20) survives,
     # so spacing is kept - only the collapse-to-zero this guards is absent.
     assert gap == line_advance() + 20
@@ -704,7 +704,7 @@ def test_stacks_two_adjacent_tables_flush_but_gaps_a_table_from_following_text()
     pp1 = must_placed(tree, p1.id).pb
     # adjacent tables: no gap (t2 starts exactly where t1 ends)
     assert pt2.y == close(pt1.y + pt1.height, 1)
-    # Word COM (1x1 table, exact 40pt row): a following paragraph with
+    # reference engine (1x1 table, exact 40pt row): a following paragraph with
     # SpaceBefore=0 sits flush against the table (measured gap -0.25pt ≈ 0) -
     # there is no fixed "breathing gap" after a table. The spacing after a
     # table comes from the paragraph's own SpaceBefore (COM: 12pt → 11.75pt).
@@ -737,7 +737,7 @@ def test_clips_cell_content_to_the_inner_box_so_over_wide_text_cant_paint_past_t
     """
     "clips cell content to the inner box so over-wide text can't paint past the border"
     """
-    # Default Word cell margin is 7.2px left/right; the content clip must sit
+    # Default OOXML cell margin is 7.2px left/right; the content clip must sit
     # inside those insets and span the full cell height.
     t = table(((cell("a"), cell("b"), cell("c")),))
     placed = must_placed(layout(doc_of(t)), t.id).pb.table
@@ -922,7 +922,7 @@ def test_numbers_a_list_with_the_paragraph_defaults_not_the_first_runs_char_styl
         if pb.marker is not None
     ]
     assert [m.text for m in markers] == ["1.", "2."]
-    # Word formats a list number with the numbering level's run properties and
+    # OOXML formats a list number with the numbering level's run properties and
     # falls back to the paragraph's own defaults - never the inline character
     # style of the first word.
     assert markers[0].style.font_family == CHAR.font_family
@@ -931,7 +931,7 @@ def test_numbers_a_list_with_the_paragraph_defaults_not_the_first_runs_char_styl
 
 def test_numbers_a_list_straight_through_cells_in_reading_order_word_continuation():
     """
-    "numbers a list straight through cells in reading order (Word continuation)"
+    "numbers a list straight through cells in reading order (OOXML continuation)"
     """
     # row0: [a, b] ; row1: [c, d]. Numbering continues 1..4 across the cells.
     t = table(
@@ -964,7 +964,7 @@ def test_hangs_the_marker_inside_the_cell_left_of_the_indented_text():
 
 def test_defaults_to_words_0_vertical_padding_row_one_line_and_7_2px_horizontal():
     """
-    "defaults to Word's 0 vertical padding (row ≈ one line) and ~7.2px horizontal"
+    "defaults to OOXML's 0 vertical padding (row ≈ one line) and ~7.2px horizontal"
     """
     t = table(((cell("hi"),),))
     placed = must_placed(layout(doc_of(t)), t.id).pb.table
@@ -1119,7 +1119,7 @@ def test_right_aligns_a_piece_at_a_right_tab_stop_with_a_leader():
 # --- RTL / bidi tab stops ------------------------------------
 # The content box is 624px wide (816 − 96 − 96); test chars are 8px (½ × 16px).
 # In an RTL paragraph tab stops are measured from the RIGHT (start) edge and the
-# tab cells fill right-to-left (Word's w:bidi behavior).
+# tab cells fill right-to-left (OOXML's w:bidi behavior).
 
 
 def test_measures_rtl_tab_stops_from_the_right_start_edge():
@@ -1552,7 +1552,7 @@ def test_fills_the_entry_dot_leader_with_period_glyphs():
     tree = layout(doc_of(entry, target))
     toc = must_placed(tree, entry.id).pb.toc
     assert toc is not None
-    # Word draws a tab leader as period characters of the entry's font, so the
+    # OOXML draws a tab leader as period characters of the entry's font, so the
     # decoration carries a run of dots instead of painting a dashed rule.
     assert toc.leader_text
     assert set(toc.leader_text) == {"."}
@@ -2039,7 +2039,7 @@ def test_an_anchored_square_image_still_carves_a_band_for_the_text():
     "anchor and wrap are orthogonal: an anchored square image still flows"
     """
     # wp:anchor names the POSITION reference and wp:wrapSquare the TEXT FLOW, so
-    # a document that sets both - which Word writes and our importer already
+    # a document that sets both - which OOXML writes and our importer already
     # produced - has to flow. ``place_anchored_image`` would return early and
     # drop the wrap on the floor, and the text ran straight through the picture.
     img = replace(
@@ -2063,7 +2063,7 @@ def test_an_anchored_square_image_leaves_the_text_above_it_alone():
     """
     "an anchored wrapSquare pushes only the text below its own top"
     """
-    # Word reflows around a wrapSquare object only FROM the anchor paragraph
+    # OOXML reflows around a wrapSquare object only FROM the anchor paragraph
     # downward; text already above it is never moved. An in-flow float whose
     # ``top`` is its registration flow position reproduces that exactly.
     before = para("one\n" * 12)
@@ -2267,7 +2267,7 @@ def test_floats_a_centered_square_shape_does_not_push_text_down_with_text_on_bot
     # dropped below it as an in-flow block would be.
     assert body_pb.y < s_pb.y + 120
     # Some line has fragments in BOTH flanking gaps: one left of the shape and one
-    # right of it - Word's wrapText="bothSides".
+    # right of it - OOXML's wrapText="bothSides".
     assert s_pb.shape is not None
     shape_left = s_pb.x
     shape_right = s_pb.x + s_pb.shape.width
@@ -2361,7 +2361,7 @@ def test_grows_the_shape_box_to_fit_auto_fit_text():
     """
     "grows the shape box to fit auto-fit text"
     """
-    # a:spAutoFit - the stored extent is a hint, not a clip. Word sizes the box
+    # a:spAutoFit - the stored extent is a hint, not a clip. OOXML sizes the box
     # to its painted text, so a 28px box holding two 24px lines grows instead of
     # clipping the second one.
     s = ShapeBlock(
@@ -2383,7 +2383,7 @@ def test_grows_the_shape_box_width_to_fit_wrap_none_text():
     """
     "grows the shape box width to fit wrap-none text"
     """
-    # bodyPr wrap="none" + a:spAutoFit: Word lays the text out unwrapped and
+    # bodyPr wrap="none" + a:spAutoFit: OOXML lays the text out unwrapped and
     # sizes the box to that one-line content instead of the stale extent.
     s = ShapeBlock(
         id=fresh(),
@@ -2470,7 +2470,7 @@ def test_ignores_trailing_paragraph_spacing_only_painted_lines_count_toward_over
 def bg_image() -> ImageBlock:
     """
     (816×1056) background anchored to the page origin, behind text - the PARTY
-    INVITATION.docx case. In Word it sits behind the text on one page."""
+    INVITATION.docx case. In OOXML it sits behind the text on one page."""
     return replace(
         image(816, 1056),
         anchor=ImageAnchor(
@@ -2714,7 +2714,7 @@ def test_flags_the_paragraphs_final_line_with_paragraph_end_single_line_no_break
 
 def test_flags_an_empty_paragraphs_sole_line_with_paragraph_end_word_shows_a_bare():
     """
-    "flags an empty paragraph's sole line with paragraphEnd (Word shows a bare ¶)"
+    "flags an empty paragraph's sole line with paragraphEnd (OOXML shows a bare ¶)"
     """
     lines = lines_of(para(""))
     assert lines[-1].paragraph_end is True
@@ -2878,8 +2878,8 @@ def test_lays_an_authored_px_width_wider_than_the_content_box_out_as_written():
     """
     "lays an authored px width wider than the content box out as written"
     """
-    # Word keeps an authored (non-percent) width even past the content box:
-    # COM on a private Word sample APPENDIX measured 853.7pt laid out in a 415pt
+    # OOXML keeps an authored (non-percent) width even past the content box:
+    # COM on a private OOXML sample APPENDIX measured 853.7pt laid out in a 415pt
     # span (schema-capped at 1584pt only). Percent widths stay capped.
     t = replace(
         table(((cell("a"), cell("b")),)),
@@ -2966,7 +2966,7 @@ def test_clamps_a_column_up_to_a_cells_preferred_width_w_tcw():
 
 
 def test_uniform_cell_widths_replace_the_stale_grid_w_tcw():
-    """Word: uniform w:tcW beats a stale grid.
+    """OOXML: uniform w:tcW beats a stale grid.
 
     A fixed-mode table whose every cell carries the same finite width and whose
     widths sum to the current grid total is honored as a whole - the columns
@@ -3753,7 +3753,7 @@ def test_a_caller_validated_section_list_skips_the_scan(
 def test_splits_a_two_line_table_row_across_pages_unless_cant_split() -> None:
     """A row that does not fit is cut at a line boundary, not moved whole.
 
-    Word lets table rows break across pages by default; only ``w:cantSplit``
+    OOXML lets table rows break across pages by default; only ``w:cantSplit``
     keeps one together.  The lead paragraphs leave exactly one line of room,
     so the two-line row must leave its first line on page one and continue on
     page two - while the cantSplit copy moves whole.
@@ -3858,7 +3858,7 @@ def test_empty_mark_font_does_not_enlarge_word_auto_line_box() -> None:
         ),
         style=replace(PARA, line_height=1.5),
     )
-    # The mark's 18pt size is ignored; Word lays this empty 1.5-spaced line out
+    # The mark's 18pt size is ignored; OOXML lays this empty 1.5-spaced line out
     # using the mark face at the 12pt default paragraph text size.
     height, _ = engine_module._empty_line_metrics(empty)
     assert height == pytest.approx(27.6)
@@ -3911,7 +3911,7 @@ def test_word_flow_places_a_block_image_without_an_extra_atomic_gap() -> None:
     after_placed = must_placed(tree, after.id).pb
     before_end = before_placed.y + sum(line.height for line in before_placed.lines)
 
-    # Word gives the image its own zero-spacing paragraph; it does not add
+    # OOXML gives the image its own zero-spacing paragraph; it does not add
     # the layout engine's generic atomic-block gap on either side.
     assert picture_placed.y == pytest.approx(before_end + before.style.space_after_px)
     assert after_placed.y == pytest.approx(

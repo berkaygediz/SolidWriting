@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Word numbering instances sharing an abstract definition."""
+"""OOXML numbering instances sharing an abstract definition."""
 
 from __future__ import annotations
 

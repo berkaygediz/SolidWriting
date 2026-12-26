@@ -143,7 +143,7 @@ def selection_anchor_rect(app: EditorApp) -> AnchorRect | None:
     """
     A bare caret becomes a zero-width ``CaretRect``; a range becomes the first
     line box of :func:`solidwriting.layout.geometry.selection_rects` (document order - the
-    selection's start line, where Word anchors the mini-toolbar).
+    selection's start line, where OOXML anchors the mini-toolbar).
     """
     tree = app.tree
     selection = app.runtime.selection

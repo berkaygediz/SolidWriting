@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Latent-styles round trip: the verbatim <w:latentStyles> subtree survives.
 
-Word writes <w:latentStyles> on every load/save. SolidWriting never
+OOXML writes <w:latentStyles> on every load/save. SolidWriting never
 interprets it, so it is carried as bytes: captured at import, re-emitted
 second (right after docDefaults) in word/styles.xml on export. A file that
 marks no styles quick and carries ONLY latentStyles still gets its styles

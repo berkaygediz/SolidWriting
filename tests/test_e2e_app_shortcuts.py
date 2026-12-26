@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Real-life session, part 8 - the Word-standard application chords.
+"""Real-life session, part 8 - the standard application chords.
 
 What these tests pin, one per chord:
 
@@ -94,7 +94,7 @@ def test_ctrl_shift_s_always_prompts_and_retargets_the_in_place_save(
     """Save As is the SAME ``export_as("docx")`` flow, minus the target memory.
 
     With a target already set by an earlier Ctrl+S, Ctrl+Shift+S still opens
-    the dialog (Word's Save As), the new choice becomes Ctrl+S's target, and
+    the dialog (OOXML's Save As), the new choice becomes Ctrl+S's target, and
     the old file is left exactly as it was.
     """
     editor = build()
@@ -127,7 +127,7 @@ def test_ctrl_o_opens_a_docx_and_points_ctrl_s_at_that_file(
 
 The open half is the import pipeline (import → media registration →
     ``replaceDocument`` → ``setDocTitleFromFile``); the shortcut adds the target: the
-    next Ctrl+S writes back to the opened file silently (Word's Open → Save).
+    next Ctrl+S writes back to the opened file silently (OOXML's Open → Save).
     The corpus fixture is copied into ``tmp_path`` first - the save-in-place
     test must never rewrite the fixture itself."""
     editor = build()
@@ -267,7 +267,7 @@ def test_the_chords_belong_to_the_app_so_they_work_without_a_ribbon(
 
 
 def test_ctrl_shift_x_toggles_strikethrough_over_a_range(build: Any) -> None:
-    """Word's Strikethrough chord.
+    """OOXML's Strikethrough chord.
 
 ``Ctrl+Shift+X`` fires ``toggle_style("strikethrough")`` on the window
     shortcut, so the strike lands on the actual runs of the selected range

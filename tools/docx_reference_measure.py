@@ -60,19 +60,20 @@ ROUTE_SOLID_DOC = "reference-saved DOC -> SolidWriting DOC import -> SolidWritin
 
 _REFERENCE_COM_PS = r"""
 param(
+    [Parameter(Mandatory=$true)][string]$ComProgId,
     [Parameter(Mandatory=$true)][string]$InputPath,
     [Parameter(Mandatory=$true)][string]$PdfPath,
     [string]$DocOutPath = ""
 )
 $ErrorActionPreference = "Stop"
-$word = $null
+$app = $null
 $doc = $null
 try {
-    $word = New-Object -ComObject Word.Application
-    $word.Visible = $false
-    $word.DisplayAlerts = 0
-    $ver = "$($word.Version) (Build $($word.Build))"
-    $doc = $word.Documents.Open($InputPath, $false, $true, $false)
+    $app = New-Object -ComObject $ComProgId
+    $app.Visible = $false
+    $app.DisplayAlerts = 0
+    $ver = "$($app.Version) (Build $($app.Build))"
+    $doc = $app.Documents.Open($InputPath, $false, $true, $false)
     $doc.ExportAsFixedFormat($PdfPath, 17)
     if ($DocOutPath -ne "") {
         $doc.SaveAs([ref]$DocOutPath, [ref]0)
@@ -82,8 +83,11 @@ try {
     if ($doc -ne $null) {
         try { $doc.Close(0) } catch {}
     }
-    if ($word -ne $null) {
-        try { $word.Quit(0) } catch {}
+    if ($app -ne $null) {
+        try {
+            $sc = 0
+            $app.Quit([ref]$sc)
+        } catch {}
     }
 }
 """
@@ -290,8 +294,16 @@ def run_reference_com_export(
     pdf_path: Path,
     *,
     doc_out_path: Path | None = None,
+    com_prog_id: str | None = None,
 ) -> str:
     """Export one temporary fixture to PDF (and optional .doc) via isolated reference COM."""
+    import os
+
+    prog_id = (com_prog_id or os.environ.get("SOLIDWRITING_REFERENCE_COM_PROGID", "")).strip()
+    if not prog_id:
+        raise ValueError(
+            "Pass --reference-com-progid or set SOLIDWRITING_REFERENCE_COM_PROGID."
+        )
     script_path = input_path.parent / "reference_com_export.ps1"
     script_path.write_text(_REFERENCE_COM_PS, encoding="utf-8")
     cmd = [
@@ -302,6 +314,8 @@ def run_reference_com_export(
         "Bypass",
         "-File",
         str(script_path),
+        "-ComProgId",
+        prog_id,
         "-InputPath",
         str(input_path),
         "-PdfPath",
@@ -316,8 +330,13 @@ def run_reference_com_export(
     return ""
 
 
-def measure(output: Path, *, include_doc_binary: bool = False) -> Path:
-    """Run all synthetic DOCX fixtures through reference word-processor COM and SolidWriting."""
+def measure(
+    output: Path,
+    *,
+    include_doc_binary: bool = False,
+    com_prog_id: str | None = None,
+) -> Path:
+    """Run all synthetic DOCX fixtures through reference COM and SolidWriting."""
     output.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix="docx-reference-", dir=output)).resolve()
     images = docx_fixture_images()
@@ -333,14 +352,17 @@ def measure(output: Path, *, include_doc_binary: bool = False) -> Path:
         exported = run_export(doc, "docx", images=images)
         docx_path = folder / f"{name}.docx"
         docx_path.write_bytes(exported.bytes)
-        reference_pdf_path = folder / f"{name}_word.pdf"
+        reference_pdf_path = folder / f"{name}_reference.pdf"
         doc_out_path = (
             (folder / f"{name}.doc")
             if include_doc_binary and name in ("typography", "table")
             else None
         )
+        export_kwargs: dict = {"doc_out_path": doc_out_path}
+        if com_prog_id is not None:
+            export_kwargs["com_prog_id"] = com_prog_id
         reference_ver = run_reference_com_export(
-            docx_path, reference_pdf_path, doc_out_path=doc_out_path
+            docx_path, reference_pdf_path, **export_kwargs
         )
         if reference_ver and not report["reference_version"]:
             report["reference_version"] = reference_ver
@@ -399,8 +421,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--include-doc-binary", action="store_true")
+    parser.add_argument("--reference-com-progid", default=None)
     args = parser.parse_args(argv)
-    print(measure(args.output, include_doc_binary=args.include_doc_binary))
+    print(
+        measure(
+            args.output,
+            include_doc_binary=args.include_doc_binary,
+            com_prog_id=args.reference_com_progid,
+        )
+    )
     return 0
 
 

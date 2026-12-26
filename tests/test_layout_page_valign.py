@@ -5,7 +5,7 @@
 ``SectionProps.valign`` reaches the model and the DOCX round trip; this file is
 the LAYOUT half - each page aligns its body as the
 section it STARTED in asks, measured below the footnote reservation and
-INCLUDING the last paragraph's space-after (Word for Mac 16.113.4 keeps
+INCLUDING the last paragraph's space-after (OOXML for Mac 16.113.4 keeps
 space-after inside the justified height)."""
 
 from __future__ import annotations
@@ -288,7 +288,7 @@ def test_a_table_moves_with_its_rows_under_bottom_alignment():
     rows = pb.table.rows
     last_row = rows[-1]
     # the table MOVED (it started at contentTop) and the flow cursor lands on
-    # the bottom margin: a table leaves NO trailing gap of its own (Word COM:
+    # the bottom margin: a table leaves NO trailing gap of its own (reference engine:
     # after a table only the following paragraph's SpaceBefore spaces anything,
     # measured flush at 0) - so with nothing after it the last row sits exactly
     # at the bottom margin.

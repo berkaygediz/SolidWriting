@@ -80,7 +80,7 @@ def apply_run_props(style: dict[str, Any], props: IRRunProps) -> None:
         style["run_change_xml"] = props.run_change_xml
     # ascii is the Latin slot the model lays out; hAnsi is its high-ANSI twin (used
     # when ascii is absent). cs/eastAsia are preserved for round-trip only, and only
-    # when they name a DISTINCT face: Word writes w:cs (and often w:eastAsia) equal to
+    # when they name a DISTINCT face: OOXML writes w:cs (and often w:eastAsia) equal to
     # w:ascii for plain Latin runs, which carries no extra information.
     latin_font = props.font_ascii if props.font_ascii is not None else props.font_h_ansi
     if props.font_ascii:
@@ -251,7 +251,7 @@ def apply_para_props(out: dict[str, Any], props: IRParaProps) -> None:
     if props.space_after_twips is not None:
         out["space_after_px"] = round2(twips_to_px(props.space_after_twips))
     # Auto-spacing: bake a concrete approximation into the px field
-    # (Word ignores the explicit value when autospacing is on) and keep the flag
+    # (OOXML ignores the explicit value when autospacing is on) and keep the flag
     # for export. A per-context auto value and automatic margin collapsing are not
     # reproduced.
     if props.space_before_auto is not None:

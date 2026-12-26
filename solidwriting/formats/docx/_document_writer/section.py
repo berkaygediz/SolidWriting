@@ -70,7 +70,7 @@ def ln_num_type_xml(ln: object) -> str:
 
 def _twips_attr(v: float) -> int | float:
     """
-    OOXML twips attribute text. Integral values emit as integers (Word writes
+    OOXML twips attribute text. Integral values emit as integers (OOXML writes
     plain decimal), fractions stay floats - the model keeps the file's twips
     verbatim, so no unit conversion happens here.
     """
@@ -130,7 +130,7 @@ def sect_pr_xml(
         c.append(el("w:pgSz", pg_sz))
     if s.margin_px:
         m = s.margin_px
-        # Real header/footer band distances; 720 twips is Word's default.
+        # Real header/footer band distances; 720 twips is OOXML's default.
         pg_mar_attrs: dict[str, str | int] = {
             "w:top": px_to_twips(m.top),
             "w:right": px_to_twips(m.right),
@@ -147,7 +147,7 @@ def sect_pr_xml(
                 else 720
             ),
         }
-        # w:gutter - the binding margin. Word's default is 0, so a zero gutter is
+        # w:gutter - the binding margin. OOXML's default is 0, so a zero gutter is
         # left off the element entirely (an absent attribute re-imports as none).
         gutter_twips = px_to_twips(s.gutter_px or 0.0)
         if gutter_twips != 0:
@@ -219,7 +219,7 @@ def sect_pr_xml(
         c.append(el("w:textDirection", {"w:val": text_direction}))
     # w:vAlign - the section's vertical alignment. "top" is the default and
     # writes as nothing, so only the three real values are emitted (the same
-    # rule as a cell's v_align); "both" is Word's "Justified". SECTPR_ORDER
+    # rule as a cell's v_align); "both" is OOXML's "Justified". SECTPR_ORDER
     # places the element after w:formProt.
     valign = getattr(s, "valign", None)
     if valign is not None:
@@ -241,5 +241,5 @@ def sect_pr_xml(
     # SECTPR_ORDER seats them in the right place regardless of append order.
     for child in getattr(s, "extra_children", ()) or ():
         c.append(child)
-    # Word enforces CT_SectPr's xsd:sequence.
+    # OOXML enforces CT_SectPr's xsd:sequence.
     return el("w:sectPr", None, "".join(order_children(c, SECTPR_ORDER)))

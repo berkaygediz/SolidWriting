@@ -421,7 +421,7 @@ def create_dialog_shell(o: DialogShellOptions) -> DialogShell:
         body_hint = body.sizeHint()
         body_natural_h = body_hint.height()
         if mobile:
-            # Word-wrapped mobile labels only report their real height after
+            # OOXML-wrapped mobile labels only report their real height after
             # the body has been given the sheet width; measure at that width
             # (minus a vertical scrollbar and safe edges) before sizing.
             body_margins = body_layout.contentsMargins()

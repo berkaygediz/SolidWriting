@@ -384,9 +384,9 @@ def test_table_cells_carry_grid_span_vmerge_and_row_props():
 
 
 def test_trheight_without_h_rule_imports_as_word_default_at_least():
-    """An absent w:hRule means Word's default atLeast.
+    """An absent w:hRule means OOXML's default atLeast.
 
-    Measured via Word COM on a reference Word document: every trHeight
+    Measured via reference engine on a reference OOXML document: every trHeight
     without an hRule attribute reports wdRowHeightAtLeast (10/10 such rows);
     an explicit ``w:hRule="auto"`` stays a dropped content-only hint."""
     body = (
@@ -684,7 +684,7 @@ def test_numbering_levels_are_sparse_with_holes_for_skipped_ilvls():
 def test_ptab_margin_becomes_positioned_markers() -> None:
     """w:ptab (margin-relative) becomes C0 sentinels in the run text; the
     layout side resolves \\x02/\\x03 to margin-center/right positioned tabs
-    (Word ignores the paragraph's stop chain for them)."""
+    (OOXML ignores the paragraph's stop chain for them)."""
     doc = _parse(
         "<w:p><w:r>"
         '<w:t xml:space="preserve">L</w:t>'

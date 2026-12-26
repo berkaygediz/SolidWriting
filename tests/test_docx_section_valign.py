@@ -2,8 +2,8 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Section vertical alignment (``w:sectPr/w:vAlign``, ECMA-376 Part 1 §17.6.23, ST_VerticalJc).
 
-Word's default vertical alignment is top and is written as NOTHING at all; the three real
-spellings a file carries are ``center``, ``both`` (Word's UI calls it "Justified"), and
+OOXML's default vertical alignment is top and is written as NOTHING at all; the three real
+spellings a file carries are ``center``, ``both`` (OOXML's UI calls it "Justified"), and
 ``bottom``. Measured before this suite (probe, ``run_import`` -> ``write_docx``): a body
 ``w:vAlign`` was **DROPPED** - ``SectionProps`` had no field for it, so no section ever
 carried a vertical alignment and the element vanished on save.
@@ -102,7 +102,7 @@ def test_a_section_keeps_center_vertical_alignment():
 
 
 def test_a_section_keeps_both_justified_vertical_alignment():
-    """a body w:vAlign w:val="both" (Word's Justified) survives the round trip"""
+    """a body w:vAlign w:val="both" (OOXML's Justified) survives the round trip"""
     xml, document = rt(sect_body('<w:vAlign w:val="both"/>'))
     assert document.section.valign == "both"
     assert xml.count("<w:vAlign") == 1

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Word-measured inline fraction sizing depends on paragraph content."""
+"""OOXML-measured inline fraction sizing depends on paragraph content."""
 
 import unicodedata
 from dataclasses import replace

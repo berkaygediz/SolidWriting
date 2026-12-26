@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Comment bodies and companion parts round trip verbatim.
 
-Word stores a comment as word/comments.xml, where the body can be formatted
+OOXML stores a comment as word/comments.xml, where the body can be formatted
 (bold, hyperlinks, paragraph ids), plus three companion parts
 (word/commentsExtended.xml, word/commentsIds.xml, word/commentsExtensible.xml)
 pairing the bodies by w14:paraId, plus the part's own relationships

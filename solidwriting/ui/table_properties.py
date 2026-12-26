@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Word's dialog of the same name, scoped to the cell selection. Pure presentation: the host
+"""OOXML's dialog of the same name, scoped to the cell selection. Pure presentation: the host
 captures the target range and supplies the twelve apply callbacks; every edit is applied
 LIVE, so there is no OK/commit step - only ``Done``, which commits a spec/fill the user
 tweaked without picking a preset."""

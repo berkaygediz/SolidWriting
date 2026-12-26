@@ -250,7 +250,7 @@ def test_a_seeded_band_survives_entering_the_other_one(build: Any) -> None:
 # --- the margin double-click --------------------------------
 # The SAME funnel the ribbon drives, reached from the canvas instead: a double
 # click in a margin where the section has no band yet creates one, and a Close
-# that ends a creation-only visit takes that band away again (as Word does).
+# that ends a creation-only visit takes that band away again (as OOXML does).
 # ``input/selection_controller.py`` owns the gesture; these tests hold the app
 # half of it - the real ``ensure_band_paragraph_cmd`` and the real removal.
 
@@ -401,4 +401,4 @@ def test_a_range_selection_inside_the_band_paints_rects(build: Any) -> None:
     end = DocPosition(block_id=blocks[0].id, offset=3)
     editor.set_selection(DocSelection(anchor=at, focus=end))
     assert editor.view.layer._selection_rects, "no selection rects in the band"
-    assert editor.view.layer._caret is None  # Word hides the caret for a range
+    assert editor.view.layer._caret is None  # OOXML hides the caret for a range

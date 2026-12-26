@@ -198,12 +198,12 @@ def r_fonts_xml(
 def run_props_xml(s: CharStyle, text: str = "") -> str:
     children: list[str] = []
     # w:rStyle (character-style reference) must be the first child of w:rPr; the
-    # concrete props below still override it on re-import (Word semantics).
+    # concrete props below still override it on re-import (OOXML semantics).
     if s.char_style_id:
         children.append(el("w:rStyle", {"w:val": s.char_style_id}))
     # Axis B (run level): a run that carries Arabic/Hebrew/Hangul/CJK text whose
     # model complex-script / East-Asian slot is EMPTY points those slots at the
-    # bundled fallback faces, so Word resolves the script with a face the
+    # bundled fallback faces, so OOXML resolves the script with a face the
     # package ships. Model-set slots are never overridden; an empty text keeps
     # the previous behaviour.
     cs_slot = s.font_family_complex_script
@@ -269,7 +269,7 @@ def run_props_xml(s: CharStyle, text: str = "") -> str:
     # the schema sort below places it - there is nothing to decode here.
     if s.run_change_xml:
         children.append(s.run_change_xml)
-    # Word enforces CT_RPr's xsd:sequence - sort to schema order.
+    # OOXML enforces CT_RPr's xsd:sequence - sort to schema order.
     return el("w:rPr", None, "".join(order_children(children, RPR_ORDER)))
 
 
@@ -305,8 +305,8 @@ def para_core_xml(style: ParaStyle) -> list[str]:
         "w:line": line_val,
         "w:lineRule": line_rule,
     }
-    # Auto-spacing: re-emit the autospacing attributes; Word ignores the
-    # explicit before/after when these are on, but we emit both (as Word does).
+    # Auto-spacing: re-emit the autospacing attributes; OOXML ignores the
+    # explicit before/after when these are on, but we emit both (as OOXML does).
     if style.space_before_auto:
         spacing_attrs["w:beforeAutospacing"] = "1"
     if style.space_after_auto:
@@ -516,7 +516,7 @@ def partial_p_pr_xml(p: ParaPartial) -> str:
     tab_stops = _g(p, "tab_stops")
     if tab_stops and len(tab_stops) > 0:
         out.append(el("w:tabs", None, "".join(tab_xml(t) for t in tab_stops)))
-    # Word enforces CT_PPr's xsd:sequence - sort to schema order.
+    # OOXML enforces CT_PPr's xsd:sequence - sort to schema order.
     return el("w:pPr", None, "".join(order_children(out, PPR_ORDER))) if out else ""
 
 
@@ -546,7 +546,7 @@ def shd_fill_xml(fill: str) -> str:
 
 def shd_clear_xml() -> str:
     """
-    The empty ``w:shd`` element - Word's "Shading → No Color".
+    The empty ``w:shd`` element - OOXML's "Shading → No Color".
     Emitted for a ``shading_cleared`` paragraph/style so an explicit clear
     survives re-import instead of the named style's inherited fill returning.
     """

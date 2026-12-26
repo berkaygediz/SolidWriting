@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
-"""Word's text watermark (Design > Watermark) round trip.
+"""OOXML's text watermark (Design > Watermark) round trip.
 
-Word's watermark is a VML shape (``v:textpath``) that a header part carries
+OOXML's watermark is a VML shape (``v:textpath``) that a header part carries
 behind the page (ECMA-376 Part 4). solidwriting would import it as a stray
 ``shape`` block and DROP it on export (a real data-loss gap). It is now hoisted
 out of the block stream onto ``Document.watermark`` and re-emitted as a VML
@@ -10,7 +10,7 @@ shape in every header part, so an imported watermark survives a save.
 
 The canvas renderers do not draw it yet (the frozen render pipeline has no
 watermark pass), so these tests pin the ROUND TRIP only - the model field and
-the exported VML - matching how the format-revisions work preserved what Word
+the exported VML - matching how the format-revisions work preserved what OOXML
 wrote without fabricating a renderer."""
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ from docx_fixture import (
 from solidwriting.formats.docx.pipeline import run_import
 from solidwriting.formats.docx.write_docx import write_docx
 
-# Word's own watermark shape: a v:shapetype + v:shape with a v:textpath, and
-# the PowerPlusWaterMarkObject id Word writes. Rotation 315 gives a diagonal watermark;
+# OOXML's own watermark shape: a v:shapetype + v:shape with a v:textpath, and
+# the PowerPlusWaterMarkObject id OOXML writes. Rotation 315 gives a diagonal watermark;
 # v:fill opacity .5 gives a semitransparent fill.
 _WM_VML = (
     "<w:p><w:r><w:rPr><w:noProof/></w:rPr><w:pict>"
@@ -52,7 +52,7 @@ _WM_VML = (
 
 
 def _header_with(body: str) -> str:
-    """A w:hdr part carrying VML, with the v:/o: namespaces Word declares."""
+    """A w:hdr part carrying VML, with the v:/o: namespaces OOXML declares."""
     return header_part_xml(body).replace(
         "<w:hdr ",
         '<w:hdr xmlns:v="urn:schemas-microsoft-com:vml" '
@@ -82,7 +82,7 @@ def _docx_with_header(header_body: str, body_text: str = "body") -> bytes:
 
 def test_reads_a_word_watermark_into_the_document_model() -> None:
     r"""
-    "reads a Word watermark into Document.watermark, hoisted out of the blocks"
+    "reads a OOXML watermark into Document.watermark, hoisted out of the blocks"
     """
     r = run_import(_docx_with_header(_WM_VML))
     wm = r.doc.watermark
@@ -152,7 +152,7 @@ def test_the_watermark_round_trips_idempotently() -> None:
 
 def test_a_non_watermark_header_wordart_is_not_hoisted() -> None:
     r"""
-    "header WordArt that is NOT Word's watermark shape is left alone"
+    "header WordArt that is NOT OOXML's watermark shape is left alone"
     """
     # A v:shape with a textpath but a NON-watermark id and NOT centred: this is
     # ordinary header WordArt, not Design > Watermark, so it must not be lifted.

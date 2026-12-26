@@ -190,7 +190,7 @@ def nest_run_sdt(runs: Sequence[Run], depth: int, ctx: PartCtx) -> str:
 def fld_run(kind: Literal["begin", "separate", "end"], *, dirty: bool = False) -> str:
     attrs: dict[str, str] = {"w:fldCharType": kind}
     if dirty:
-        # Word carries w:dirty on the BEGIN marker alone, spelled `true`.
+        # OOXML carries w:dirty on the BEGIN marker alone, spelled `true`.
         attrs["w:dirty"] = "true"
     return el("w:r", None, el("w:fldChar", attrs))
 

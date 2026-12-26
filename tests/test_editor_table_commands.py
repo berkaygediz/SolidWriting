@@ -359,7 +359,7 @@ def test_round_trips_a_2x2_merge_back_to_four_single_cells() -> None:
     assert tl == ["a", "b", "c", "d"]
 
 
-# ---- split_cells_cmd (Word "Split Cells…") ----------------------------------
+# ---- split_cells_cmd (OOXML "Split Cells…") ----------------------------------
 
 
 def texts_of(c: TableCell) -> list[str]:
@@ -385,7 +385,7 @@ def test_split_cells_cmd_grows_the_grid_by_one_column_for_a_1x1_cell() -> None:
     assert left is not None and right is not None
     assert left.cell is not right.cell
     assert (left.col_span, right.col_span) == (1, 1)
-    # Word: the cell BELOW the split stretches across the new band - no ragged row.
+    # OOXML: the cell BELOW the split stretches across the new band - no ragged row.
     below0, below1 = g.slots[1][0], g.slots[1][1]
     assert below0 is not None and below1 is not None
     assert below0.cell is below1.cell and below0.col_span == 2
@@ -446,7 +446,7 @@ def test_split_cells_cmd_grows_the_table_by_a_row_when_asked_for_two_rows() -> N
     top, second = g.slots[0][0], g.slots[1][0]
     assert top is not None and second is not None
     assert top.cell is not second.cell
-    # Word: the cell to the RIGHT of the split spans the two new rows.
+    # OOXML: the cell to the RIGHT of the split spans the two new rows.
     right0, right1 = g.slots[0][1], g.slots[1][1]
     assert right0 is not None and right1 is not None
     assert right0.cell is right1.cell and right0.row_span == 2
@@ -569,7 +569,7 @@ def test_split_cells_cmd_refuses_a_selection_that_cannot_tile_one_grid() -> None
 
 
 #
-# Word's "Delete Cells" dialog (its four radio buttons) and the two
+# OOXML's "Delete Cells" dialog (its four radio buttons) and the two
 # "Distribute Rows/Columns Evenly" menu commands were rebuilt Python-side
 # (``delete_cells_cmd`` over ``table_grid.delete_cells``; the distribute pair
 # over SetRowHeight / SetTableColFractions), so - like the split section above
@@ -623,7 +623,7 @@ def caret_state(
 
 
 def test_delete_cells_shift_left_pulls_the_row_together_and_blanks_the_tail() -> None:
-    """Word's "Shift cells left" radio: the rest of the band's row slides into
+    """OOXML's "Shift cells left" radio: the rest of the band's row slides into
     the gap, the vacated tail slot becomes a FRESH blank cell, and the grid
     keeps its size (row count + column count are untouched)."""
     state = EditorState(
@@ -660,7 +660,7 @@ def test_delete_cells_shift_left_refuses_a_merge_reaching_across_the_band() -> N
 
 
 def test_delete_cells_shift_up_lifts_the_column_and_blanks_the_bottom() -> None:
-    """Word's "Shift cells up" radio - the column mirror of shift left: the
+    """OOXML's "Shift cells up" radio - the column mirror of shift left: the
     cell below the pick rises into it and the last slot of the column blanks."""
     state = EditorState(
         doc=doc_with(shape_grid(2, 2)),
@@ -675,7 +675,7 @@ def test_delete_cells_shift_up_lifts_the_column_and_blanks_the_bottom() -> None:
 
 
 def test_delete_cells_delete_rows_drops_the_band_rows_in_one_invertible_step() -> None:
-    """Word's "Delete entire rows": every row of the band leaves in ONE
+    """OOXML's "Delete entire rows": every row of the band leaves in ONE
     transaction (one Ctrl+Z step), each surviving row keeps ITS OWN props, and
     the inverse puts the deleted row - props and all - back exactly."""
     rows = (
@@ -711,7 +711,7 @@ def test_delete_cells_delete_rows_drops_the_band_rows_in_one_invertible_step() -
 
 
 def test_delete_cells_delete_columns_rescales_the_column_fractions() -> None:
-    """Word's "Delete entire columns": the band's columns leave, and the
+    """OOXML's "Delete entire columns": the band's columns leave, and the
     remaining fractions keep their proportions rescaled to sum to 1 - the
     table's physical width survives the removal."""
     table = TableBlock(
@@ -741,7 +741,7 @@ def test_delete_cells_delete_columns_rescales_the_column_fractions() -> None:
 
 def test_delete_cells_of_the_whole_table_delegates_to_delete_table_cmd() -> None:
     """Deleting the last row(s)/column(s) is DELETE TABLE - the very commands
-    Word falls back to. The delegation rides ``cell_context``, which needs the
+    OOXML falls back to. The delegation rides ``cell_context``, which needs the
     caret inside a cell (the app always has one), so the pick alone is None."""
     for mode in ("delete_rows", "delete_columns"):
         table = shape_grid(2, 2)
@@ -757,7 +757,7 @@ def test_delete_cells_of_the_whole_table_delegates_to_delete_table_cmd() -> None
 
 
 def test_distribute_rows_evenly_shares_the_band_height_in_one_transaction() -> None:
-    """Word's "Distribute Rows Evenly": the band's combined height split over
+    """OOXML's "Distribute Rows Evenly": the band's combined height split over
     its rows (rows without an explicit ``w:trHeight`` count at the engine's
     auto height), every row on the "atLeast" rule so nothing clips, and the
     whole thing is ONE transaction - one Ctrl+Z step."""
@@ -816,7 +816,7 @@ def test_distribute_rows_is_a_noop_below_two_rows_and_without_a_table() -> None:
 
 
 def test_distribute_columns_evenly_evens_the_band_and_keeps_the_total_width() -> None:
-    """Word's "Distribute Columns Evenly": the band's columns take equal
+    """OOXML's "Distribute Columns Evenly": the band's columns take equal
     shares of the band's width, the OUTSIDE columns keep theirs, and the
     fractions still sum to 1 so the table's physical width survives - one op,
     one Ctrl+Z step, exact inverse."""

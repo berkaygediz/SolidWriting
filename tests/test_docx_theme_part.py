@@ -2,7 +2,7 @@
 # Copyright 2026 Berkay Gediz and SolidWriting contributors
 """Theme part round trip: the verbatim theme1.xml survives a save cycle.
 
-Word's theme carries the colour scheme and font scheme behind every
+OOXML's theme carries the colour scheme and font scheme behind every
 w:asciiTheme/w:themeColor reference. SolidWriting resolves it at import time
 for style resolution, but it never interprets the theme itself, so the raw
 subtree is kept on the model and re-emitted as word/theme/theme1.xml on export.

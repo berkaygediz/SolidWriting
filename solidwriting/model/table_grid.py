@@ -339,7 +339,7 @@ def split_rows(
     row_out: int,
     make_empty: Callable[[TableCell], TableCell],
 ) -> SplitPlan | None:
-    """Word's "Split Cells": cut EVERY cell of the normalized ``rect`` into ``col_out`` x
+    """OOXML's "Split Cells": cut EVERY cell of the normalized ``rect`` into ``col_out`` x
     ``row_out`` pieces. The top-left piece keeps the original cell (id, content, styling);
     every other piece comes from ``make_empty``.
 
@@ -501,7 +501,7 @@ def split_rows(
             if nr1 < nr0 or nc1 < nc0:
                 return None
             # The rectangle it now covers is what changed: wear the new spans
-            # (Word's neighbours stretch), keep the object when they did not.
+            # (OOXML's neighbours stretch), keep the object when they did not.
             span_r = nr1 - nr0 + 1
             span_c = nc1 - nc0 + 1
             if span_r == slot.row_span and span_c == slot.col_span:
@@ -546,14 +546,14 @@ def delete_cells(
     mode: DeleteMode,
     make_empty: Callable[[TableCell], TableCell],
 ) -> tuple[TableRow, ...] | None:
-    """Word's "Delete Cells" SHIFT modes: drop every cell of the normalized ``rect`` and close
+    """OOXML's "Delete Cells" SHIFT modes: drop every cell of the normalized ``rect`` and close
     the gap the way the dialog's radio buttons name it - ``shift_left`` pulls the band row's
     tail cells left, ``shift_up`` lifts the band column's cells that sit BELOW the pick (the
-    mode names follow the direction the survivors move; Word labels the same two actions
+    mode names follow the direction the survivors move; OOXML labels the same two actions
     "Shift cells left" / "Shift cells up").
 
     The vacated slots - the tail columns of a shifted row, the bottom rows of a shifted column
-    - become BLANK cells from ``make_empty`` (Word's grid is always full: a hole cannot be
+    - become BLANK cells from ``make_empty`` (OOXML's grid is always full: a hole cannot be
     """
     r0, r1, c0, c1 = rect.r0, rect.r1, rect.c0, rect.c1
     if r0 < 0 or c0 < 0 or r1 > grid.rows - 1 or c1 > grid.cols - 1 or r1 < r0 or c1 < c0:
@@ -590,7 +590,7 @@ def delete_cells(
             ):
                 return None  # a merge crosses the shift - torn, refuse
 
-    # Word's grid has no holes: every slot the shift vacated becomes a blank
+    # OOXML's grid has no holes: every slot the shift vacated becomes a blank
     # cell (belt and braces - a survivor clash already refused above).
     for r in range(grid.rows):
         for c in range(grid.cols):

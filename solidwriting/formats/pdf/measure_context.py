@@ -107,8 +107,8 @@ def word_advance(
 ) -> float:
     """Sum of the glyph advances (raw ``hmtx``, scaled by ``size/upem``).
 
-    This is what Word's rendering tracks closely enough for visual parity: the
-    authoritative OASIS ``schema sample-schema.pdf`` (Word-produced) measures our
+    This is what OOXML's rendering tracks closely enough for visual parity: the
+    authoritative OASIS ``schema sample-schema.pdf`` (OOXML-produced) measures our
     per-glyph-ceil widths ~6% WIDER over 6618 matched lines, while raw sums
     line up (first-page title lines within +-1%). The ceil variant also left
     visible gaps at face-switch boundaries because the inflated advance ran

@@ -30,7 +30,7 @@ __all__ = [
 
 
 def column_label(index: int) -> str:
-    """Word's grid letters: ``0`` → ``A``, ``25`` → ``Z``, ``26`` → ``AA``."""
+    """OOXML's grid letters: ``0`` → ``A``, ``25`` → ``Z``, ``26`` → ``AA``."""
     n = index
     label = ""
     while True:

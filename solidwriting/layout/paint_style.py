@@ -89,7 +89,7 @@ __all__ = [
 # --- colours ---------------------------------------------------------------
 #: Unstyled/native table grid (when a cell carries no explicit borders).
 DEFAULT_GRID_COLOR: str = "#c0c4c9"
-#: External hyperlinks paint in this blue (Word's affordance).
+#: External hyperlinks paint in this blue (OOXML's affordance).
 EXTERNAL_LINK_COLOR: str = "#0b57d0"
 #: UI-accent blue for editor chrome affordances (e.g. the band-edit boundary).
 ACCENT_BLUE: str = "#1a73e8"
@@ -97,14 +97,14 @@ ACCENT_BLUE: str = "#1a73e8"
 ANCHOR_TEXT_COLOR: str = "#202124"
 FOOTNOTE_RULE_COLOR: str = "#80868b"
 #: Non-printing formatting marks (space dots, tab arrows, pilcrows, line breaks)
-#: drawn only when "show formatting marks" is on. A muted gray-blue, like Word.
+#: drawn only when "show formatting marks" is on. A muted gray-blue, like OOXML.
 FORMATTING_MARK_COLOR: str = "#7a8aa0"
 #: Default dot-leader colour; a TOC entry paints its leader in the entry's own
 #: text colour, so this only seeds the editor theme.
 TOC_LEADER_COLOR: str = "#9aa0a6"
 IMAGE_PLACEHOLDER_COLOR: str = "#f1f3f4"
 #: Display math paints in the automatic text ink: an equation block carries no
-#: run colour, and Word draws it in the paragraph's black.
+#: run colour, and OOXML draws it in the paragraph's black.
 MATH_TEXT_COLOR: str = "#000000"
 
 # --- drawing shapes --------------------------------------------------------
@@ -118,7 +118,7 @@ SHAPE_DEFAULT_STROKE_WIDTH_PT: float = 1.0
 def shape_dash_array(dash: ShapeDash | None, width_px: float) -> tuple[float, ...]:
     """The on/off px pattern for an outline dash preset, scaled by stroke width.
 
-    proportionally longer dashes (matching Word/DrawingML). An empty tuple
+    proportionally longer dashes (matching OOXML/DrawingML). An empty tuple
     (solid, or absent) means "no dash" - the painters skip setLineDash. Shared
     by the canvas renderer and the PDF painter so a dashed outline is
     pixel-identical on screen and in the export.
@@ -263,7 +263,7 @@ def double_strike_offsets(font_size_px: float) -> tuple[float, float]:
 # Small-caps (w:smallCaps): originally-lowercase letters are uppercased and
 # drawn at this fraction of the run size. The layout BAKES this scale into a
 # reduced font_size_px on the affected sub-runs, so the painters need no
-# small-caps logic. ~0.78 approximates Word's small-cap height across fonts.
+# small-caps logic. ~0.78 approximates OOXML's small-cap height across fonts.
 
 # --- text decorations ------------------------------------------------------
 def decoration_thickness(font_size_px: float) -> float:
@@ -300,17 +300,17 @@ class RunPaint:
     underline_color: str
     strike: bool
     #: External (non-anchor) link - colour/underline follow the run's own style
-    #: (Word parity); the PDF uses this flag to attach the URI annotation.
+    #: (OOXML parity); the PDF uses this flag to attach the URI annotation.
     external_link: bool
 
 
 def run_paint(style: CharStyle) -> RunPaint:
     """Resolve a run's paint colour + underline/strike decisions.
 
-    Word parity: an external link carries no colour or underline of its own -
-    Word paints the run's own (inherited) colour with no link affordance
+    OOXML parity: an external link carries no colour or underline of its own -
+    OOXML paints the run's own (inherited) colour with no link affordance
     (measured on ``a reference schema document``: the
-    ``w:hyperlink`` runs carry no ``rStyle``/``w:color`` and Word reports
+    ``w:hyperlink`` runs carry no ``rStyle``/``w:color`` and OOXML reports
     ``Font.Color = wdColorAutomatic``), so only the model's own style colours
     the run. ``external_link`` stays in :class:`RunPaint` purely so the PDF
     side can attach the URI annotation.
@@ -352,8 +352,8 @@ BULLET_RING: str = "◦"
 #: U+25AA BLACK SMALL SQUARE - a filled square.
 BULLET_SQUARE: str = "▪"
 
-# Geometry as a fraction of the marker font size, calibrated against Word's
-# SymbolMT bullet (a private Word sample, 12pt '•' rendered at 32x): ink diameter
+# Geometry as a fraction of the marker font size, calibrated against OOXML's
+# SymbolMT bullet (a private OOXML sample, 12pt '•' rendered at 32x): ink diameter
 # 4.31pt (r 2.16pt = 0.18em), centre 2.82pt right of the marker edge (0.235em)
 # and 3.38pt above the baseline (0.282em).
 _BULLET_CENTER_X_EM = 0.235
@@ -533,7 +533,7 @@ def leader_width(font_size_px: float) -> float:
 def toc_leader_dots(available_px: float, dot_advance_px: float) -> str:
     """Period string that fills a dot leader across ``available_px``.
 
-    Word draws a dot leader as period GLYPHS of the entry's own font, so the
+    OOXML draws a dot leader as period GLYPHS of the entry's own font, so the
     pitch is the font's period advance and the dots share the text colour.
     The caller paints the result like any other run.
     """
@@ -542,7 +542,7 @@ def toc_leader_dots(available_px: float, dot_advance_px: float) -> str:
     return "." * max(0, int(available_px // dot_advance_px))
 
 # --- footnote rule ---------------------------------------------------------
-#: The separator rule spans this fraction of the content width (Word style).
+#: The separator rule spans this fraction of the content width (OOXML style).
 FOOTNOTE_RULE_WIDTH_FRACTION: float = 1 / 3
 
 # --- column separators -----------------------------------------------------
@@ -551,7 +551,7 @@ COLUMN_SEPARATOR_COLOR: str = "#c0c4c9"
 
 # --- paragraph borders (w:pBdr) --------------------------------------------
 #: Border-to-text padding (px) for a paragraph border box (w:pBdr) when no
-#: w:space is imported. Word's UI default is 1pt but reads cramped on screen;
+#: w:space is imported. OOXML's UI default is 1pt but reads cramped on screen;
 #: ~4px keeps a wide/double rule clear of the glyphs. The decor box is expanded
 #: OUTWARD by this on every side, so the border sits outside the text and the
 #: shading fill reaches the border.
@@ -585,7 +585,7 @@ def para_decor_box(x: float, y: float, d: ParaDecor) -> ParaDecorBox:
 
 # --- page borders (w:pgBorders) --------------------------------------------
 #: Default offset (px) of a page border from the page edge / text when an edge
-#: omits w:space. ~24pt is Word's typical page-border offset.
+#: omits w:space. ~24pt is OOXML's typical page-border offset.
 PAGE_BORDER_DEFAULT_SPACE = 24.0
 
 

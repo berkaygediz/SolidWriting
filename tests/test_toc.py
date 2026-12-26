@@ -251,7 +251,7 @@ def test_toc_entry_style_defaults_and_leader() -> None:
     assert lvl1.char.bold is True
     assert lvl1.char.font_size_px == 14
     assert lvl1.para.indent_left_px == 0
-    # Word's TOC field pairs the number/title separator left tab (w:pos="960"
+    # OOXML's TOC field pairs the number/title separator left tab (w:pos="960"
     # = 48pt = 64px) with the right dot-leader tab that carries the page number.
     assert lvl1.para.tab_stops == (
         TabStop(pos_px=64.0, align="left", leader="none"),
@@ -352,7 +352,7 @@ def test_build_toc_paragraphs_title_and_entries() -> None:
 
 def test_regenerated_toc_keeps_a_heading_s_list_number() -> None:
     """
-    Word's TOC field reprints the heading's list number ahead of its title
+    OOXML's TOC field reprints the heading's list number ahead of its title
     (``run("1.1")`` + tab + ``run("Introduction")``), so a regeneration has to
     carry the number too - otherwise updating the field strips the numbering.
     """

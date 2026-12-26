@@ -242,7 +242,7 @@ class _BlocksMixin(_MapperBase):
 
         def is_heading_led_section(after_index: int) -> bool:
             # Looking PAST blank/hidden lead-in paragraphs, does the section
-            # beginning after `afterIndex` open with a real section title? Word always
+            # beginning after `afterIndex` open with a real section title? OOXML always
             # bookmarks a section title for its TOC (_Toc<n> targets, or the TOC's own
             # _Part_TOC anchor). Hidden-anchor paragraphs are skipped via the IR's
             # vanish flag.
@@ -438,7 +438,7 @@ class _BlocksMixin(_MapperBase):
                 else:
                     pending = True
                     # Break out of the section when it's the cover→body boundary OR the
-                    # new section opens with a real title - Word's Next Page behavior.
+                    # new section opens with a real title - OOXML's Next Page behavior.
                     pending_force = (
                         (not seen_page_section and cover_has_content)
                         or is_heading_led_section(bi)

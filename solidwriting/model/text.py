@@ -1014,7 +1014,7 @@ def text_of_block(doc: Document, block_id: str) -> str:
 
 
 def style_at_runs(runs: Sequence[Run], offset: int) -> CharStyle | None:
-    """Style of the character BEFORE ``offset`` (Word: typing inherits what
+    """Style of the character BEFORE ``offset`` (OOXML: typing inherits what
     precedes the caret), falling back to the first run's style; None when empty."""
     cum = 0
     for r in runs:

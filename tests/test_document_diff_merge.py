@@ -204,7 +204,7 @@ def test_table_cell_track_changes_revisions_and_compare_dialog_encrypted_save(
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **kw: (str(saved_tracked), "Word Document (*.docx)")),
+        staticmethod(lambda *a, **kw: (str(saved_tracked), "OOXML document (*.docx)")),
     )
     handle = editor.compare_documents(enc_path)
     assert handle is not None

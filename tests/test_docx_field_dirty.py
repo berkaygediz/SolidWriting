@@ -3,7 +3,7 @@
 """``w:dirty`` - the stale-result flag on a field's BEGIN marker (ECMA-376 §17.14.1).
 
 A field whose cached result is out of date is written with ``w:dirty="true"`` on its ``begin``
-``w:fldChar``; Word refreshes such a field as soon as the document is opened. Computing a new
+``w:fldChar``; OOXML refreshes such a field as soon as the document is opened. Computing a new
 result clears the flag.
 """
 

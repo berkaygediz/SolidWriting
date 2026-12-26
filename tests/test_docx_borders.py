@@ -115,7 +115,7 @@ def test_blends_a_percent_pattern_with_its_foreground_and_background():
     # 50% green over white bg = (128, 255, 128)
     assert decode_shd_fill(shd) == "#80ff80"
     # pct5 with auto/auto (charter milestone + name header rows): 5% black
-    # over white = #f2f2f2, Word's light-gray tone - old code returned
+    # over white = #f2f2f2, OOXML's light-gray tone - old code returned
     # None (explicit clear) here and the gray vanished from the render.
     pct5_auto = _elem('<w:shd w:val="pct5" w:fill="auto" w:color="auto"/>')
     assert decode_shd_fill(pct5_auto) == "#f2f2f2"

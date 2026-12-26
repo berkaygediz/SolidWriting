@@ -1177,7 +1177,7 @@ def _x_at_offset(entry: _LineEntry, offset: int) -> float:
     # FOLLOWING item exists; at paragraph end it is dropped from every painted
     # fragment, so the caret offset landing past the last fragment's end_offset
     # would freeze at the last visible glyph and never advance. Advance it by the
-    # collapsed space's width (matching Word: typing a space moves the caret).
+    # collapsed space's width (matching OOXML: typing a space moves the caret).
     # ``caret_rect`` lets such an offset through by clamping to the block's true
     # ``text_len`` rather than the painted ``end_offset``.
     if offset > last_frag.end_offset:
@@ -1688,7 +1688,7 @@ def _selection_rects_between(
             last_frag = frags[-1]
             x2 = e.block.x + last_frag.x + last_frag.width + 4
         else:
-            x2 = e.block.x + 4  # empty line kept its 4px break marker (Word)
+            x2 = e.block.x + 4  # empty line kept its 4px break marker (OOXML)
         if x2 <= x1:
             continue
         rects.append(
@@ -2734,7 +2734,7 @@ def link_at(
 @dataclass(frozen=True, slots=True)
 class ColumnBoundaryHit:
     """A hit column boundary of a table: an interior border, or - when
-    ``outer`` is set - the table's own right border (the grip Word exposes to
+    ``outer`` is set - the table's own right border (the grip OOXML exposes to
     grow/shrink the whole table).
 
     """
@@ -2763,7 +2763,7 @@ class ColumnBoundaryHit:
     #: ``boundary_index``).
     bidi_visual: bool
     #: ``None`` marks an interior border, which wins when an interior edge and
-    #: the table's own edge fall in the same grip pixel, as Word prefers the
+    #: the table's own edge fall in the same grip pixel, as OOXML prefers the
     #: inner grip. ``"end"`` marks the table's right border at
     #: ``table_x + sum(col_widths)``: dragging it grows or shrinks the whole
     #: table. ``"start"`` marks the left border, which is never produced: the
@@ -2786,7 +2786,7 @@ def hit_test_column_boundary(
     Boundaries come from ``col_widths``, not row cells - merged cells make row-cell
     edges unreliable as column markers.
 
-    Two passes, in Word's precedence order: INTERIOR borders first (an inner
+    Two passes, in OOXML's precedence order: INTERIOR borders first (an inner
     grip wins the pixel it shares with the table's own edge), then the table's
     RIGHT border (``outer="end"``) - the grip that resizes the whole table.
     The LEFT border is deliberately absent: the table's move handle sits on the
@@ -2945,7 +2945,7 @@ def hit_test_row_boundary(
     return None
 
 
-#: Word's table move handle is a 14px icon sitting ON a table's top-left corner
+#: OOXML's table move handle is a 14px icon sitting ON a table's top-left corner
 #: (the four-way arrow you drag to reposition the block). It grew from the
 #: first 12px draft because the icon reads too small to discover when it only
 #: parks on the corner.
@@ -2959,7 +2959,7 @@ TABLE_MOVE_HANDLE_INNER_TOL_PX: float = 1.0
 
 @dataclass(frozen=True, slots=True)
 class TableMoveHandleHit:
-    """Word's table move handle (the top-left corner icon) under a point.
+    """OOXML's table move handle (the top-left corner icon) under a point.
 
     Carries the corner the icon is drawn at - same reason ``ColumnBoundaryHit``
     carries ``table_x``/``table_y``: the hover and the live drag preview need
@@ -2980,7 +2980,7 @@ def hit_test_table_move_handle(
     x: float,
     y: float,
 ) -> TableMoveHandleHit | None:
-    """The table move handle under a point: the icon Word parks on a table's top-left corner,
+    """The table move handle under a point: the icon OOXML parks on a table's top-left corner,
     dragged to reposition the whole block.
 
     PRESS semantics: only the corner box itself (plus its small overhang) grabs the block, so
@@ -3019,7 +3019,7 @@ def table_move_affordance(
     the table - in both cases the hit parks the icon on the table's top-left
     corner (``x``/``y`` are always that corner).
 
-    Word keeps the corner icon visible while the pointer rests anywhere over a
+    OOXML keeps the corner icon visible while the pointer rests anywhere over a
     table, so an ordinary user sees the thing to grab instead of having to hunt
     the one pixel it lives on. Presses must NOT widen with it (a click in a cell
     still has to place a caret), so ``on_mouse_down`` keeps probing
@@ -3043,7 +3043,7 @@ def table_move_affordance(
     return None
 
 
-#: Word's bottom-corner resize targets: a square reaching ``TABLE_CORNER_PX``
+#: OOXML's bottom-corner resize targets: a square reaching ``TABLE_CORNER_PX``
 #: INTO the table from the corner plus ``TABLE_CORNER_TOL_PX`` outside it. The
 #: press probes the column/row GRIPS first, so their 6px bands along the bottom
 #: edge and the right border keep their pixels and this corner owns the rest of
@@ -3105,7 +3105,7 @@ def hit_test_table_corner(
     Both bottom corners are targets (bottom-right resizes width + height,
     bottom-left height only). Probed AFTER the column/row grips by every caller
     - a grip band and a corner square overlap near the very corner, and the
-    border grips keep the pixels they already owned (Word draws the same
+    border grips keep the pixels they already owned (OOXML draws the same
     diagonal zone just inside the corner).
 
     """

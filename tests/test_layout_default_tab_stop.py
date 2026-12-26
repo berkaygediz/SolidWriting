@@ -94,7 +94,7 @@ def deterministic_measure() -> Iterator[None]:
 
 
 def test_falls_back_to_words_0_5in_48px_default_when_the_doc_sets_none():
-    """falls back to Word's 0.5in (48px) default when the doc sets none"""
+    """falls back to OOXML's 0.5in (48px) default when the doc sets none"""
     assert tabbed_x(tabbed_doc()) == close(48, 1)
 
 

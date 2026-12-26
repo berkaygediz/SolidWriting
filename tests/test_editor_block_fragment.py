@@ -227,7 +227,7 @@ def test_replacing_everything_with_blocks_restores_them_losslessly() -> None:
         "equation",
         "paragraph",
     ]
-    # The equation ended the body, so Word's trailing paragraph rule added one.
+    # The equation ended the body, so OOXML's trailing paragraph rule added one.
     assert texts(after) == texts(doc) + [""]
     # Pasted nodes are new nodes: the source document is untouched and can be
     # pasted again without shared identity. The one exception is the caret

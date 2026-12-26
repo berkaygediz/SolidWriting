@@ -19,7 +19,7 @@ from docx_fixture import CONTENT_TYPES_XML, document_xml, make_docx
 from solidwriting.formats.docx.pipeline import run_import
 from solidwriting.formats.docx.write_docx import write_docx
 
-# Source form (self-closing, like Word writes it).
+# Source form (self-closing, like OOXML writes it).
 _TRACKED_MARKERS = (
     "<w:bidi/>",
     "<w:rtlGutter/>",

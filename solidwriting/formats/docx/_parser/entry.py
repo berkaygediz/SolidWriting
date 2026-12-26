@@ -187,7 +187,7 @@ def parse_header_footer_xml(
 
     Pass the document's sdt registry so band controls join the same id space.
 
-    ``watermark_out`` collects Word's text watermark found in this part (it is
+    ``watermark_out`` collects OOXML's text watermark found in this part (it is
     document-wide, so the caller keeps the first across all header parts).
     """
     registry: dict[str, IRSdtProps] = {} if sdts is None else sdts

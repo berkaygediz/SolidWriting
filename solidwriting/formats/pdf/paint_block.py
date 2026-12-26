@@ -596,12 +596,12 @@ def paint_line(
             word_spacing_px = frag.word_spacing_px if frag.word_spacing_px is not None else 0
             cur_x = x
             for seg in segs:
-                # Word lays each glyph out on ceil-ed integer-pixel advances
+                # OOXML lays each glyph out on ceil-ed integer-pixel advances
                 # (measure_context.word_advance) - reserve the SAME amount so
                 # the next segment starts where layout expects it. The visible
-                # pen positions inside an LTR run follow Word too, word by
+                # pen positions inside an LTR run follow OOXML too, word by
                 # word: every word starts at the ceil-ed cumulative pen (line
-                # ends land within intra-word drift of Word's), while RTL runs
+                # ends land within intra-word drift of OOXML's), while RTL runs
                 # Word spacing keeps its dedicated pen path.
                 seg_advance = word_advance(
                     seg.font, seg.text, size_px, kerning_min_px=s.kerning_min_px

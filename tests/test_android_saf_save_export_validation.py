@@ -296,7 +296,7 @@ def test_android_saf_save_as_docx_content_uri_preserves_uri_and_retargets_save(
     monkeypatch.setattr(editor, "_should_stream_save", lambda: True)
 
     with file_dialogs(
-        save_path=uri, selected="Word document (*.docx)"
+        save_path=uri, selected="OOXML document (*.docx)"
     ):
         editor.save_docx_as()
 
@@ -342,7 +342,7 @@ def test_android_saf_save_as_docm_uses_remembered_provider_display_name(
     editor = build(doc=doc_of("docm cached name document"))
     type_text(editor, " edited")
     monkeypatch.setattr(editor, "_should_stream_save", lambda: True)
-    with file_dialogs(save_path=opaque_uri, selected="Word document (*.docx)"):
+    with file_dialogs(save_path=opaque_uri, selected="OOXML document (*.docx)"):
         editor.save_docx_as()
     assert editor._save_error_box is None
     assert editor._save_path == opaque_uri
@@ -372,7 +372,7 @@ def test_android_saf_save_as_docx_content_uri_failure_is_visible(
     uri = "content://com.example.provider/document/broken.docx"
     caplog.set_level(logging.ERROR, logger="solidwriting.ui.main_window")
 
-    with file_dialogs(save_path=uri, selected="Word document (*.docx)"):
+    with file_dialogs(save_path=uri, selected="OOXML document (*.docx)"):
         editor.save_docx_as()
 
     assert store.get(uri, b"") == b""
@@ -482,7 +482,7 @@ def test_android_content_uri_ctrl_s_keeps_original_target(
     uri = "content://com.example.provider/document/original.docx"
     store[uri] = original_blob
 
-    with file_dialogs(open_path=uri, selected="Word document (*.docx)"):
+    with file_dialogs(open_path=uri, selected="OOXML document (*.docx)"):
         editor.open_docx()
     assert wait_for_open(editor, qapp)
     assert editor._save_path == uri
@@ -512,7 +512,7 @@ def test_android_content_uri_ctrl_s_keeps_original_target(
     assert cache_path.read_bytes() == staged_before
 
     new_uri = "content://com.example.provider/document/copy.docx"
-    with file_dialogs(save_path=new_uri, selected="Word document (*.docx)"):
+    with file_dialogs(save_path=new_uri, selected="OOXML document (*.docx)"):
         editor.save_docx_as()
     assert editor._save_path == new_uri
     assert store[new_uri][:2] == b"PK"
