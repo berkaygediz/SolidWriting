@@ -45,15 +45,51 @@ LIVE_TOOL_SCHEMAS: list[dict[str, Any]] = [
     },
     {
         "name": "live_replace_text",
-        "description": "Find and replace text in the open SolidWriting document.",
+        "description": (
+            "Find and replace text in the open SolidWriting document "
+            "(supports dry-run preview and Track Changes suggestions)."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string"},
                 "replacement": {"type": "string"},
                 "replace_all": {"type": "boolean", "default": True},
+                "preview": {"type": "boolean", "default": False},
+                "as_suggestions": {"type": "boolean", "default": False},
+                "author": {"type": "string", "default": "AI Assistant"},
             },
             "required": ["query", "replacement"],
+        },
+    },
+    {
+        "name": "live_preview_edit",
+        "description": (
+            "Dry-run structured edits against the active SolidWriting document "
+            "and return the diff without modifying the editor."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "edits": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["edits"],
+        },
+    },
+    {
+        "name": "live_apply_edit",
+        "description": (
+            "Apply structured edits to the active SolidWriting document as Track Changes "
+            "suggestions (default) or direct edits."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "edits": {"type": "array", "items": {"type": "object"}},
+                "as_suggestions": {"type": "boolean", "default": True},
+                "author": {"type": "string", "default": "AI Assistant"},
+            },
+            "required": ["edits"],
         },
     },
     {

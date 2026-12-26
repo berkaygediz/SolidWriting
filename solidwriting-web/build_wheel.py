@@ -53,6 +53,11 @@ REQUIRED_UNIFIED_LIBS_FILES = (
     *(f"{package}/__init__.py" for package in UNIFIED_LIBS_ROOT_PACKAGES),
     "xml/nodes.py",
     "ooxml/wml/__init__.py",
+    "ooxml/symbol_fonts.py",
+    "ooxml_crypto/_aes.py",
+    "ooxml_crypto/_odt.py",
+    "hyphenation/languages.py",
+    "textprep/arabic.py",
 )
 TOP_LEVEL_MODULES = (
     "__init__.py",

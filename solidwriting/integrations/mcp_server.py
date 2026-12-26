@@ -15,12 +15,14 @@ from solidwriting.cli import convert, document_stats, inspect_document
 from solidwriting.formats.builder import DocumentBuilder
 from solidwriting.formats.document_input import load_document_bytes
 from solidwriting.formats.docx.write_docx import write_docx
+from solidwriting.integrations.doc_patch import apply_edits_to_document
 from solidwriting.integrations.ipc_security import (
     atomic_write_bytes,
     ensure_allowed_path,
 )
 from solidwriting.integrations.live_ipc import LIVE_MCP_ENDPOINT
 from solidwriting.integrations.live_tools import LIVE_TOOL_SCHEMAS, make_live_handlers
+from solidwriting.model.diff import build_tracked_changes_document, diff_documents
 from solidwriting.model.text import iter_paragraphs, text_of_runs
 
 __all__ = [
@@ -75,9 +77,18 @@ def _input_document(
     return path
 
 
+def _opt_password(args: dict[str, Any], key: str = "password") -> str | None:
+    raw = args.get(key)
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise ValueError(f"'{key}' must be a string.")
+    return raw
+
+
 def _tool_read_document(args: dict[str, Any], roots: tuple[Path, ...]) -> dict[str, Any]:
     path = _input_document(args, roots)
-    result = load_document_bytes(path.read_bytes(), path.name)
+    result = load_document_bytes(path.read_bytes(), path.name, password=_opt_password(args))
     paragraphs = [
         text_of_runs(p.runs)
         for p in iter_paragraphs(result.doc)
@@ -93,7 +104,7 @@ def _tool_read_document(args: dict[str, Any], roots: tuple[Path, ...]) -> dict[s
 
 def _tool_inspect_document(args: dict[str, Any], roots: tuple[Path, ...]) -> dict[str, Any]:
     path = _input_document(args, roots)
-    result = load_document_bytes(path.read_bytes(), path.name)
+    result = load_document_bytes(path.read_bytes(), path.name, password=_opt_password(args))
     data = inspect_document(result.doc)
     data["warnings"] = [w.code for w in result.warnings]
     return data
@@ -101,13 +112,13 @@ def _tool_inspect_document(args: dict[str, Any], roots: tuple[Path, ...]) -> dic
 
 def _tool_document_stats(args: dict[str, Any], roots: tuple[Path, ...]) -> dict[str, Any]:
     path = _input_document(args, roots)
-    result = load_document_bytes(path.read_bytes(), path.name)
+    result = load_document_bytes(path.read_bytes(), path.name, password=_opt_password(args))
     return document_stats(result.doc)
 
 
 def _tool_extract_outline(args: dict[str, Any], roots: tuple[Path, ...]) -> dict[str, Any]:
     path = _input_document(args, roots)
-    result = load_document_bytes(path.read_bytes(), path.name)
+    result = load_document_bytes(path.read_bytes(), path.name, password=_opt_password(args))
     entries: list[dict[str, Any]] = []
     for idx, p in enumerate(iter_paragraphs(result.doc)):
         lvl = _heading_level(p.style.named_style)
@@ -121,7 +132,7 @@ def _tool_search_document(args: dict[str, Any], roots: tuple[Path, ...]) -> dict
     path = _input_document(args, roots)
     query = str(args.get("query") or "")
     q_low = query.casefold()
-    result = load_document_bytes(path.read_bytes(), path.name)
+    result = load_document_bytes(path.read_bytes(), path.name, password=_opt_password(args))
     hits: list[dict[str, Any]] = []
     for idx, p in enumerate(iter_paragraphs(result.doc)):
         txt = text_of_runs(p.runs)
@@ -148,7 +159,12 @@ def _tool_convert_document(args: dict[str, Any], roots: tuple[Path, ...]) -> dic
     if src == dst:
         raise ValueError("Input and output must be different files.")
     dst.parent.mkdir(parents=True, exist_ok=True)
-    convert(src, dst)
+    convert(
+        src,
+        dst,
+        password=_opt_password(args),
+        encrypt_password=_opt_password(args, "encrypt_password"),
+    )
     return {"converted": True, "source": str(src), "target": str(dst)}
 
 
@@ -173,6 +189,99 @@ def _tool_create_document(args: dict[str, Any], roots: tuple[Path, ...]) -> dict
     payload = res.bytes
     atomic_write_bytes(dst, payload)
     return {"created": True, "path": str(dst), "bytes": len(payload)}
+
+
+def _tool_diff_documents(args: dict[str, Any], roots: tuple[Path, ...]) -> dict[str, Any]:
+    base_path = _input_document(args, roots, key="base_path")
+    rev_path = _input_document(args, roots, key="revised_path")
+    base_doc = load_document_bytes(
+        base_path.read_bytes(), base_path.name, password=_opt_password(args, "base_password")
+    ).doc
+    rev_doc = load_document_bytes(
+        rev_path.read_bytes(), rev_path.name, password=_opt_password(args, "revised_password")
+    ).doc
+    diff = diff_documents(base_doc, rev_doc)
+    return {
+        "base_path": str(base_path),
+        "revised_path": str(rev_path),
+        "diff": diff.to_dict(),
+        "markdown": diff.to_markdown(),
+    }
+
+
+def _tool_preview_document_diff(
+    args: dict[str, Any], roots: tuple[Path, ...]
+) -> dict[str, Any]:
+    path = _input_document(args, roots)
+    edits = args.get("edits")
+    if not isinstance(edits, list):
+        raise ValueError("'edits' must be a list of edit objects.")
+    loaded = load_document_bytes(path.read_bytes(), path.name, password=_opt_password(args))
+    proposed, applied = apply_edits_to_document(loaded.doc, edits)
+    diff = diff_documents(loaded.doc, proposed)
+    return {
+        "path": str(path),
+        "dry_run": True,
+        "applied_edits": applied,
+        "diff": diff.to_dict(),
+        "markdown": diff.to_markdown(),
+    }
+
+
+def _tool_apply_document_patch(
+    args: dict[str, Any], roots: tuple[Path, ...]
+) -> dict[str, Any]:
+    path = _input_document(args, roots)
+    edits = args.get("edits")
+    if not isinstance(edits, list):
+        raise ValueError("'edits' must be a list of edit objects.")
+    loaded = load_document_bytes(path.read_bytes(), path.name, password=_opt_password(args))
+    proposed, applied = apply_edits_to_document(loaded.doc, edits)
+    diff = diff_documents(loaded.doc, proposed)
+    dry_run = bool(args.get("dry_run", False))
+    as_suggestions = bool(args.get("as_suggestions", False))
+    author = str(args.get("author") or "AI Assistant")
+    if dry_run:
+        return {
+            "path": str(path),
+            "dry_run": True,
+            "written": False,
+            "applied_edits": applied,
+            "diff": diff.to_dict(),
+            "markdown": diff.to_markdown(),
+        }
+    target_raw = args.get("target_path")
+    if isinstance(target_raw, str) and target_raw.strip():
+        dst = ensure_allowed_path(
+            target_raw, roots, extensions=_MCP_CREATE_EXTENSIONS, must_exist=False
+        )
+    else:
+        dst = ensure_allowed_path(
+            str(path), roots, extensions=_MCP_CREATE_EXTENSIONS, must_exist=True
+        )
+    if as_suggestions:
+        final_doc, _review = build_tracked_changes_document(loaded.doc, proposed, author=author)
+    else:
+        final_doc = proposed
+    images = {m.src: m.bytes for m in loaded.media}
+    payload = write_docx(final_doc, images=images).bytes
+    enc_pw = _opt_password(args, "encrypt_password")
+    if enc_pw is not None:
+        from unified_libs.ooxml_crypto import encrypt_ooxml_agile
+
+        payload = encrypt_ooxml_agile(payload, enc_pw)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_bytes(dst, payload)
+    return {
+        "path": str(dst),
+        "dry_run": False,
+        "written": True,
+        "as_suggestions": as_suggestions,
+        "applied_edits": applied,
+        "bytes": len(payload),
+        "diff": diff.to_dict(),
+        "markdown": diff.to_markdown(),
+    }
 
 
 _TOOLS: dict[
@@ -255,6 +364,51 @@ _TOOLS: dict[
             "required": ["target_path"],
         },
         _tool_create_document,
+    ),
+    "diff_documents": (
+        "Compare two local documents and return structural block, word, table, and format diffs.",
+        {
+            "type": "object",
+            "properties": {
+                "base_path": {"type": "string"},
+                "revised_path": {"type": "string"},
+                "base_password": {"type": "string"},
+                "revised_password": {"type": "string"},
+            },
+            "required": ["base_path", "revised_path"],
+        },
+        _tool_diff_documents,
+    ),
+    "preview_document_diff": (
+        "Dry-run a list of edits on a document and preview the structural diff without writing.",
+        {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "password": {"type": "string"},
+                "edits": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["path", "edits"],
+        },
+        _tool_preview_document_diff,
+    ),
+    "apply_document_patch": (
+        "Apply edits to a .docx file directly or as OOXML Track Changes suggestions.",
+        {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "target_path": {"type": "string"},
+                "password": {"type": "string"},
+                "encrypt_password": {"type": "string"},
+                "edits": {"type": "array", "items": {"type": "object"}},
+                "dry_run": {"type": "boolean", "default": False},
+                "as_suggestions": {"type": "boolean", "default": False},
+                "author": {"type": "string", "default": "AI Assistant"},
+            },
+            "required": ["path", "edits"],
+        },
+        _tool_apply_document_patch,
     ),
 }
 

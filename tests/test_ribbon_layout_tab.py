@@ -58,11 +58,13 @@ LINE_ITEM = f"{GROUP}.line-numbers"
 BREAK_ITEM = f"{GROUP}.column-break"
 
 COLUMNS_DIALOG_ITEM = f"{GROUP}.configure-multi-column-section-layout-an"
+HYPHENATION_DIALOG_ITEM = f"{GROUP}.configure-automatic-hyphenation-zone-upp"
 
 #: The group's build order - also what ``PORT_GROUP_ITEMS`` has to spell out.
 ORDER = (
     DIALOG_ITEM,
     COLUMNS_DIALOG_ITEM,
+    HYPHENATION_DIALOG_ITEM,
     MARGINS_ITEM,
     ORIENTATION_ITEM,
     SIZE_ITEM,

@@ -106,6 +106,12 @@ class LayoutTabMixin:
             "Configure multi-column section layout and column spacing",
             self.app.open_columns_dialog,
         )
+        self.big_btn(
+            ICONS.get("hyphenation", ICONS["pageSetup"]),
+            "Hyphen-\nation",
+            "Configure automatic hyphenation, zone, uppercase rules, and consecutive limit",
+            self.app.open_hyphenation_dialog,
+        )
         self._build_layout_geometry()
         self._build_layout_paragraph(panel)
         self.group(panel, "Arrange")

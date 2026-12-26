@@ -158,34 +158,49 @@ class FontFace:
             return 0
         return self._kern_pairs.get((left_glyph, right_glyph), 0)
 
-    def layout(self, text: str) -> FontLayout:
+    def layout(self, text: str, *, apply_kerning: bool = False) -> FontLayout:
         """Return unscaled advance width and glyph names for ``text``.
 
-        One glyph entry per code point: no kerning and no GSUB shaping.
+        One glyph entry per code point; optional pair kerning from TrueType ``kern``.
         """
         metrics = self._metrics
         cmap = self._cmap
         notdef = self._notdef
+        kern = self._kern_pairs if apply_kerning else None
         total = 0
         names: list[str] = []
+        prev_glyph: str | None = None
         for ch in text:
             glyph = cmap.get(ord(ch))
             if glyph is not None and glyph in metrics:
+                if kern and prev_glyph is not None:
+                    total += kern.get((prev_glyph, glyph), 0)
                 names.append(glyph)
                 total += metrics[glyph][0]
+                prev_glyph = glyph
             else:
                 names.append(".notdef")
                 total += notdef
+                prev_glyph = None
         return FontLayout(advance_width=float(total), glyphs=tuple(names))
 
-    def layout_advance(self, text: str) -> float:
+    def layout_advance(self, text: str, *, apply_kerning: bool = False) -> float:
         metrics = self._metrics
         cmap = self._cmap
         notdef = self._notdef
+        kern = self._kern_pairs if apply_kerning else None
         total = 0
+        prev_glyph: str | None = None
         for ch in text:
             glyph = cmap.get(ord(ch))
-            total += metrics[glyph][0] if glyph is not None and glyph in metrics else notdef
+            if glyph is not None and glyph in metrics:
+                if kern and prev_glyph is not None:
+                    total += kern.get((prev_glyph, glyph), 0)
+                total += metrics[glyph][0]
+                prev_glyph = glyph
+            else:
+                total += notdef
+                prev_glyph = None
         return float(total)
 
 

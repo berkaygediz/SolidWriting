@@ -110,6 +110,13 @@ class ReviewTabMixin:
             "Show document and selection word count statistics",
             app.open_word_count_dialog,
         )
+        self.group(panel, "Compare")
+        self.big_btn(
+            ICONS.get("compare", ICONS["outline"]),
+            "Compare\nDocs",
+            "Compare the active document with another DOCX/ODT/MD/HTML file",
+            app.compare_documents,
+        )
 
     def sync_review_modes(self: Any) -> None:
         """Pressed state of the Tracking group follows the live mode.

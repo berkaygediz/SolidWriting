@@ -709,7 +709,9 @@ def prepare_run_segment(
     split = script_split_runs(apply_case_transforms(runs))
     return PreparedRunSegment(
         prepared=prepare_rich_inline(
-            _to_items(split, compact_fraction, hyphenate), white_space
+            _to_items(split, compact_fraction, hyphenate),
+            white_space,
+            word_line_break_exceptions=True,
         ),
         runs=split,
     )

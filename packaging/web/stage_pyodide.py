@@ -107,7 +107,15 @@ LEGAL_FILES = (
     "COPYING.LESSER",
     "LICENSE.PYTHON",
 )
-SHELL_FILES = ("index.html", "worker.js", "bridge.py", "_headers", "icon.svg")
+SHELL_FILES = (
+    "index.html",
+    "worker.js",
+    "sw.js",
+    "manifest.webmanifest",
+    "bridge.py",
+    "_headers",
+    "icon.svg",
+)
 SRC_FILES = (
     "templates.js",
     "settings.js",
@@ -445,8 +453,11 @@ def stage_site_payload(
     worker_source = (web_root / "worker.js").read_text(encoding="utf-8")
     if worker_source.count(WORKER_PLACEHOLDER) != 1:
         raise StageError("worker.js must contain exactly one manifest placeholder")
+    sw_source = (web_root / "sw.js").read_text(encoding="utf-8")
+    if sw_source.count(WORKER_PLACEHOLDER) != 1:
+        raise StageError("sw.js must contain exactly one manifest placeholder")
 
-    for name in ("index.html", "bridge.py", "_headers", "icon.svg"):
+    for name in ("index.html", "manifest.webmanifest", "bridge.py", "_headers", "icon.svg"):
         _copy_tree_file(web_root / name, site_dir / name)
     for name in SRC_FILES:
         _copy_tree_file(web_root / "src" / name, site_dir / "src" / name)
@@ -501,15 +512,19 @@ def stage_site_payload(
     manifest_digest = sha256_hex(manifest_bytes)
     staged_worker = worker_source.replace(WORKER_PLACEHOLDER, manifest_digest)
     (site_dir / "worker.js").write_text(staged_worker, encoding="utf-8", newline="\n")
+    staged_sw = sw_source.replace(WORKER_PLACEHOLDER, manifest_digest)
+    (site_dir / "sw.js").write_text(staged_sw, encoding="utf-8", newline="\n")
 
     # Self-check staged manifest before returning.
     verify_staged_manifest(site_dir)
     if WORKER_PLACEHOLDER in (site_dir / "worker.js").read_text(encoding="utf-8"):
         raise StageError("staged worker.js still contains the manifest placeholder")
+    if WORKER_PLACEHOLDER in (site_dir / "sw.js").read_text(encoding="utf-8"):
+        raise StageError("staged sw.js still contains the manifest placeholder")
     return {
         "site_dir": str(site_dir),
         "manifest_sha256": manifest_digest,
-        "files": len(manifest["files"]) + 2,
+        "files": len(manifest["files"]) + 3,
         "manifest_files": manifest["files"],
     }
 
@@ -520,7 +535,7 @@ def build_manifest(site_dir: Path, *, wheel_name: str) -> dict[str, object]:
         if not path.is_file():
             continue
         rel = path.relative_to(site_dir).as_posix()
-        if rel in (MANIFEST_NAME, "worker.js"):
+        if rel in (MANIFEST_NAME, "worker.js", "sw.js"):
             continue
         data = path.read_bytes()
         files[rel] = {"sha256": sha256_hex(data), "size": len(data)}
@@ -555,6 +570,11 @@ def verify_staged_manifest(site_dir: Path) -> None:
     expected_digest = sha256_hex(manifest_bytes)
     if expected_digest not in worker_text:
         raise StageError("staged worker.js does not embed the asset manifest SHA-256")
+    sw_text = (site_dir / "sw.js").read_text(encoding="utf-8")
+    if expected_digest not in sw_text:
+        raise StageError("staged sw.js does not embed the asset manifest SHA-256")
+    if "manifest.webmanifest" not in files:
+        raise StageError("staged manifest is missing manifest.webmanifest")
 
 
 def stage_pyodide_site(
