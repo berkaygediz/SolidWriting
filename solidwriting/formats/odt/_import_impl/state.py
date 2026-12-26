@@ -14,6 +14,7 @@ from solidwriting.formats.docx.types import MediaCollector, WarningSink
 from solidwriting.formats.odt._namespaces import (
     _DRAW,
     _FO,
+    _LOEXT,
     _STYLE,
     _SVG,
     _TEXT,
@@ -28,8 +29,8 @@ _MAX_PICTURE_PART_BYTES = 32 * 1024 * 1024
 _MAX_PICTURE_TOTAL_BYTES = 128 * 1024 * 1024
 _MAX_PICTURE_PARTS = 2048
 _MAX_MATH_OBJECT_PART_BYTES = 4 * 1024 * 1024
-_MAX_MATH_OBJECT_TOTAL_BYTES = 16 * 1024 * 1024
-_MAX_MATH_OBJECT_PARTS = 128
+_MAX_MATH_OBJECT_TOTAL_BYTES = 64 * 1024 * 1024
+_MAX_MATH_OBJECT_PARTS = 1024
 _MATH_OBJECT_NAME_RE = re.compile(r"^Object [1-9][0-9]*$")
 _PAGE_IMAGE_FRAME_PROPERTIES = frozenset(
     (
@@ -51,6 +52,7 @@ _PAGE_IMAGE_PROPERTIES = frozenset(
         f"{_XLINK}|show",
         f"{_XLINK}|actuate",
         f"{_DRAW}|mime-type",
+        f"{_LOEXT}|mime-type",
     )
 )
 _PAGE_IMAGE_GRAPHIC_PROPERTIES = {
@@ -109,6 +111,7 @@ _CHARACTER_IMAGE_IGNORED_PROPERTIES = frozenset(
                 "start-line-spacing-vertical",
                 "end-line-spacing-horizontal",
                 "end-line-spacing-vertical",
+                "fill",
                 "fill-color",
                 "luminance",
                 "contrast",
@@ -146,6 +149,8 @@ class _Style:
     row: dict[str, str] = field(default_factory=dict)
     column: dict[str, str] = field(default_factory=dict)
     table: dict[str, str] = field(default_factory=dict)
+    master_page_name: str | None = None
+    section_columns: tuple[int, float] | None = None
 
 
 @dataclass(slots=True)
@@ -158,6 +163,8 @@ class _ImportState:
     pictures: dict[str, tuple[bytes, str]] = field(default_factory=dict)
     flat_pictures: dict[int, tuple[bytes, str]] = field(default_factory=dict)
     math_objects: dict[str, MathEquation] = field(default_factory=dict)
+    block_master_pages: dict[str, str] = field(default_factory=dict)
+    has_continuous_section: bool = False
     flat_math_objects: dict[int, MathEquation] = field(default_factory=dict)
     list_styles: dict[str, ListDefinition | None] = field(default_factory=dict)
     font_faces: dict[str, str] = field(default_factory=dict)

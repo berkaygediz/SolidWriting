@@ -689,7 +689,14 @@ def _empty_line_metrics(p: Paragraph, line_grid_px: float | None = None) -> tupl
         "exact",
         "atLeast",
     ):
-        font_size = 16.0
+        # Word's single-spaced empty paragraph uses the 12pt line box for
+        # normal/large mark sizes, while explicit tiny spacer marks (< 7.5pt,
+        # e.g. 2pt trailing paragraphs after full-page tables) keep their size.
+        font_size = (
+            run_style.font_size_px
+            if run_style is not None and 0.0 < run_style.font_size_px < 10.0
+            else 16.0
+        )
         natural = font_size
         height = _line_box_height(p.style, font_size, natural, line_grid_px)
         return height, (height - natural) / 2 + font_size * 0.8
@@ -5920,6 +5927,8 @@ def _layout_document(
     # guards (forced progress, atomic placement).
     col_idx = 0
     col_start_count = 0
+    col_band_top = content_top
+    col_band_max_y = content_top
     floats: list[_Float] = []
     FLOAT_GUTTER = 10.0
 
@@ -5932,7 +5941,8 @@ def _layout_document(
         return len(page.blocks) > col_start_count
 
     def hard_page() -> None:
-        nonlocal col_idx, col_start_count, page, y, reserved, floats
+        nonlocal col_idx, col_start_count, col_band_top, col_band_max_y
+        nonlocal page, y, reserved, floats
         note_flow_end()
         col_idx = 0
         col_start_count = 0
@@ -5947,21 +5957,24 @@ def _layout_document(
         page_reserved.append(0.0)
         reserved = 0.0  # footnote reservations are per PAGE
         y = content_top  # space-before is suppressed at the top of a page
+        col_band_top = content_top
+        col_band_max_y = content_top
         floats = []
 
     def new_page() -> None:
-        nonlocal col_idx, col_start_count, y, floats
+        nonlocal col_idx, col_start_count, col_band_max_y, y, floats
         if col_idx + 1 < col_count:
+            col_band_max_y = max(col_band_max_y, y)
             col_idx += 1
             col_start_count = len(page.blocks)
             note_flow_end()
-            y = content_top
+            y = col_band_top
             floats = []
         else:
             hard_page()
 
     def restamp_empty_page() -> None:
-        nonlocal col_idx, col_start_count, y, floats
+        nonlocal col_idx, col_start_count, col_band_top, col_band_max_y, y, floats
         page.width_px = sec.page_width_px
         page.height_px = sec.page_height_px
         page.margin_px = page_margins
@@ -5983,16 +5996,23 @@ def _layout_document(
         col_idx = 0
         col_start_count = 0
         y = content_top
+        col_band_top = content_top
+        col_band_max_y = content_top
         floats = []
         # The design now BEGINS under the new section - it aligns as that one asks.
         page_marks[page.index] = []
         page_end_y[page.index] = y
 
     def start_section_page(break_type: SectionBreakType) -> None:
-        nonlocal col_idx, col_start_count, y, floats, page
+        nonlocal col_idx, col_start_count, col_band_top, col_band_max_y, y, floats, page
         if break_type == "continuous":
-            # A continuous break stays on this page; the section geometry
-            # swap happens in apply_section() instead.
+            # A continuous break stays on this page; reconcile column-band y so
+            # multi-column mid-page sections start and finish at the current y.
+            y = max(y, col_band_max_y)
+            col_idx = 0
+            col_start_count = len(page.blocks)
+            col_band_top = y
+            col_band_max_y = y
             return
         if break_type == "nextColumn":
             # A nextColumn break moves the cursor to the next newspaper

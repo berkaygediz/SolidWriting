@@ -52,6 +52,19 @@ def _collect_styles(
         row_node = _find_child(node, _STYLE, "table-row-properties", ns)
         column_node = _find_child(node, _STYLE, "table-column-properties", ns)
         table_node = _find_child(node, _STYLE, "table-properties", ns)
+        section_node = _find_child(node, _STYLE, "section-properties", ns)
+        sec_cols: tuple[int, float] | None = None
+        if section_node is not None:
+            cols_node = _find_child(section_node, _STYLE, "columns", ns)
+            if cols_node is not None:
+                raw_count = _attr(cols_node, _FO, "column-count", ns)
+                try:
+                    col_count = int(raw_count) if raw_count else 0
+                except ValueError:
+                    col_count = 0
+                if col_count >= 1:
+                    raw_gap = _length(_attr(cols_node, _FO, "column-gap", ns))
+                    sec_cols = (col_count, 36.0 if raw_gap is None else max(0.0, raw_gap))
         styles[(family, name)] = _Style(
             family=family,
             parent=_attr(node, _STYLE, "parent-style-name", ns),
@@ -70,6 +83,8 @@ def _collect_styles(
                 else _normalise_properties(column_node, ns)
             ),
             table={} if table_node is None else _normalise_properties(table_node, ns),
+            master_page_name=_attr(node, _STYLE, "master-page-name", ns) or None,
+            section_columns=sec_cols,
         )
     for node in _descendants(root, _STYLE, "default-style", ns):
         family = _attr(node, _STYLE, "family", ns)
@@ -100,6 +115,7 @@ def _collect_styles(
                 else _normalise_properties(column_node, ns)
             ),
             table={} if table_node is None else _normalise_properties(table_node, ns),
+            master_page_name=_attr(node, _STYLE, "master-page-name", ns) or None,
         )
 
 
@@ -108,7 +124,7 @@ def _collect_list_styles(
     ns: dict[str, str],
     list_styles: dict[str, ListDefinition | None],
 ) -> None:
-    """Collect the single-level ODF list-style subset by its part-local name."""
+    """Collect multi-level ODF list-style definitions by their part-local name."""
     number_formats: dict[str, ListNumberFormat] = {
         "1": "decimal",
         "a": "lowerLetter",
@@ -120,73 +136,87 @@ def _collect_list_styles(
         name = _attr(node, _STYLE, "name", ns)
         if name is None:
             continue
-        levels = tuple(
-            child
-            for child in _elements(node.children)
-            if _is(child, _TEXT, "list-level-style-bullet", ns)
-            or _is(child, _TEXT, "list-level-style-number", ns)
-        )
-        level_one = tuple(
-            child
-            for child in levels
-            if _attr(child, _TEXT, "level", ns) == "1"
-        )
-        if len(level_one) != 1:
+        by_level: dict[int, ListLevel] = {}
+        for child in _elements(node.children):
+            is_bullet = _is(child, _TEXT, "list-level-style-bullet", ns)
+            is_number = _is(child, _TEXT, "list-level-style-number", ns)
+            is_image = _is(child, _TEXT, "list-level-style-image", ns)
+            if not (is_bullet or is_number or is_image):
+                continue
+            raw_lvl = _attr(child, _TEXT, "level", ns)
+            try:
+                lvl = int(raw_lvl or "1")
+            except ValueError:
+                continue
+            if not 1 <= lvl <= 9:
+                continue
+            if is_bullet or is_image:
+                list_format: ListNumberFormat = "bullet"
+                bullet_char: str | None = (
+                    (_attr(child, _TEXT, "bullet-char", ns) or "•") if is_bullet else "•"
+                )
+                text = ""
+                start = 1
+            else:
+                format_value = _attr(child, _STYLE, "num-format", ns)
+                if format_value in (None, ""):
+                    list_format = "bullet"
+                    bullet_char = ""
+                    text = ""
+                    start = 1
+                elif format_value in number_formats:
+                    list_format = number_formats[format_value]
+                    bullet_char = None
+                    prefix = _attr(child, _STYLE, "num-prefix", ns) or ""
+                    suffix = _attr(child, _STYLE, "num-suffix", ns) or ""
+                    text = f"{prefix}%{lvl}{suffix}"
+                    try:
+                        start = max(
+                            1, int(_attr(child, _TEXT, "start-value", ns) or "1")
+                        )
+                    except ValueError:
+                        start = 1
+                else:
+                    list_format = "decimal"
+                    bullet_char = None
+                    text = f"%{lvl}."
+                    start = 1
+
+            properties = _find_child(child, _STYLE, "list-level-properties", ns)
+            space_before = (
+                None
+                if properties is None
+                else _length(_attr(properties, _TEXT, "space-before", ns))
+            )
+            min_label_width = (
+                None
+                if properties is None
+                else _length(_attr(properties, _TEXT, "min-label-width", ns))
+            )
+            default_indent = 24.0 * lvl
+            by_level[lvl] = ListLevel(
+                format=list_format,
+                text=text,
+                indent_left_px=default_indent if space_before is None else space_before,
+                hanging_px=(
+                    (18.0 if list_format == "bullet" else 22.0)
+                    if min_label_width is None
+                    else min_label_width
+                ),
+                start=start,
+                bullet_char=bullet_char,
+            )
+
+        if not by_level:
             list_styles[name] = None
             continue
-
-        node_level = level_one[0]
-        bullet = _is(node_level, _TEXT, "list-level-style-bullet", ns)
-        if bullet:
-            list_format: ListNumberFormat = "bullet"
-            bullet_char = _attr(node_level, _TEXT, "bullet-char", ns) or "•"
-            text = ""
-            start = 1
-        else:
-            format_value = _attr(node_level, _STYLE, "num-format", ns)
-            list_format = number_formats.get(format_value or "", "decimal")
-            if format_value not in number_formats:
-                list_styles[name] = None
-                continue
-            bullet_char = None
-            prefix = _attr(node_level, _STYLE, "num-prefix", ns) or ""
-            suffix = _attr(node_level, _STYLE, "num-suffix", ns) or ""
-            text = f"{prefix}%1{suffix}"
-            try:
-                start = max(
-                    1, int(_attr(node_level, _TEXT, "start-value", ns) or "1")
-                )
-            except ValueError:
-                start = 1
-
-        properties = _find_child(node_level, _STYLE, "list-level-properties", ns)
-        space_before = (
-            None
-            if properties is None
-            else _length(_attr(properties, _TEXT, "space-before", ns))
+        max_lvl = max(by_level)
+        fallback = by_level.get(1) or next(iter(by_level.values()))
+        levels_tuple = tuple(
+            by_level.get(i, replace(fallback, indent_left_px=24.0 * i))
+            for i in range(1, max_lvl + 1)
         )
-        min_label_width = (
-            None
-            if properties is None
-            else _length(_attr(properties, _TEXT, "min-label-width", ns))
-        )
-        list_styles[name] = ListDefinition(
-            id=name,
-            levels=(
-                ListLevel(
-                    format=list_format,
-                    text=text,
-                    indent_left_px=24.0 if space_before is None else space_before,
-                    hanging_px=(
-                        (18.0 if bullet else 22.0)
-                        if min_label_width is None
-                        else min_label_width
-                    ),
-                    start=start,
-                    bullet_char=bullet_char,
-                ),
-            ),
-        )
+        list_styles[name] = ListDefinition(id=name, levels=levels_tuple)
 
 
 def _normalise_properties(node: XmlNode, ns: dict[str, str]) -> dict[str, str]:
@@ -238,6 +268,8 @@ def _resolved_style(
         {**parent.row, **style.row},
         {**parent.column, **style.column},
         {**parent.table, **style.table},
+        style.master_page_name or parent.master_page_name,
+        style.section_columns or parent.section_columns,
     )
 
 

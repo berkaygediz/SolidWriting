@@ -37,21 +37,55 @@ def _odt_additive_paragraph_spacing(settings_bytes: bytes | None) -> bool:
     return True
 
 
+_ODF_DEFAULT_A4_WIDTH_PX = 21.0 * 96.0 / 2.54
+_ODF_DEFAULT_A4_HEIGHT_PX = 29.7 * 96.0 / 2.54
+_ODF_DEFAULT_MARGIN_PX = 2.0 * 96.0 / 2.54
+
+
 def _parse_page_section(
     root: XmlNode | None,
+    *,
+    master_page_name: str | None = None,
 ) -> SectionProps:
     width, height = 816.0, 1056.0
     margins = PageMargins(top=96.0, right=96.0, bottom=96.0, left=96.0)
     header_distance = footer_distance = None
     if root is None:
-        return SectionProps(width, height, margins)
+        return SectionProps(
+            _ODF_DEFAULT_A4_WIDTH_PX,
+            _ODF_DEFAULT_A4_HEIGHT_PX,
+            PageMargins(
+                top=_ODF_DEFAULT_MARGIN_PX,
+                right=_ODF_DEFAULT_MARGIN_PX,
+                bottom=_ODF_DEFAULT_MARGIN_PX,
+                left=_ODF_DEFAULT_MARGIN_PX,
+            ),
+        )
     ns = _namespaces(root)
     layouts = {
         _attr(node, _STYLE, "name", ns): node
         for node in _descendants(root, _STYLE, "page-layout", ns)
         if _attr(node, _STYLE, "name", ns) is not None
     }
-    master = _find_descendant(root, _STYLE, "master-page", ns)
+    if not layouts:
+        return SectionProps(
+            _ODF_DEFAULT_A4_WIDTH_PX,
+            _ODF_DEFAULT_A4_HEIGHT_PX,
+            PageMargins(
+                top=_ODF_DEFAULT_MARGIN_PX,
+                right=_ODF_DEFAULT_MARGIN_PX,
+                bottom=_ODF_DEFAULT_MARGIN_PX,
+                left=_ODF_DEFAULT_MARGIN_PX,
+            ),
+        )
+    master: XmlNode | None = None
+    if master_page_name:
+        for mp in _descendants(root, _STYLE, "master-page", ns):
+            if _attr(mp, _STYLE, "name", ns) == master_page_name:
+                master = mp
+                break
+    if master is None:
+        master = _find_descendant(root, _STYLE, "master-page", ns)
     layout_name = None if master is None else _attr(master, _STYLE, "page-layout-name", ns)
     layout = layouts.get(layout_name) or next(iter(layouts.values()), None)
 

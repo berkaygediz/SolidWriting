@@ -71,7 +71,16 @@ from solidwriting.formats.odt._namespaces import (
     _STYLE,
     _XLINK,
 )
-from solidwriting.model.document import Block, Document
+from solidwriting.model.document import (
+    Block,
+    Document,
+    ImageBlock,
+    Paragraph,
+    SectionBreak,
+    SectionPatch,
+    ShapeBlock,
+    TableBlock,
+)
 from solidwriting.model.lists import ListDefinition
 
 _FLAT_DOCUMENT_TAG_RE = re.compile(rb"<(?:(?:[A-Za-z_][\w.-]*):)?document(?=[\s/>])")
@@ -518,14 +527,114 @@ def run_odt_import(
         list_styles=list_styles,
         font_faces=font_faces,
     )
-    blocks = _parse_blocks(office_text.children, namespaces, state)
+    blocks_list = list(_parse_blocks(office_text.children, namespaces, state))
     layout_root = content_root if is_flat else styles_root
-    section = _parse_page_section(layout_root)
+
+    def _is_floating_block(blk: Block) -> bool:
+        if isinstance(blk, ShapeBlock) and blk.anchor is not None:
+            return True
+        return isinstance(blk, ImageBlock) and blk.anchor is not None
+
+    first_flow_idx = next(
+        (i for i, blk in enumerate(blocks_list) if not _is_floating_block(blk)),
+        None,
+    )
+    initial_master_name: str | None = None
+    if first_flow_idx is not None:
+        first_blk = blocks_list[first_flow_idx]
+        initial_master_name = state.block_master_pages.get(first_blk.id)
+        if (
+            isinstance(first_blk, Paragraph)
+            and first_blk.style.page_break_before is True
+            and first_flow_idx > 0
+        ):
+            blocks_list[first_flow_idx] = replace(
+                first_blk,
+                style=replace(first_blk.style, page_break_before=None),
+            )
+
+    section = _parse_page_section(layout_root, master_page_name=initial_master_name)
+
+    if layout_root is not None and state.block_master_pages:
+        active_master = initial_master_name
+        active_sec = section
+        last_para_idx: int | None = None
+        for idx, blk in enumerate(blocks_list):
+            if _is_floating_block(blk):
+                continue
+            mp_name = state.block_master_pages.get(blk.id)
+            if (
+                first_flow_idx is not None
+                and idx > first_flow_idx
+                and mp_name
+                and mp_name != active_master
+                and last_para_idx is not None
+            ):
+                next_sec = _parse_page_section(layout_root, master_page_name=mp_name)
+                if (
+                    next_sec.page_width_px,
+                    next_sec.page_height_px,
+                    next_sec.margin_px,
+                ) != (
+                    active_sec.page_width_px,
+                    active_sec.page_height_px,
+                    active_sec.margin_px,
+                ):
+                    # SectionBreak.props describes the section being terminated.
+                    prev_patch = SectionPatch(
+                        page_width_px=active_sec.page_width_px,
+                        page_height_px=active_sec.page_height_px,
+                        margin_px=active_sec.margin_px,
+                    )
+                    prev_para = blocks_list[last_para_idx]
+                    assert isinstance(prev_para, Paragraph)
+                    if prev_para.style.section_break is None:
+                        blocks_list[last_para_idx] = replace(
+                            prev_para,
+                            style=replace(
+                                prev_para.style,
+                                section_break=SectionBreak(
+                                    type="nextPage", props=prev_patch
+                                ),
+                            ),
+                        )
+                        if (
+                            isinstance(blk, Paragraph)
+                            and blk.style.page_break_before is True
+                        ):
+                            blocks_list[idx] = replace(
+                                blk,
+                                style=replace(blk.style, page_break_before=None),
+                            )
+                        active_master = mp_name
+                        active_sec = next_sec
+                        section = next_sec
+            if isinstance(blk, Paragraph):
+                last_para_idx = idx
+            elif isinstance(blk, TableBlock):
+                last_para_idx = None
+
+    if state.has_continuous_section and section.break_type is None:
+        section = replace(section, break_type="continuous")
+    blocks = tuple(blocks_list)
 
     if layout_root is not None:
         style_ns = _namespaces(layout_root)
         master_pages = list(_descendants(layout_root, _STYLE, "master-page", style_ns))
-        master = master_pages[0] if master_pages else None
+        master = (
+            next(
+                (
+                    mp
+                    for mp in master_pages
+                    if _attr(mp, _STYLE, "name", style_ns) == initial_master_name
+                ),
+                None,
+            )
+            if initial_master_name
+            else None
+        )
+        if master is None:
+            master = master_pages[0] if master_pages else None
         if master is not None:
             def _band(
                 mp: XmlNode, local: str
@@ -565,6 +674,7 @@ def run_odt_import(
                 footer_even = _band(master, "footer-left")
             section = replace(
                 section,
+                title_pg=True if next_master is not None else section.title_pg,
                 header=header if header is not None else section.header,
                 footer=footer if footer is not None else section.footer,
                 header_first=(

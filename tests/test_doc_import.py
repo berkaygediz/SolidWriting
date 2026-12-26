@@ -107,3 +107,36 @@ def test_palatino_linotype_maps_to_caladea_clone():
     from solidwriting.layout.clones import approximate_clone_for
 
     assert approximate_clone_for("Palatino Linotype") == "Caladea"
+
+
+def test_doc_form_feed_splits_into_page_break_before_paragraph():
+    """MS-DOC hard page breaks (\\x0c) strip the control char and set
+    page_break_before=True on the following paragraph."""
+    from types import SimpleNamespace
+
+    from unified_libs.msdoc.piece import Piece
+
+    from solidwriting.formats.doc.importer import (
+        _assemble,
+        _FcLookup,
+        _Mint,
+        _PieceLookup,
+        _walk_marks,
+    )
+
+    text = "Page one\r\x0cPage two\rBefore\x0cAfter\r"
+    pieces = _PieceLookup((Piece(0, len(text), 0, True),))
+    papx = _FcLookup(())
+    hidden = bytearray(len(text))
+    marks = _walk_marks(text, pieces, papx, SimpleNamespace(ccp_text=len(text)), hidden)
+    blocks = _assemble(
+        text, pieces, marks, _FcLookup(()), papx, (), _Mint(), hidden, {}, (), (), None
+    )
+    paras = [b for b in blocks if isinstance(b, Paragraph)]
+    texts = ["".join(r.text for r in p.runs) for p in paras]
+    assert texts == ["Page one", "Page two", "Before", "After"]
+    assert all("\x0c" not in t for t in texts)
+    assert paras[0].style.page_break_before is None
+    assert paras[1].style.page_break_before is True
+    assert paras[2].style.page_break_before is None
+    assert paras[3].style.page_break_before is True
