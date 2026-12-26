@@ -350,7 +350,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.1.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.2.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install pinned PDF host packages
         shell: pwsh
