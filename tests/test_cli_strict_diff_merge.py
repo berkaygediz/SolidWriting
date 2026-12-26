@@ -151,3 +151,84 @@ def test_cli_merge_three_way_clean_and_strict_conflict_fail_closed(
     )
     assert rc_conflict == 2
     assert not blocked.exists()
+
+
+def test_cli_diff_encrypted_out_docx_and_merge_per_file_passwords(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from unified_libs.ooxml_crypto import (
+        encrypt_ooxml_agile,
+        is_encrypted_odt,
+        is_encrypted_ooxml,
+    )
+
+    from solidwriting.formats.document_input import load_document_bytes
+    from solidwriting.formats.docx.write_docx import write_docx
+
+    def _write_enc(path: Path, paragraphs: list[str], pw: str) -> None:
+        builder = DocumentBuilder.create()
+        for text in paragraphs:
+            builder.paragraph(text)
+        raw = write_docx(builder.build()).bytes
+        path.write_bytes(encrypt_ooxml_agile(raw, pw))
+
+    base = tmp_path / "base_enc.docx"
+    ours = tmp_path / "ours_enc.docx"
+    theirs = tmp_path / "theirs_enc.docx"
+    _write_enc(base, ["Madde 1", "Madde 2"], "pw-base")
+    _write_enc(ours, ["Madde 1 (Biz)", "Madde 2"], "pw-ours")
+    _write_enc(theirs, ["Madde 1", "Madde 2 (Onlar)"], "pw-theirs")
+
+    diff_out = tmp_path / "diff_enc.docx"
+    rc_diff = cli_main(
+        [
+            "diff",
+            str(base),
+            str(ours),
+            "--base-password",
+            "pw-base",
+            "--revised-password",
+            "pw-ours",
+            "--out-docx",
+            str(diff_out),
+            "--encrypt-password",
+            "pw-diff",
+            "--json",
+        ]
+    )
+    assert rc_diff == 0
+    _ = json.loads(capsys.readouterr().out)
+    assert is_encrypted_ooxml(diff_out.read_bytes())
+    diff_doc = load_document_bytes(diff_out.read_bytes(), diff_out.name, password="pw-diff").doc
+    assert diff_doc.revisions is not None and len(diff_doc.revisions) >= 1
+
+    merge_out = tmp_path / "merged_enc.odt"
+    rc_merge = cli_main(
+        [
+            "merge",
+            str(base),
+            str(ours),
+            str(theirs),
+            "--base-password",
+            "pw-base",
+            "--ours-password",
+            "pw-ours",
+            "--theirs-password",
+            "pw-theirs",
+            "--encrypt-password",
+            "pw-merged",
+            "--output",
+            str(merge_out),
+            "--strict",
+            "--json",
+        ]
+    )
+    assert rc_merge == 0
+    _ = json.loads(capsys.readouterr().out)
+    assert is_encrypted_odt(merge_out.read_bytes())
+    merged_doc = load_document_bytes(
+        merge_out.read_bytes(), merge_out.name, password="pw-merged"
+    ).doc
+    merged_texts = [text_of_runs(p.runs) for p in iter_paragraphs(merged_doc)]
+    assert merged_texts == ["Madde 1 (Biz)", "Madde 2 (Onlar)"]

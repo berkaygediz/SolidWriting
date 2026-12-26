@@ -628,6 +628,142 @@ def build_tracked_changes_document(
         rev_counter += 1
         return rid
 
+    def _record_insert(block_id: str, start_off: int, end_off: int, text: str) -> None:
+        if not text:
+            return
+        start = DocPosition(block_id, start_off)
+        end = DocPosition(block_id, end_off)
+        revisions[_next_rev_id()] = RevisionDef(
+            kind="ins",
+            author=author,
+            date=iso_date,
+            text=text,
+            start=start,
+            end=end,
+        )
+        sid = fresh_id()
+        suggestions[sid] = Suggestion(
+            id=sid,
+            kind="insert",
+            anchor=ReviewAnchor(start=start, end=end),
+            author=user,
+            created_at=now_ms,
+        )
+
+    def _record_delete(block_id: str, offset: int, text: str) -> None:
+        if not text:
+            return
+        pt = DocPosition(block_id, offset)
+        revisions[_next_rev_id()] = RevisionDef(
+            kind="del",
+            author=author,
+            date=iso_date,
+            text=text,
+            start=pt,
+            end=pt,
+        )
+        sid = fresh_id()
+        suggestions[sid] = Suggestion(
+            id=sid,
+            kind="delete",
+            anchor=ReviewAnchor(start=pt, end=pt),
+            author=user,
+            created_at=now_ms,
+        )
+
+    def _apply_paragraph_spans(p: Paragraph, spans: tuple[TextSpanDiff, ...]) -> Paragraph:
+        base_cs = _dominant_char_style(p)
+        live_runs: list[Run] = []
+        cursor = 0
+        for span in spans:
+            if span.kind == "equal":
+                live_runs.append(Run(text=span.text, style=base_cs))
+                cursor += len(span.text)
+            elif span.kind == "insert":
+                start_off = cursor
+                live_runs.append(Run(text=span.text, style=base_cs))
+                cursor += len(span.text)
+                _record_insert(p.id, start_off, cursor, span.text)
+            elif span.kind == "delete":
+                _record_delete(p.id, cursor, span.text)
+        if not live_runs:
+            live_runs.append(Run(text="", style=base_cs))
+        return replace(p, runs=tuple(live_runs))
+
+    def _mark_table_inserted(table: TableBlock) -> TableBlock:
+        for row in table.rows:
+            for cell in row.cells:
+                for cb in cell.blocks:
+                    if isinstance(cb, Paragraph):
+                        txt = text_of_runs(cb.runs)
+                        if txt:
+                            _record_insert(cb.id, 0, len(txt), txt)
+        return table
+
+    def _mark_table_deleted(table: TableBlock) -> TableBlock:
+        new_rows = []
+        for row in table.rows:
+            new_cells = []
+            for cell in row.cells:
+                new_blocks: list[Block] = []
+                for cb in cell.blocks:
+                    if isinstance(cb, Paragraph):
+                        txt = text_of_runs(cb.runs)
+                        pid = fresh_id()
+                        base_cs = _dominant_char_style(cb)
+                        new_blocks.append(
+                            Paragraph(
+                                id=pid,
+                                runs=(Run(text="", style=base_cs),),
+                                style=cb.style,
+                                revision=0,
+                            )
+                        )
+                        if txt:
+                            _record_delete(pid, 0, txt)
+                    else:
+                        new_blocks.append(cb)
+                new_cells.append(replace(cell, blocks=tuple(new_blocks)))
+            new_rows.append(replace(row, cells=tuple(new_cells)))
+        return replace(table, rows=tuple(new_rows))
+
+    def _mark_table_modified(
+        r_table: TableBlock, cell_diffs: tuple[TableCellDiff, ...]
+    ) -> TableBlock:
+        by_coord = {(cd.row, cd.col): cd for cd in cell_diffs}
+        new_rows = []
+        for r_idx, row in enumerate(r_table.rows):
+            new_cells = []
+            for c_idx, cell in enumerate(row.cells):
+                cd = by_coord.get((r_idx, c_idx))
+                if cd is None:
+                    new_cells.append(cell)
+                    continue
+                if cd.kind == "insert":
+                    for cb in cell.blocks:
+                        if isinstance(cb, Paragraph):
+                            txt = text_of_runs(cb.runs)
+                            if txt:
+                                _record_insert(cb.id, 0, len(txt), txt)
+                    new_cells.append(cell)
+                    continue
+                if cd.kind == "modify":
+                    first_para_idx = next(
+                        (i for i, cb in enumerate(cell.blocks) if isinstance(cb, Paragraph)),
+                        None,
+                    )
+                    if first_para_idx is not None:
+                        target_p = cell.blocks[first_para_idx]
+                        assert isinstance(target_p, Paragraph)
+                        updated_p = _apply_paragraph_spans(target_p, cd.spans)
+                        new_blocks = list(cell.blocks)
+                        new_blocks[first_para_idx] = updated_p
+                        new_cells.append(replace(cell, blocks=tuple(new_blocks)))
+                        continue
+                new_cells.append(cell)
+            new_rows.append(replace(row, cells=tuple(new_cells)))
+        return replace(r_table, rows=tuple(new_rows))
+
     for bd in diff.blocks:
         if bd.kind == "equal":
             assert bd.revised_index is not None
@@ -637,29 +773,15 @@ def build_tracked_changes_document(
         if bd.kind == "insert":
             assert bd.revised_index is not None
             r_blk = revised.blocks[bd.revised_index]
-            blocks_out.append(r_blk)
             if isinstance(r_blk, Paragraph):
+                blocks_out.append(r_blk)
                 r_text = text_of_runs(r_blk.runs)
                 if r_text:
-                    rid = _next_rev_id()
-                    start = DocPosition(r_blk.id, 0)
-                    end = DocPosition(r_blk.id, len(r_text))
-                    revisions[rid] = RevisionDef(
-                        kind="ins",
-                        author=author,
-                        date=iso_date,
-                        text=r_text,
-                        start=start,
-                        end=end,
-                    )
-                    sid = fresh_id()
-                    suggestions[sid] = Suggestion(
-                        id=sid,
-                        kind="insert",
-                        anchor=ReviewAnchor(start=start, end=end),
-                        author=user,
-                        created_at=now_ms,
-                    )
+                    _record_insert(r_blk.id, 0, len(r_text), r_text)
+            elif isinstance(r_blk, TableBlock):
+                blocks_out.append(_mark_table_inserted(r_blk))
+            else:
+                blocks_out.append(r_blk)
             continue
 
         if bd.kind == "delete":
@@ -680,24 +802,9 @@ def build_tracked_changes_document(
                     )
                 )
                 if b_text:
-                    rid = _next_rev_id()
-                    pt = DocPosition(pid, 0)
-                    revisions[rid] = RevisionDef(
-                        kind="del",
-                        author=author,
-                        date=iso_date,
-                        text=b_text,
-                        start=pt,
-                        end=pt,
-                    )
-                    sid = fresh_id()
-                    suggestions[sid] = Suggestion(
-                        id=sid,
-                        kind="delete",
-                        anchor=ReviewAnchor(start=pt, end=pt),
-                        author=user,
-                        created_at=now_ms,
-                    )
+                    _record_delete(pid, 0, b_text)
+            elif isinstance(b_blk, TableBlock):
+                blocks_out.append(_mark_table_deleted(b_blk))
             else:
                 blocks_out.append(b_blk)
             continue
@@ -706,57 +813,9 @@ def build_tracked_changes_document(
         assert bd.revised_index is not None
         r_blk = revised.blocks[bd.revised_index]
         if isinstance(r_blk, Paragraph):
-            base_cs = _dominant_char_style(r_blk)
-            live_runs: list[Run] = []
-            cursor = 0
-            for span in bd.spans:
-                if span.kind == "equal":
-                    live_runs.append(Run(text=span.text, style=base_cs))
-                    cursor += len(span.text)
-                elif span.kind == "insert":
-                    start = DocPosition(r_blk.id, cursor)
-                    live_runs.append(Run(text=span.text, style=base_cs))
-                    cursor += len(span.text)
-                    end = DocPosition(r_blk.id, cursor)
-                    rid = _next_rev_id()
-                    revisions[rid] = RevisionDef(
-                        kind="ins",
-                        author=author,
-                        date=iso_date,
-                        text=span.text,
-                        start=start,
-                        end=end,
-                    )
-                    sid = fresh_id()
-                    suggestions[sid] = Suggestion(
-                        id=sid,
-                        kind="insert",
-                        anchor=ReviewAnchor(start=start, end=end),
-                        author=user,
-                        created_at=now_ms,
-                    )
-                elif span.kind == "delete":
-                    pt = DocPosition(r_blk.id, cursor)
-                    rid = _next_rev_id()
-                    revisions[rid] = RevisionDef(
-                        kind="del",
-                        author=author,
-                        date=iso_date,
-                        text=span.text,
-                        start=pt,
-                        end=pt,
-                    )
-                    sid = fresh_id()
-                    suggestions[sid] = Suggestion(
-                        id=sid,
-                        kind="delete",
-                        anchor=ReviewAnchor(start=pt, end=pt),
-                        author=user,
-                        created_at=now_ms,
-                    )
-            if not live_runs:
-                live_runs.append(Run(text="", style=base_cs))
-            blocks_out.append(replace(r_blk, runs=tuple(live_runs)))
+            blocks_out.append(_apply_paragraph_spans(r_blk, bd.spans))
+        elif isinstance(r_blk, TableBlock):
+            blocks_out.append(_mark_table_modified(r_blk, bd.cell_diffs))
         else:
             blocks_out.append(r_blk)
 

@@ -4,7 +4,9 @@
 
 from __future__ import annotations
 
+import io
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from solidwriting.formats.builder import DocumentBuilder
@@ -145,3 +147,79 @@ def test_compare_dialog_renders_diff_and_triggers_track_changes_callback(qapp: A
     p = base.blocks[0]
     assert isinstance(p, Paragraph)
     assert isinstance(replace(p, runs=(Run(text="x", style=p.runs[0].style),)), Paragraph)
+
+
+def test_table_cell_track_changes_revisions_and_compare_dialog_encrypted_save(
+    qapp: Any,
+    tmp_path: Path,
+    monkeypatch: Any,
+) -> None:
+    import zipfile
+
+    from PySide6.QtWidgets import QFileDialog, QPushButton
+    from unified_libs.ooxml_crypto import encrypt_ooxml_agile
+
+    from solidwriting.formats.docx.write_docx import write_docx
+    from solidwriting.ui.main_window import ViewOptions, mount_editor
+
+    base = (
+        DocumentBuilder.create()
+        .paragraph("Bütçe Özeti")
+        .table([["Kalem", "Tutar"], ["Yazılım", "1000 TL"], ["Donanım", "2500 TL"]])
+        .build()
+    )
+    revised = (
+        DocumentBuilder.create()
+        .paragraph("Bütçe Özeti")
+        .table([["Kalem", "Tutar"], ["Yazılım", "1500 TL"], ["Donanım", "2500 TL"]])
+        .build()
+    )
+
+    tracked_doc, review_layer = build_tracked_changes_document(base, revised, author="TableDiff")
+    assert tracked_doc.revisions is not None
+    assert any(r.kind == "ins" and "1500" in (r.text or "") for r in tracked_doc.revisions.values())
+    assert any(r.kind == "del" and "1000" in (r.text or "") for r in tracked_doc.revisions.values())
+    assert len(review_layer.suggestions) >= 2
+
+    docx_bytes = write_docx(tracked_doc).bytes
+    with zipfile.ZipFile(io.BytesIO(docx_bytes)) as zf:
+        doc_xml = zf.read("word/document.xml").decode("utf-8")
+    assert "<w:tc>" in doc_xml or "<w:tc " in doc_xml
+    assert "<w:ins " in doc_xml
+    assert "<w:del " in doc_xml
+    assert "1500" in doc_xml and "1000" in doc_xml
+
+    # Compare against an encrypted DOCX via EditorApp with password retry and DOCX save.
+    enc_path = tmp_path / "revised_secret.docx"
+    enc_path.write_bytes(encrypt_ooxml_agile(write_docx(revised).bytes, "ComparePass-2026!"))
+    saved_tracked = tmp_path / "saved_tracked.docx"
+
+    editor = mount_editor(base, view=ViewOptions(zoom=1.0), ribbon=False)
+    prompts = iter(["wrong-pass", "ComparePass-2026!"])
+    monkeypatch.setattr(
+        editor,
+        "prompt_document_password",
+        lambda name, *, retry=False: next(prompts, None),
+    )
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        staticmethod(lambda *a, **kw: (str(saved_tracked), "Word Document (*.docx)")),
+    )
+    handle = editor.compare_documents(enc_path)
+    assert handle is not None
+    try:
+        save_btns = [
+            b
+            for b in handle.shell.dialog.findChildren(QPushButton)
+            if "Save Track Changes" in b.text()
+        ]
+        assert len(save_btns) == 1
+        save_btns[0].click()
+        assert saved_tracked.is_file()
+        with zipfile.ZipFile(saved_tracked) as zf:
+            saved_xml = zf.read("word/document.xml").decode("utf-8")
+        assert "<w:ins " in saved_xml and "<w:del " in saved_xml
+    finally:
+        handle.shell.close()
+        editor.destroy()

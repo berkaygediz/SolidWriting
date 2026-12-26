@@ -191,6 +191,15 @@ def check_repository(root: Path = REPO_ROOT, tag: str | None = None) -> list[str
         worker = _text(root, "solidwriting-web/worker.js")
         if _has_forbidden_cdn_url(worker):
             errors.append("solidwriting-web/worker.js must not use a CDN Pyodide URL")
+        expected_wheel = f"solidwriting_web-{version}-py3-none-any.whl"
+        wheel_match = re.search(
+            r'const\s+EXPECTED_WHEEL_BASENAME\s*=\s*"([^"]+)"', worker
+        )
+        if wheel_match is None or wheel_match.group(1) != expected_wheel:
+            errors.append(
+                "solidwriting-web/worker.js EXPECTED_WHEEL_BASENAME must be "
+                + expected_wheel
+            )
     except ValueError as exc:
         errors.append(str(exc))
 

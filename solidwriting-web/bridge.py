@@ -4248,9 +4248,13 @@ def _normalize_export_format(fmt: str) -> str:
     return canonical
 
 
-def export_bytes(fmt: str) -> bytes:
+def export_bytes(fmt: str, password: str | None = None) -> bytes:
     """Export the active document to docx, docm, odt, ott, fodt, rtf, md, html, txt or PDF bytes."""
     canonical = _normalize_export_format(fmt)
+    if password is not None and canonical not in {"docx", "docm", "odt", "ott"}:
+        raise WebExportError(
+            "Password encryption is supported only for docx, docm, odt, and ott."
+        )
     doc = _RUNTIME.doc
     images = _document_images(doc)
     if canonical == "docx":
@@ -4280,8 +4284,17 @@ def export_bytes(fmt: str) -> bytes:
         out = _export_pdf(doc, images)
     else:  # pragma: no cover - alias table keeps this unreachable
         raise WebExportError(f"Unsupported web export format: {fmt!r}")
+    payload = bytes(out)
+    if password is not None:
+        from unified_libs.ooxml_crypto import encrypt_odt, encrypt_ooxml_agile
+
+        payload = (
+            encrypt_ooxml_agile(payload, password)
+            if canonical in {"docx", "docm"}
+            else encrypt_odt(payload, password)
+        )
     mark_saved()
-    return bytes(out)
+    return payload
 
 
 # ---------------------------------------------------------------------------

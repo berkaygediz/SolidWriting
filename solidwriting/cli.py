@@ -231,6 +231,16 @@ def main(argv: list[str] | None = None) -> int:
     diff_cmd.add_argument("--revised-password", default=None)
     diff_cmd.add_argument("--revised-password-env", default=None)
     diff_cmd.add_argument(
+        "--encrypt-password",
+        default=None,
+        help="encrypt --out-docx output with this password",
+    )
+    diff_cmd.add_argument(
+        "--encrypt-password-env",
+        default=None,
+        help="environment variable holding the encryption password for --out-docx",
+    )
+    diff_cmd.add_argument(
         "--out-docx",
         type=Path,
         default=None,
@@ -260,6 +270,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="fail closed without writing output if merge conflicts or warnings occur",
     )
+    merge_cmd.add_argument("--base-password", default=None)
+    merge_cmd.add_argument("--base-password-env", default=None)
+    merge_cmd.add_argument("--ours-password", default=None)
+    merge_cmd.add_argument("--ours-password-env", default=None)
+    merge_cmd.add_argument("--theirs-password", default=None)
+    merge_cmd.add_argument("--theirs-password-env", default=None)
     _add_password_args(merge_cmd, encrypt=True)
     control = commands.add_parser("control", help="query the active editor through local IPC")
     control.add_argument("action", choices=("ping", "stats", "inspect"))
@@ -389,8 +405,16 @@ def main(argv: list[str] | None = None) -> int:
                 if args.strict and exported.warnings:
                     codes = ", ".join(w.code for w in exported.warnings)
                     raise StrictModeError(f"Strict mode aborted on export warning(s): {codes}")
+                diff_enc_pw = _resolve_cli_password(
+                    args, attr="encrypt_password", env_attr="encrypt_password_env"
+                )
+                payload = exported.bytes
+                if diff_enc_pw is not None:
+                    from unified_libs.ooxml_crypto import encrypt_ooxml_agile
+
+                    payload = encrypt_ooxml_agile(payload, diff_enc_pw)
                 args.out_docx.parent.mkdir(parents=True, exist_ok=True)
-                args.out_docx.write_bytes(exported.bytes)
+                args.out_docx.write_bytes(payload)
             if args.as_json:
                 out_payload = diff.to_dict()
                 out_payload["base"] = str(args.base)
@@ -407,13 +431,35 @@ def main(argv: list[str] | None = None) -> int:
             from solidwriting.model.diff import merge_three_way
 
             pw = _resolve_cli_password(args)
+            base_pw = (
+                _resolve_cli_password(
+                    args, attr="base_password", env_attr="base_password_env"
+                )
+                or pw
+            )
+            ours_pw = (
+                _resolve_cli_password(
+                    args, attr="ours_password", env_attr="ours_password_env"
+                )
+                or pw
+            )
+            theirs_pw = (
+                _resolve_cli_password(
+                    args, attr="theirs_password", env_attr="theirs_password_env"
+                )
+                or pw
+            )
             enc_pw = _resolve_cli_password(
                 args, attr="encrypt_password", env_attr="encrypt_password_env"
             )
-            base_res = load_document_bytes(args.base.read_bytes(), args.base.name, password=pw)
-            ours_res = load_document_bytes(args.ours.read_bytes(), args.ours.name, password=pw)
+            base_res = load_document_bytes(
+                args.base.read_bytes(), args.base.name, password=base_pw
+            )
+            ours_res = load_document_bytes(
+                args.ours.read_bytes(), args.ours.name, password=ours_pw
+            )
             theirs_res = load_document_bytes(
-                args.theirs.read_bytes(), args.theirs.name, password=pw
+                args.theirs.read_bytes(), args.theirs.name, password=theirs_pw
             )
             all_imp_warnings = (*base_res.warnings, *ours_res.warnings, *theirs_res.warnings)
             if args.strict and all_imp_warnings:
