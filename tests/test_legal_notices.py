@@ -50,7 +50,7 @@ def test_official_copyright_line_in_notice_pyproject_and_about_dialog(build: Any
             for row in range(libs_table.rowCount())
         ]
         assert ("uharfbuzz", "Apache-2.0") in rows
-        assert ("Bundled fonts (11 families)", "OFL-1.1") in rows
+        assert ("Bundled fonts (15 families)", "OFL-1.1 / Bitstream Vera") in rows
 
         lic_view = handle.dialog.findChild(QPlainTextEdit, "sw-about-lic")
         assert lic_view is not None

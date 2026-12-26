@@ -215,8 +215,8 @@ def test_windows_pyinstaller_spec_compiles_and_references_existing_assets() -> N
     assert (REPO_ROOT / "run_solidwriting.py").is_file()
     fonts_dir = REPO_ROOT / "solidwriting" / "assets" / "fonts"
     assert fonts_dir.is_dir()
-    assert len(list(fonts_dir.glob("*.ttf"))) == 29
-    assert len(list(fonts_dir.glob("*-LICENSE.txt"))) == 11
+    assert len(list(fonts_dir.glob("*.ttf"))) == 42
+    assert len(list(fonts_dir.glob("*-LICENSE.txt"))) == 15
     assert "solidwriting/assets/fonts" in source
     assert "VERSION" in source
     assert "QT_LGPL_SOURCE_OFFER.md" in source

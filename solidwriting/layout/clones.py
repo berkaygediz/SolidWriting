@@ -24,6 +24,7 @@ __all__ = [
     "ARABIC_FONT_FAMILY",
     "CJK_FONT_FAMILY",
     "CLONE_FAMILIES",
+    "CLONE_FILE_PREFIX",
     "CLONE_METRICS",
     "CLONE_LINE_GAP",
     "CLONE_OF",
@@ -33,12 +34,14 @@ __all__ = [
     "HEBREW_FONT_FAMILY",
     "HANGUL_FONT_FAMILY",
     "MATH_FONT_FAMILY",
+    "SYMBOLS_FONT_FAMILY",
     "MARKER_FACE_ASCENT",
     "SUB_SUPER_SCALE",
     "TOOLBAR_FONTS",
     "ToolbarFont",
     "ToolbarFontsConfig",
     "clone_family_for",
+    "clone_font_file",
     "approximate_clone_for",
     "first_family_token",
     "metrics_for",
@@ -54,7 +57,15 @@ CLONE_FAMILIES: tuple[str, ...] = (
     "Arimo",
     "Tinos",
     "Cousine",
+    "DejaVu Sans",
+    "Source Serif 4",
+    "Inter",
 )
+#: Filename prefix when a bundled family's TTF files omit spaces.
+CLONE_FILE_PREFIX: dict[str, str] = {
+    "DejaVu Sans": "DejaVuSans",
+    "Source Serif 4": "SourceSerif4",
+}
 FALLBACK_CLONE = "Arimo"
 
 #: Words in a family name that declare a monospace face. Resolving such a family
@@ -78,11 +89,16 @@ CLONE_OF: dict[str, str] = {
     "liberationsans": "Arimo",
     "courier new": "Cousine",
     "courier": "Cousine",
-    # reasonable substitutes for fonts we don't ship
-    "verdana": "Arimo",
+    # reasonable substitutes / open-licensed metric-proximate families
+    "verdana": "DejaVu Sans",
+    "dejavu sans": "DejaVu Sans",
+    "dejavusans": "DejaVu Sans",
     "tahoma": "Arimo",
     "segoe ui": "Arimo",
     "trebuchet ms": "Arimo",
+    "aptos": "Inter",
+    "aptos display": "Inter",
+    "inter": "Inter",
     "consolas": "Cousine",
     "monaco": "Cousine",
     "lucida console": "Cousine",
@@ -98,9 +114,11 @@ CLONE_OF: dict[str, str] = {
     "free mono": "Cousine",
     "freemono": "Cousine",
     "garamond": "Tinos",
-    "book antiqua": "Caladea",
-    "palatino": "Caladea",
-    "palatino linotype": "Caladea",
+    "book antiqua": "Source Serif 4",
+    "palatino": "Source Serif 4",
+    "palatino linotype": "Source Serif 4",
+    "source serif 4": "Source Serif 4",
+    "sourceserif4": "Source Serif 4",
     "serif": "Tinos",
     "sans-serif": "Arimo",
     "sans": "Arimo",
@@ -131,6 +149,10 @@ CLONE_OF: dict[str, str] = {
     # Noto Sans KR - the bundled Hangul fallback (single Regular face).
     "noto sans kr": "Noto Sans KR",
     "notosanskr": "Noto Sans KR",
+    # Noto Sans Symbols2 - the bundled symbol/dingbat fallback (single Regular face).
+    "noto sans symbols2": "Noto Sans Symbols2",
+    "noto sans symbols 2": "Noto Sans Symbols2",
+    "notosanssymbols2": "Noto Sans Symbols2",
 }
 
 # Named families mapped to a substitute that is not a declared metric clone.
@@ -156,6 +178,8 @@ ARABIC_FONT_FAMILY = "Noto Sans Arabic"
 HEBREW_FONT_FAMILY = "Noto Sans Hebrew"
 #: Family name of the bundled Hangul fallback font (default Hangul fallback).
 HANGUL_FONT_FAMILY = "Noto Sans KR"
+#: Family name of the bundled symbol/dingbat fallback font.
+SYMBOLS_FONT_FAMILY = "Noto Sans Symbols2"
 
 # Per-clone vertical metrics as a fraction of font size (ascent, descent).
 # Used by fontMetrics so line heights are computed the SAME way in the editor and
@@ -185,6 +209,14 @@ CLONE_METRICS: dict[str, tuple[float, float]] = {
     "Noto Sans Hebrew": (1.068, 0.292),
     # Noto Sans KR (hhea ascent 1160 / descent 288 at upem 1000).
     "Noto Sans KR": (1.16, 0.288),
+    # DejaVu Sans (hhea ascent 1901 / descent 483 at upem 2048).
+    "DejaVu Sans": (1901 / 2048, 483 / 2048),
+    # Source Serif 4 (hhea ascent 1036 / descent 335 at upem 1000).
+    "Source Serif 4": (1.036, 0.335),
+    # Inter (hhea ascent 1984 / descent 494 at upem 2048).
+    "Inter": (1984 / 2048, 494 / 2048),
+    # Noto Sans Symbols2 (hhea ascent 1069 / descent 630 at upem 1000).
+    "Noto Sans Symbols2": (1.069, 0.630),
 }
 
 # Per-clone extra leading as a fraction of em. Controlled 10pt OOXML PDFs put
@@ -212,9 +244,17 @@ SUB_SUPER_SCALE = 0.65
 FONT_STYLES: tuple[str, ...] = ("Regular", "Bold", "Italic", "BoldItalic")
 
 
+def clone_font_file(family: str, style: str) -> str:
+    """Filename for one bundled four-style clone family face."""
+    prefix = CLONE_FILE_PREFIX.get(family, family)
+    return f"{prefix}-{style}.ttf"
+
+
 def font_files() -> tuple[str, ...]:
     """Every bundled face filename."""
-    return tuple(f"{fam}-{style}.ttf" for fam in CLONE_FAMILIES for style in FONT_STYLES)
+    return tuple(
+        clone_font_file(fam, style) for fam in CLONE_FAMILIES for style in FONT_STYLES
+    )
 
 
 FONT_FILES = font_files()
@@ -230,25 +270,60 @@ def _names_monospace(key: str) -> bool:
     return any(token in _MONO_WORDS for token in _WORD_RE.findall(key))
 
 
+_CHARSET_SUFFIX_RE = re.compile(
+    r"\s+(?:ce|cyr|tur|greek|baltic|ee|eastern\s+european|central\s+european|western)$"
+)
+
+
+def _strip_charset_suffix(key: str) -> str:
+    return _CHARSET_SUFFIX_RE.sub("", key).strip()
+
+
+_GENERIC_CSS_FAMILIES = frozenset({"serif", "sans-serif", "sans", "monospace", "mono"})
+
+
+def _split_family_candidates(family: str) -> list[str]:
+    parts = [p.strip() for p in re.split(r"[;,]", family) if p.strip()]
+    return parts or [family]
+
+
 def clone_family_for(family: str) -> tuple[str, bool]:
     """Resolve one font-stack family token to the render face.
 
     A custom family resolves to itself (no clone) and shadows a builtin of the
     same name; otherwise it maps to the bundled clone or the fallback face.
+    Semicolon- or comma-separated fallback lists and legacy charset suffixes
+    (e.g. ``Arial CE``, ``Times New Roman Cyr``) are normalized before lookup.
     """
-    custom = custom_font_for(family)
-    if custom is not None:
-        return (custom.family, False)
-    key = family.strip().lower().removeprefix('"').removesuffix('"')
-    key = key.removeprefix("'").removesuffix("'")
-    clone = CLONE_OF.get(key)
-    if clone is not None:
-        return (clone, False)
+    candidates = _split_family_candidates(family)
+    generic_hit: str | None = None
+    for candidate in candidates:
+        custom = custom_font_for(candidate)
+        if custom is not None:
+            return (custom.family, False)
+        key = candidate.strip().lower().removeprefix('"').removesuffix('"')
+        key = key.removeprefix("'").removesuffix("'")
+        if key in _GENERIC_CSS_FAMILIES and len(candidates) > 1:
+            if generic_hit is None:
+                generic_hit = CLONE_OF.get(key)
+            continue
+        clone = CLONE_OF.get(key)
+        if clone is not None:
+            return (clone, False)
+        stripped = _strip_charset_suffix(key)
+        if stripped != key:
+            clone = CLONE_OF.get(stripped)
+            if clone is not None:
+                return (clone, False)
+    first_key = candidates[0].strip().lower().removeprefix('"').removesuffix('"')
+    first_key = first_key.removeprefix("'").removesuffix("'")
     # Any other family that names itself monospace gets the monospace clone; a
     # proportional substitute would be a different face, not just a different
     # design.
-    if _names_monospace(key):
+    if _names_monospace(first_key):
         return ("Cousine", True)
+    if generic_hit is not None:
+        return (generic_hit, True)
     return (FALLBACK_CLONE, True)
 
 
@@ -319,7 +394,7 @@ TOOLBAR_FONTS: tuple[ToolbarFont, ...] = (
     ToolbarFont("Georgia, serif", "Georgia (Gelasio)"),
     ToolbarFont("Arial, sans-serif", "Arial (Arimo)"),
     ToolbarFont("Times New Roman, serif", "Times New Roman"),
-    ToolbarFont("Verdana, sans-serif", "Verdana (Arimo)"),
+    ToolbarFont("Verdana, sans-serif", "Verdana (DejaVu Sans)"),
     ToolbarFont("Consolas, monospace", "Consolas (Cousine)"),
     ToolbarFont("Courier New, monospace", "Courier New (Cousine)"),
 )

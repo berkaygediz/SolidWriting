@@ -22,9 +22,9 @@ def _write(path: Path, contents: bytes = b"x") -> None:
 
 def _valid_candidate(root: Path) -> None:
     font_root = root / "solidwriting" / "assets" / "fonts"
-    for index in range(29):
+    for index in range(42):
         _write(font_root / f"Face-{index}.ttf", bytes([index % 256 + 1]) * 32)
-    for index in range(11):
+    for index in range(15):
         _write(font_root / f"Face-{index}-LICENSE.txt", b"license\n")
     for name in (
         "LICENSE",
@@ -47,9 +47,9 @@ def test_audits_a_minimal_valid_candidate(tmp_path: Path) -> None:
 
     report = audit_candidate(candidate, "nuitka")
 
-    assert report.files == 29 + 11 + 6 + 1 + 1 + 1
-    assert report.ttf_count == 29
-    assert report.font_license_count == 11
+    assert report.files == 42 + 15 + 6 + 1 + 1 + 1
+    assert report.ttf_count == 42
+    assert report.font_license_count == 15
     assert report.legal_root_count == 6
     assert report.runtime_asset_icon_count == 1
     assert report.forbidden == ()
@@ -64,9 +64,9 @@ def test_audits_a_pyinstaller_contents_directory_candidate(tmp_path: Path) -> No
     candidate = tmp_path / "candidate"
     content = candidate / "_internal"
     font_root = content / "solidwriting" / "assets" / "fonts"
-    for index in range(29):
+    for index in range(42):
         _write(font_root / f"Face-{index}.ttf", bytes([index % 256 + 1]) * 32)
-    for index in range(11):
+    for index in range(15):
         _write(font_root / f"Face-{index}-LICENSE.txt", b"license\n")
     for name in (
         "LICENSE",

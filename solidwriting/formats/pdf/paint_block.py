@@ -119,6 +119,8 @@ class PaintTextSegment:
     text: str
     pdf_font_name: str
     font: FontFace
+    synth_bold: bool = False
+    synth_italic: bool = False
 
 
 TextSegmentsFn = Callable[[str, str, bool, bool], tuple[PaintTextSegment, ...]]
@@ -596,26 +598,33 @@ def paint_line(
             word_spacing_px = frag.word_spacing_px if frag.word_spacing_px is not None else 0
             cur_x = x
             for seg in segs:
-                # OOXML lays each glyph out on ceil-ed integer-pixel advances
-                # (measure_context.word_advance) - reserve the SAME amount so
-                # the next segment starts where layout expects it. The visible
-                # pen positions inside an LTR run follow OOXML too, word by
-                # word: every word starts at the ceil-ed cumulative pen (line
-                # ends land within intra-word drift of OOXML's), while RTL runs
-                # Word spacing keeps its dedicated pen path.
+                apply_kern = s.kerning_min_px is not None and size_px >= s.kerning_min_px
+                has_lig = bool(s.ligatures and s.ligatures != "none")
                 seg_advance = word_advance(
-                    seg.font, seg.text, size_px, kerning_min_px=s.kerning_min_px
+                    seg.font,
+                    seg.text,
+                    size_px,
+                    kerning_min_px=s.kerning_min_px,
+                    ligatures=s.ligatures,
                 )
-                if has_rtl_script(seg.text):
-                    # ADR-0006: shape RTL segments in-tree and emit them
-                    # pre-reordered through the ShapedStr path; reportlab's
-                    # own bidi/shaping is inert in our installs.
+                rtl_seg = has_rtl_script(seg.text)
+                if rtl_seg or apply_kern or has_lig:
+                    from solidwriting.formats.pdf._shaped_text import opentype_features
+
+                    ot_features = (
+                        opentype_features(apply_kerning=apply_kern, ligatures=s.ligatures)
+                        if (apply_kern or has_lig)
+                        else None
+                    )
                     doc.font(seg.pdf_font_name).font_size(size_px).fill_color(rp.color).shaped_text(
                         seg.text,
                         cur_x,
                         baseline_y + v_shift,
-                        rtl=is_rtl_run(seg.text),
+                        rtl=is_rtl_run(seg.text) if rtl_seg else False,
                         word_spacing=word_spacing_px,
+                        features=ot_features,
+                        synth_bold=seg.synth_bold,
+                        synth_italic=seg.synth_italic,
                     )
                 elif not word_spacing_px and " " in seg.text:
                     parts = seg.text.split(" ")
@@ -631,6 +640,8 @@ def paint_line(
                         compiled,
                         baseline_y + v_shift,
                         baseline="alphabetic",
+                        synth_bold=seg.synth_bold,
+                        synth_italic=seg.synth_italic,
                     )
                 else:
                     doc.font(seg.pdf_font_name).font_size(size_px).fill_color(rp.color).text(
@@ -640,6 +651,8 @@ def paint_line(
                         line_break=False,
                         baseline="alphabetic",
                         word_spacing=word_spacing_px,
+                        synth_bold=seg.synth_bold,
+                        synth_italic=seg.synth_italic,
                     )
                 # Advance by the glyph width plus the per-space word spacing,
                 # which is added to every U+0020. Otherwise a segment with

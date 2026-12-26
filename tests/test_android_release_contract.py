@@ -301,7 +301,7 @@ def test_android_legal_payload_staging_and_app_zip_legal_resolution(tmp_path: Pa
         assert (assets / name).is_file()
         assert name in staged
     font_licenses = sorted((legal / "fonts").glob("*-LICENSE.txt"))
-    assert len(font_licenses) == 11
+    assert len(font_licenses) == 15
     components = legal / "components"
     expected_components = (
         "Chaquopy-LICENSE.txt",

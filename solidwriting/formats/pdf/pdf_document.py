@@ -7,7 +7,7 @@ from __future__ import annotations
 import io
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from fontTools.ttLib import TTFont as _TTFont  # type: ignore[import-untyped]
@@ -21,7 +21,7 @@ from solidwriting.formats.pdf._font_names import reportlab_font_source
 from solidwriting.formats.pdf._gradient import PdfGradient
 from solidwriting.formats.pdf._shaped_text import (
     SEQUENCES,
-    alloc_vkeys,
+    alloc_vkeys_for_glyphs,
     purge_doc_sequences,
     register_doc_sequences,
     shape_emission,
@@ -149,7 +149,8 @@ class _AstralUnicodeTTFont(TTFont):
         except KeyError:
             state = self.state[doc] = state_class(self._asciiReadable)
         state.frozen = 1
-        doc_sequences = SEQUENCES.get(doc)
+        doc_fonts = SEQUENCES.get(doc)
+        doc_sequences = doc_fonts.get(self.fontName) if doc_fonts else None
         for n, subset in enumerate(state.subsets):
             internal_name = self.getSubsetInternalName(n, doc)[1:]
             base_name = (
@@ -178,7 +179,7 @@ class _AstralUnicodeTTFont(TTFont):
             font_dict = doc.idToObject["BasicFonts"].dict
             font_dict[internal_name] = pdf_font
         if doc_sequences is not None:
-            purge_doc_sequences(doc)
+            purge_doc_sequences(doc, self.fontName)
         del self.state[doc]
 
 
@@ -611,10 +612,31 @@ class PdfDocument:
         """
         return _OT_ENGINE.get(self._font, False) and has_rtl_script(run)
 
-    def _draw_string(self, text: str, x: float, y: float) -> None:
+    def _prepare_synth(
+        self, canvas: Canvas, *, synth_bold: bool, synth_italic: bool
+    ) -> int | None:
+        if synth_italic:
+            canvas.transform(1.0, 0.0, 0.21, 1.0, 0.0, 0.0)
+        if synth_bold:
+            fill_key = self._fill_color or "#000000"
+            if fill_key.startswith("gradient:"):
+                fill_key = fill_key.removeprefix("gradient:")
+            canvas.setStrokeColor(_to_color(fill_key))
+            canvas.setLineWidth(max(0.15, 0.03 * self._size))
+            return 2
+        return None
+
+    def _draw_string(
+        self, text: str, x: float, y: float, *, mode: int | None = None
+    ) -> None:
         """Draw logical text at ``x`` and let reportlab shape/reorder it."""
         self._canvas.drawString(
-            x, y, text, direction=self._direction(text), shaping=self._shaping_for(text),
+            x,
+            y,
+            text,
+            mode=mode,
+            direction=self._direction(text),
+            shaping=self._shaping_for(text),
         )
 
     def text_sequence(
@@ -623,6 +645,8 @@ class PdfDocument:
         y: float,
         *,
         baseline: str = "alphabetic",
+        synth_bold: bool = False,
+        synth_italic: bool = False,
     ) -> PdfDocument:
         """Draw a sequence of same-font/fill runs in one paint state."""
         if not runs:
@@ -633,28 +657,24 @@ class PdfDocument:
         canvas.setFont(self._font, self._size)
         canvas.translate(0, y)
         canvas.scale(1, -1)
-        # A run that needs bidi/shaping goes through reportlab's own path. Plain
-        # left-to-right runs share ONE text object: each run sets its own
-        # absolute text origin (`Tm`) and emits its glyphs, so positions are
-        # exactly what one text object per run produced, while the `BT`/`ET`
-        # pair, the font selection and reportlab's bidi probe are paid once per
-        # fragment instead of once per word. A page draws thousands of words.
+        render_mode = self._prepare_synth(
+            canvas, synth_bold=synth_bold, synth_italic=synth_italic
+        )
         needs_shaping = any(
             text and (is_rtl_run(text) or self._shaping_for(text)) for _, text in runs
         )
         if needs_shaping:
             for x, text in runs:
                 if text:
-                    self._draw_string(text, x, dy)
+                    self._draw_string(text, x, dy, mode=render_mode)
         else:
             block = canvas.beginText(0, dy)
+            if render_mode is not None:
+                block.setTextRenderMode(render_mode)
             for x, text in runs:
                 if not text:
                     continue
                 block.setTextOrigin(x, dy)
-                # textOut would also ask the canvas for the string width to
-                # advance a cursor we never read (every run starts from its own
-                # absolute origin), so emit the glyphs directly.
                 block._textOut(text)  # noqa: SLF001 - reportlab's stable emitter
             canvas.drawText(block)
         canvas.restoreState()
@@ -669,31 +689,26 @@ class PdfDocument:
         line_break: bool = False,
         baseline: str = "alphabetic",
         word_spacing: float = 0,
+        synth_bold: bool = False,
+        synth_italic: bool = False,
     ) -> PdfDocument:
-        """Draw text at ``(x, y)``.
-
-        ``line_break`` is accepted but never wraps. Logical text is passed to
-        reportlab, which applies bidi reordering and HarfBuzz shaping when
-        the face and script require it. With word spacing, the text is trimmed
-        and split on whitespace, then encoded word by word; the space width
-        plus the extra spacing is folded into the preceding glyph advance
-        instead of drawing the space glyph.
-        """
+        """Draw text at ``(x, y)``."""
         del line_break
-        # Newlines never draw.
         text = text.replace("\n", "")
         canvas = self._canvas
         canvas.saveState()
         canvas.setFont(self._font, self._size)
-        # Counter-flip: the page frame is y-down, glyphs are drawn y-up.
         canvas.translate(x, y)
         canvas.scale(1, -1)
+        render_mode = self._prepare_synth(
+            canvas, synth_bold=synth_bold, synth_italic=synth_italic
+        )
         dy = _baseline_offset(baseline, self._font, self._size)
         if word_spacing:
             for pen, word in self._pdf_words(text, word_spacing):
-                self._draw_string(word, pen, dy)
+                self._draw_string(word, pen, dy, mode=render_mode)
         else:
-            self._draw_string(text, 0, dy)
+            self._draw_string(text, 0, dy, mode=render_mode)
         canvas.restoreState()
         return self
 
@@ -718,16 +733,11 @@ class PdfDocument:
         rtl: bool = False,
         word_spacing: float | None = None,
         baseline: str = "alphabetic",
+        features: Mapping[str, int] | None = None,
+        synth_bold: bool = False,
+        synth_italic: bool = False,
     ) -> PdfDocument:
-        """Emit ``text`` shaped by in-tree HarfBuzz (ADR-0006).
-
-        The emission is already in visual order, so reportlab is asked for NOTHING but subset
-        allocation and font-object lifecycle; its own bidi/shaping machinery stays inert. Each
-        shaped slot is a plane-15 virtual key, remapped to reportlab's embedded codes by the
-        first ``splitString`` call; the recorded per-slot sequences make the ToUnicode bfchar
-        entries span every consumed code point (ISO 32000 permits multi-codepoint dstString
-        values).
-        """
+        """Emit ``text`` shaped by in-tree HarfBuzz (ADR-0006)."""
         from reportlab.pdfbase.ttfonts import ShapeData, ShapedStr
 
         face_entry = _FACE_BY_NAME.get(self._font)
@@ -740,14 +750,16 @@ class PdfDocument:
                 line_break=False,
                 baseline=baseline,
                 word_spacing=word_spacing or 0,
+                synth_bold=synth_bold,
+                synth_italic=synth_italic,
             )
-        glyphs = shape_emission(text, face_entry.data, rtl)
+        glyphs = shape_emission(text, face_entry.data, rtl, features=features)
         if not glyphs:
             return self
         rface = pdfmetrics.getFont(self._font)
         face = rface.face
         doc = self._canvas._doc  # reportlab document identity (subset state key)
-        v_keys = alloc_vkeys(face, len(glyphs))
+        v_keys = alloc_vkeys_for_glyphs(face, glyphs)
         shape_data = [
             ShapeData(
                 g.cluster,
@@ -763,10 +775,6 @@ class PdfDocument:
             "".join(chr(k) for k in v_keys),
             shapeData=shape_data,
         )
-        # Plane-15 virtual keys are absent from the face map, so reportlab would
-        # treat them as missing glyphs (n=0, never recorded in `assignments`).
-        # Pre-seed the map so `splitString` assigns monotonic codes and records
-        # them for the lookup below.
         for key, glyph in zip(v_keys, glyphs, strict=True):
             face.charToGlyph[key] = glyph.gid
             face.charWidths[key] = glyph.x_advance
@@ -778,18 +786,22 @@ class PdfDocument:
             face.charToGlyph[n] = glyph.gid
             face.charWidths[n] = glyph.x_advance
             shaped.setdefault(n >> 8, {})[n & 0xFF] = glyph.sequence
-        register_doc_sequences(doc, shaped)
+        register_doc_sequences(doc, self._font, shaped)
         canvas = self._canvas
         canvas.saveState()
         canvas.setFont(self._font, self._size)
         # Same y-frame flip as :meth:`text`: the page frame is y-down.
         canvas.translate(x, y)
         canvas.scale(1, -1)
+        render_mode = self._prepare_synth(
+            canvas, synth_bold=synth_bold, synth_italic=synth_italic
+        )
         dy = _baseline_offset(baseline, self._font, self._size)
         canvas.drawString(
             0,
             dy,
             emission,
+            mode=render_mode,
             shaping=False,
             direction=None,
             wordSpace=float(word_spacing or 0.0),
