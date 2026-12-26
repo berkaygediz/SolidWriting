@@ -20,8 +20,8 @@ AppDir:
     id: io.github.berkaygediz.solidwriting
     name: SolidWriting
     icon: io.github.berkaygediz.solidwriting
-    version: 2.2.0
+    version: 2.3.0
     exec: usr/bin/SolidWriting
 AppImage:
   arch: x86_64
-  file_name: SolidWriting-2.2.0-x86_64.AppImage
+  file_name: SolidWriting-2.3.0-x86_64.AppImage

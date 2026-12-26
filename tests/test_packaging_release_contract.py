@@ -45,7 +45,7 @@ def test_release_contract_msix_manifest_schema_and_gate_fields() -> None:
     assert identity.attrib == {
         "Name": PLACEHOLDER_VALUES["identity_name"],
         "Publisher": PLACEHOLDER_VALUES["publisher"],
-        "Version": "2.2.0.0",
+        "Version": "2.3.0.0",
         "ProcessorArchitecture": "x64",
     }
     assert root.findtext("f:Properties/f:DisplayName", namespaces=ns) == "SolidWriting"
@@ -112,7 +112,7 @@ def test_release_contract_installer_specs_single_canonical_and_gated() -> None:
     nsi_path = REPO_ROOT / "packaging/desktop/windows/solidwriting.nsi"
     assert nsi_path.is_file()
     text = nsi_path.read_text(encoding="utf-8")
-    assert '!define MyAppVersion "2.2.0"' in text
+    assert '!define MyAppVersion "2.3.0"' in text
     assert '!define MyAppPublisher "Berkay Gediz"' in text
     assert 'MUI_PAGE_LICENSE "${RepoRoot}\\LICENSE"' in text
     assert 'MUI_PAGE_LICENSE "${RepoRoot}\\NOTICE"' in text

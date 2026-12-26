@@ -5,7 +5,7 @@
 # installed from branding/icon.svg and branding/icon.png.
 name: solidwriting
 base: core24
-version: "2.2.0"
+version: "2.3.0"
 summary: Desktop and mobile word processor.
 description: |
   SolidWriting is a desktop and mobile word processor for DOCX, DOC, DOCM,

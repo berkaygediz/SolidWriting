@@ -1,4 +1,4 @@
-# SolidWriting RPM spec for the 2.2.0 x86_64 release package.
+# SolidWriting RPM spec for the 2.3.0 x86_64 release package.
 # Built by packaging/desktop/linux/build_rpm.py with:
 #   rpmbuild -bb --define "_topdir <topdir>" \
 #     --define "solidwriting_version <VERSION>" solidwriting.spec
@@ -6,7 +6,7 @@
 # COPYING.LESSER, LICENSE.PYTHON, VERSION and QT_LGPL_SOURCE_OFFER.md plus the
 # 29 bundled TTFs / 11 font license files under /opt/solidwriting. Icons are
 # installed from branding/icon.svg and RGBA branding/icon.png.
-%{!?solidwriting_version:%global solidwriting_version 2.2.0}
+%{!?solidwriting_version:%global solidwriting_version 2.3.0}
 
 %global appid io.github.berkaygediz.solidwriting
 %global debug_package %{nil}
