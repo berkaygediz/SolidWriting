@@ -27,8 +27,8 @@ from solidwriting.model.sdt import SdtProps
 _RUN_SEP_RE = re.compile("([\t\x02\x03\u2028\u00ad])")  # capture group = split keeps separators
 _RUN_SEP_ELS: dict[str, str] = {
     "\t": el("w:tab"),
-    "\x02": el("w:ptab", {"w:relativeTo": "margin", "w:alignment": "center"}),
-    "\x03": el("w:ptab", {"w:relativeTo": "margin", "w:alignment": "right"}),
+    "\x02": el("w:ptab", {"w:relativeTo": "margin", "w:alignment": "center", "w:leader": "none"}),
+    "\x03": el("w:ptab", {"w:relativeTo": "margin", "w:alignment": "right", "w:leader": "none"}),
     SOFT_LINE_BREAK: el("w:br"),
     "\u00ad": el("w:softHyphen"),
 }

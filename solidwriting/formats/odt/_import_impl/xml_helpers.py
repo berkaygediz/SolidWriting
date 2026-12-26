@@ -10,6 +10,13 @@ from unified_libs.xml.model import XmlNode
 from unified_libs.xml.reader import XmlError, parse_strict
 
 from solidwriting.formats.docx.types import ImportError, WarningSink
+from solidwriting.formats.odt._namespaces import _FO, _SVG
+
+#: Legacy W3C namespace URIs emitted by older ODF generators for XSL-FO and SVG.
+_NAMESPACE_ALIASES: dict[str, str] = {
+    "http://www.w3.org/1999/XSL/Format": _FO,
+    "http://www.w3.org/2000/svg": _SVG,
+}
 
 
 def _parse_xml(
@@ -42,10 +49,11 @@ def _local(name: str) -> str:
 def _namespaces(root: XmlNode) -> dict[str, str]:
     out: dict[str, str] = {}
     for name, value in root.attributes.items():
+        canonical = _NAMESPACE_ALIASES.get(value, value)
         if name == "xmlns":
-            out[""] = value
+            out[""] = canonical
         elif name.startswith("xmlns:"):
-            out[name.split(":", 1)[1]] = value
+            out[name.split(":", 1)[1]] = canonical
     return out
 
 

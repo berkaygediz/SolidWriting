@@ -30,8 +30,57 @@ from solidwriting.model.document import (
     CharStyle,
     ParaBorders,
     ParaStyle,
+    TabAlign,
+    TabLeader,
+    TabStop,
 )
 from solidwriting.model.lists import ListDefinition, ListLevel, ListNumberFormat
+
+
+def _parse_tab_stops(
+    para_node: XmlNode | None, ns: dict[str, str]
+) -> tuple[TabStop, ...] | None:
+    """Parse ``<style:tab-stops>/<style:tab-stop>`` children of paragraph-properties."""
+    if para_node is None:
+        return None
+    tab_stops_node = _find_child(para_node, _STYLE, "tab-stops", ns)
+    if tab_stops_node is None:
+        return None
+    align_map: dict[str, TabAlign] = {
+        "left": "left",
+        "center": "center",
+        "right": "right",
+        "char": "decimal",
+    }
+    leader_map: dict[str, TabLeader] = {
+        "dotted": "dot",
+        "dash": "dash",
+        "solid": "underscore",
+        "dot-dash": "dot",
+        "dot-dot-dash": "dot",
+        "long-dash": "dash",
+    }
+    out: list[TabStop] = []
+    for child in _elements(tab_stops_node.children):
+        if not _is(child, _STYLE, "tab-stop", ns):
+            continue
+        pos = _length(_attr(child, _STYLE, "position", ns))
+        if pos is None or not math.isfinite(pos) or pos < 0:
+            continue
+        raw_type = (_attr(child, _STYLE, "type", ns) or "left").lower()
+        tab_align = align_map.get(raw_type)
+        raw_leader_style = (_attr(child, _STYLE, "leader-style", ns) or "").lower()
+        raw_leader_text = _attr(child, _STYLE, "leader-text", ns) or ""
+        leader: TabLeader | None = leader_map.get(raw_leader_style)
+        if leader is None and raw_leader_text:
+            if "." in raw_leader_text:
+                leader = "dot"
+            elif "_" in raw_leader_text:
+                leader = "underscore"
+            elif "-" in raw_leader_text:
+                leader = "dash"
+        out.append(TabStop(pos_px=pos, align=tab_align, leader=leader))
+    return tuple(out) if out else None
 
 
 def _collect_styles(
@@ -85,6 +134,7 @@ def _collect_styles(
             table={} if table_node is None else _normalise_properties(table_node, ns),
             master_page_name=_attr(node, _STYLE, "master-page-name", ns) or None,
             section_columns=sec_cols,
+            tab_stops=_parse_tab_stops(para_node, ns),
         )
     for node in _descendants(root, _STYLE, "default-style", ns):
         family = _attr(node, _STYLE, "family", ns)
@@ -116,6 +166,7 @@ def _collect_styles(
             ),
             table={} if table_node is None else _normalise_properties(table_node, ns),
             master_page_name=_attr(node, _STYLE, "master-page-name", ns) or None,
+            tab_stops=_parse_tab_stops(para_node, ns),
         )
 
 
@@ -193,16 +244,37 @@ def _collect_list_styles(
                 if properties is None
                 else _length(_attr(properties, _TEXT, "min-label-width", ns))
             )
+            # ODF 1.2/1.3 label-alignment mode stores hanging indent & tab stop
+            # inside <style:list-level-label-alignment>.
+            label_align = (
+                None
+                if properties is None
+                else _find_child(properties, _STYLE, "list-level-label-alignment", ns)
+            )
             default_indent = 24.0 * lvl
+            default_hanging = 18.0 if list_format == "bullet" else 22.0
+            if label_align is not None:
+                la_margin = _length(_attr(label_align, _FO, "margin-left", ns))
+                la_indent = _length(_attr(label_align, _FO, "text-indent", ns))
+                la_tab = _length(_attr(label_align, _TEXT, "list-tab-stop-position", ns))
+                if la_margin is not None and math.isfinite(la_margin):
+                    indent_left = max(0.0, la_margin)
+                elif la_tab is not None and math.isfinite(la_tab):
+                    indent_left = max(0.0, la_tab)
+                else:
+                    indent_left = default_indent
+                if la_indent is not None and math.isfinite(la_indent) and la_indent < 0:
+                    hanging = -la_indent
+                else:
+                    hanging = default_hanging if min_label_width is None else min_label_width
+            else:
+                indent_left = default_indent if space_before is None else space_before
+                hanging = default_hanging if min_label_width is None else min_label_width
             by_level[lvl] = ListLevel(
                 format=list_format,
                 text=text,
-                indent_left_px=default_indent if space_before is None else space_before,
-                hanging_px=(
-                    (18.0 if list_format == "bullet" else 22.0)
-                    if min_label_width is None
-                    else min_label_width
-                ),
+                indent_left_px=indent_left,
+                hanging_px=hanging,
                 start=start,
                 bullet_char=bullet_char,
             )
@@ -270,6 +342,7 @@ def _resolved_style(
         {**parent.table, **style.table},
         style.master_page_name or parent.master_page_name,
         style.section_columns or parent.section_columns,
+        style.tab_stops if style.tab_stops is not None else parent.tab_stops,
     )
 
 
@@ -384,6 +457,8 @@ def _para_style(
     props: dict[str, str],
     outline_level: int | None,
     warnings: WarningSink,
+    *,
+    tab_stops: tuple[TabStop, ...] | None = None,
 ) -> ParaStyle:
     alignment = _property(props, _FO, "text-align")
     align_value = {
@@ -502,6 +577,7 @@ def _para_style(
             if _property(props, _FO, "keep-with-next") is not None
             else None
         ),
+        tab_stops=tab_stops,
         # In ODF/ODF, proportional fo:line-height (>100%) adds
         # extra leading below the glyphs rather than splitting it above/below.
         text_alignment=("top" if line_rule is None and line_height > 1.0 else None),

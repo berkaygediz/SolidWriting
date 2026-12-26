@@ -13,6 +13,7 @@ CT_Settings catalog allows it and re-emitted in schema order (``SETTINGS_CATALOG
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 
 from unified_libs.xml.emitter import stringify_verbatim
@@ -28,6 +29,23 @@ __all__ = ["CompatSetting", "SETTINGS_CATALOG", "SettingsXmlOptions", "settings_
 _WORD_NS = WML_NS["xmlns:w"]
 _MATH_NS = WML_NS["xmlns:m"]
 _SCHEMA_LIBRARY_NS = "http://schemas.openxmlformats.org/schemaLibrary/2006/main"
+_W15_GUID_RE = re.compile(
+    r"^\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}$"
+)
+_W14_HEX_RE = re.compile(r"^[0-9A-Fa-f]{8}$")
+
+
+def _emit_doc_id(doc_id: str | None, captured: tuple[str, ...]) -> tuple[int, str] | None:
+    """Emit ``w15:docId`` only for valid ST_Guid values; fall back to ``w14:docId``."""
+    if not doc_id:
+        return None
+    if _W15_GUID_RE.match(doc_id):
+        return (_DOC_ID_RANK, el("w15:docId", {"w15:val": doc_id}))
+    if _W14_HEX_RE.match(doc_id):
+        if any("docId" in frag and "w14" in frag for frag in captured):
+            return None
+        return (_CATALOG_RANK[(_W14_NS, "docId")], el("w14:docId", {"w14:val": doc_id}))
+    return None
 _W15_NS = "http://schemas.microsoft.com/office/word/2012/wordml"
 _W14_NS = WML_NS["xmlns:w14"]
 _RELATIONSHIPS_NS = WML_NS["xmlns:r"]
@@ -593,9 +611,8 @@ def settings_xml(opts: SettingsXmlOptions) -> str:
         if opts.update_fields is not None
         else ""
     )
-    # w15:docId (Office 2013+) rides at the end of the settings sequence via the
-    # w15 extension; the namespace + mc:Ignorable are declared on the root below.
-    doc_id_el = el("w15:docId", {"w15:val": doc_id}) if doc_id is not None else ""
+    # w15:docId (Office 2013+) requires ST_Guid ({...}); 8-hex w14:docId stays in w14.
+    doc_id_entry = _emit_doc_id(doc_id, opts.settings_extra_xml)
     ranked: list[tuple[int, str]] = []
 
     def _add(rank: int, xml: str) -> None:
@@ -614,7 +631,8 @@ def settings_xml(opts: SettingsXmlOptions) -> str:
     _add(_catalog_rank("w:evenAndOddHeaders"), even_odd)
     _add(_catalog_rank("w:updateFields"), update_fields)
     _add(_catalog_rank("w:compat"), compat)
-    _add(_DOC_ID_RANK, doc_id_el)
+    if doc_id_entry is not None:
+        _add(doc_id_entry[0], doc_id_entry[1])
     captured = opts.settings_extra_xml
     if captured:
         ranks = _fragment_ranks(captured)

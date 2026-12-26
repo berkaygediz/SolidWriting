@@ -63,12 +63,23 @@ def p_pr_xml(style: ParaStyle, ctx: PartCtx, mark_run: CharStyle | None = None) 
         # Explicit "remove numbering" - numId=0 overrides a list the
         # paragraph's named style would otherwise provide.
         c.append(el("w:numPr", None, el("w:numId", {"w:val": 0})))
+    inherited = (
+        ctx.inherited_para_by_style.get(style.named_style or "")
+        if ctx.inherited_para_by_style is not None
+        else None
+    )
     if style.page_break_before:
         c.append(el("w:pageBreakBefore"))
+    elif inherited and inherited.get("page_break_before") is True:
+        c.append(el("w:pageBreakBefore", {"w:val": "0"}))
     if style.keep_with_next:
         c.append(el("w:keepNext"))
+    elif inherited and inherited.get("keep_with_next") is True:
+        c.append(el("w:keepNext", {"w:val": "0"}))
     if style.keep_lines_together:
         c.append(el("w:keepLines"))
+    elif inherited and inherited.get("keep_lines_together") is True:
+        c.append(el("w:keepLines", {"w:val": "0"}))
     # Minor paragraph props. Each on/off element is emitted whenever the
     # field is DEFINED; absent stays absent. w:textAlignment is the sole valued element.
     for snake, ooxml_tag in _P_ONOFF:
@@ -89,7 +100,7 @@ def p_pr_xml(style: ParaStyle, ctx: PartCtx, mark_run: CharStyle | None = None) 
 
     # bidi / spacing / indent / contextualSpacing / jc / tabs - shared with the TOC
     # generator. :func:`para_core_xml` owns w:bidi (do NOT re-emit it here).
-    c.extend(para_core_xml(style))
+    c.extend(para_core_xml(style, inherited=inherited))
 
     # The paragraph mark's run props size empty lines on re-import.
     if mark_run is not None:

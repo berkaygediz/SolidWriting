@@ -20,7 +20,7 @@ from solidwriting.formats.odt._namespaces import (
     _TEXT,
     _XLINK,
 )
-from solidwriting.model.document import NoteBlock
+from solidwriting.model.document import NoteBlock, TabStop
 from solidwriting.model.lists import ListDefinition
 
 _NUMBER_RE = re.compile(r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([a-zA-Z%]*)\s*$")
@@ -151,6 +151,7 @@ class _Style:
     table: dict[str, str] = field(default_factory=dict)
     master_page_name: str | None = None
     section_columns: tuple[int, float] | None = None
+    tab_stops: tuple[TabStop, ...] | None = None
 
 
 @dataclass(slots=True)

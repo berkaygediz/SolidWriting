@@ -99,6 +99,8 @@ class PartCtx:
     comment_marks_by_block: dict[str, list[ExportBookmarkMark]] | None = None
     # model blockId -> tracked-change markers anchored there (body + bands).
     revision_marks_by_block: dict[str, list[ExportBookmarkMark]] | None = None
+    # Resolved inherited paragraph defaults per named style id ("" -> Normal).
+    inherited_para_by_style: Mapping[str, Mapping[str, object]] | None = None
 
 
 AddBandPart = Callable[[Sequence[Block], Literal["header", "footer"]], str]
