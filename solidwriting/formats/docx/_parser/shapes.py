@@ -148,6 +148,90 @@ class WspCore:
     text_wrap_none: bool | None = None
 
 
+def _is_plain_blip_stretch(blip_fill: XmlNode, blip: XmlNode | None) -> bool:
+    """True when ``a:blipFill``/``pic:blipFill`` is a plain uncropped stretch."""
+    if blip is None:
+        return False
+    # Ignore harmless metadata subtrees like <a:extLst><a:ext><a14:useLocalDpi/></a:ext></a:extLst>.
+    if any(c.tagName != "a:extLst" for c in children(blip)):
+        return False
+    if el(blip_fill, "a:tile") is not None:
+        return False
+    src_rect = el(blip_fill, "a:srcRect")
+    if src_rect is not None and any(
+        (num_attr(src_rect, side) or 0.0) != 0.0 for side in ("l", "t", "r", "b")
+    ):
+        return False
+    stretch = el(blip_fill, "a:stretch")
+    if stretch is None:
+        return False
+    stretch_children = children(stretch)
+    fill_rect = el(stretch, "a:fillRect")
+    return (
+        len(stretch_children) == 1
+        and fill_rect is not None
+        and all((num_attr(fill_rect, side) or 0.0) == 0.0 for side in ("l", "t", "r", "b"))
+    )
+
+
+def _parse_group_pic_child(pic: XmlNode, ctx: ParseCtx) -> IRShapeChild | None:
+    """Parse a ``pic:pic`` member inside a ``wpg:wgp``/``wpg:grpSp`` group."""
+    blip_fill = el(pic, "pic:blipFill")
+    if blip_fill is None:
+        blip_fill = el(pic, "a:blipFill")
+    blip = el(blip_fill, "a:blip") if blip_fill is not None else None
+    rel_id = attr(blip, "r:embed") if blip is not None else None
+    if rel_id is None and blip is not None:
+        rel_id = attr(blip, "r:link")
+    if not rel_id:
+        return None
+    sp_pr = el(pic, "pic:spPr")
+    x_e, y_e, cx_e, cy_e = xfrm_rect(sp_pr)
+    xfrm = el(sp_pr, "a:xfrm") if sp_pr is not None else None
+    rot = num_attr(xfrm, "rot")
+    rot_deg = None if (rot is None or rot == 0) else rot / 60000
+    prst_geom = el(sp_pr, "a:prstGeom") if sp_pr is not None else None
+    preset = attr(prst_geom, "prst") if prst_geom is not None else None
+    stroke: IRShapeStroke | None = IRShapeStrokeNone()
+    if sp_pr is not None:
+        ln = el(sp_pr, "a:ln")
+        if ln is not None and el(ln, "a:noFill") is None:
+            solid = el(ln, "a:solidFill")
+            clr = el(solid, "a:srgbClr") if solid is not None else None
+            ln_val = attr(clr, "val") if clr is not None else None
+            if ln_val is None and solid is not None:
+                scheme = el(solid, "a:schemeClr")
+                if scheme is not None and not children(scheme):
+                    slot = attr(scheme, "val")
+                    ln_val = theme_color(ctx.theme, {
+                        "tx1": "dk1", "tx2": "dk2", "bg1": "lt1", "bg2": "lt2",
+                    }.get(slot or "", slot or ""))
+            if ln_val is not None:
+                w_n = outline_width_emu(ln)
+                prst_dash = el(ln, "a:prstDash")
+                dash = attr(prst_dash, "val") if prst_dash is not None else None
+                stroke_kw: dict[str, Any] = {
+                    "color": f"#{ln_val}",
+                    "width_pt": 1.0 if w_n is None else w_n / 12700,
+                }
+                if dash:
+                    stroke_kw["dash"] = dash
+                stroke = IRShapeStrokeSolid(**stroke_kw)
+    return IRShapeChild(
+        x_emu=x_e,
+        y_emu=y_e,
+        width_emu=cx_e,
+        height_emu=cy_e,
+        preset=preset or "rect",
+        rotation_deg=rot_deg,
+        stroke=stroke,
+        fill_image_rel_id=rel_id,
+        fill_image_stretch=(
+            blip_fill is not None and el(blip_fill, "a:tile") is None
+        ),
+    )
+
+
 def parse_wsp_core(wsp: XmlNode, ctx: ParseCtx) -> WspCore | None:
     sp_pr = el(wsp, "wps:spPr")
     prst_geom = el(sp_pr, "a:prstGeom") if sp_pr is not None else None
@@ -210,20 +294,7 @@ def parse_wsp_core(wsp: XmlNode, ctx: ParseCtx) -> WspCore | None:
                 rel_id = attr(blip, "r:link")
             if rel_id:
                 fill_image_rel_id = rel_id
-                stretch = el(blip_fill, "a:stretch")
-                stretch_children = () if stretch is None else children(stretch)
-                fill_rect = el(stretch, "a:fillRect") if stretch is not None else None
-                fill_image_stretch = (
-                    len(stretch_children) == 1
-                    and fill_rect is not None
-                    and all(
-                        attr(fill_rect, side) is None for side in ("l", "t", "r", "b")
-                    )
-                    and blip is not None
-                    and not children(blip)
-                    and el(blip_fill, "a:srcRect") is None
-                    and el(blip_fill, "a:tile") is None
-                )
+                fill_image_stretch = _is_plain_blip_stretch(blip_fill, blip)
             else:
                 # Nothing to bind the picture to, so the fill cannot be
                 # captured - say so here instead of dropping it silently.
@@ -516,14 +587,15 @@ def parse_shape_group_data(wgp: XmlNode, ctx: ParseCtx) -> IRShapeGroup | None:
                 )
             )
         elif node.tagName == "pic:pic":
-            # A picture member (pic:pic) inside the group is not supported yet.
-            # The group imports without it, so tell the user instead of dropping
-            # an image silently.
-            ctx.warnings.add(
-                "shape-group-picture-dropped",
-                "A picture inside a grouped drawing is not supported yet —"
-                " the group was imported without it.",
-            )
+            pic_child = _parse_group_pic_child(node, ctx)
+            if pic_child is not None:
+                kids.append(pic_child)
+            else:
+                ctx.warnings.add(
+                    "shape-group-picture-dropped",
+                    "A picture inside a grouped drawing could not be resolved —"
+                    " the group was imported without it.",
+                )
         elif node.tagName == "wpg:grpSp":
             nested = parse_shape_group_data(node, ctx)
             if nested is None:

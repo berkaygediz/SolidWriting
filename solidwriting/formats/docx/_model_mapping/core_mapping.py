@@ -105,7 +105,11 @@ class _CoreMixin(_MapperBase):
         )
 
     def _apply_list_membership(
-        self, style: ParaStyle, ref: IRParaListRef | None | MissingType
+        self,
+        style: ParaStyle,
+        ref: IRParaListRef | None | MissingType,
+        *,
+        explicit_indent_left: bool = False,
     ) -> float:
         """The engine ADDS the list level's indent to the paragraph's own, so subtract the level
         indent here to avoid
@@ -148,10 +152,11 @@ class _CoreMixin(_MapperBase):
             defn.levels[min(ref.level, len(defn.levels) - 1)] if defn.levels else None
         )
         level_indent_px = lvl.indent_left_px if lvl is not None else 0.0
+        delta_indent = round2(style.indent_left_px - level_indent_px)
         object.__setattr__(
             style,
             "indent_left_px",
-            max(0.0, round2(style.indent_left_px - level_indent_px)),
+            delta_indent if explicit_indent_left else max(0.0, delta_indent),
         )
         object.__setattr__(style, "indent_first_line_px", 0.0)
         return level_indent_px
@@ -181,7 +186,11 @@ class _CoreMixin(_MapperBase):
             else self._resolver.para(ir_props)
         )
         style = map_para_style(eff)
-        level_indent_px = self._apply_list_membership(style, eff.list)
+        level_indent_px = self._apply_list_membership(
+            style,
+            eff.list,
+            explicit_indent_left=eff.indent_left_twips is not None,
+        )
         self._para_style_cache[key] = (ir_props, style, level_indent_px)
         return style, level_indent_px
 

@@ -385,13 +385,41 @@ def _run_import_impl(
     numbering = parse_numbering_xml(numbering_xml) if numbering_xml is not None else EMPTY_NUMBERING
     progress("styles", 1)
 
+    def _resolve_linked_part(rel_id: str) -> str | None:
+        rel = rels.get(rel_id)
+        if rel is None or rel.external or not rel.target:
+            return None
+        return archive.text(rel.target)
+
+    def _resolve_diagram_drawing(dm_rel_id: str) -> str | None:
+        rel = rels.get(dm_rel_id)
+        if rel is not None and not rel.external and rel.target:
+            candidate = rel.target.replace("/data", "/drawing")
+            if candidate != rel.target:
+                text = archive.text(candidate)
+                if text is not None:
+                    return text
+        for candidate_rel in rels.values():
+            if not candidate_rel.external and candidate_rel.type.endswith("/diagramDrawing"):
+                text = archive.text(candidate_rel.target)
+                if text is not None:
+                    return text
+        return None
+
     progress("parse", 0)
     # The main part can be hundreds of megabytes in a very large document.
     # Streaming keeps only a bounded window alive; the fallback decodes the
     # whole part once and releases it before the mapper allocates the model.
     stream = getattr(archive, "stream", None)
     if stream is not None:
-        ir = parse_document_stream(lambda: stream(main_part), main_part, warnings, theme=theme)
+        ir = parse_document_stream(
+            lambda: stream(main_part),
+            main_part,
+            warnings,
+            theme=theme,
+            part_resolver=_resolve_linked_part,
+            diagram_resolver=_resolve_diagram_drawing,
+        )
     else:
         document_xml = archive.take_text(main_part)
         if document_xml is None:
@@ -399,7 +427,14 @@ def _run_import_impl(
                 "NO_DOCUMENT_PART",
                 f'Main document part "{main_part}" not found in the archive.',
             )
-        ir = parse_document_xml(document_xml, main_part, warnings, theme=theme)
+        ir = parse_document_xml(
+            document_xml,
+            main_part,
+            warnings,
+            theme=theme,
+            part_resolver=_resolve_linked_part,
+            diagram_resolver=_resolve_diagram_drawing,
+        )
         del document_xml
     progress("parse", 1)
 
@@ -416,8 +451,8 @@ def _run_import_impl(
         else ir.section.page_height_twips,
     )
     # Model table styles must exist at map time so table cells can borrow
-    # conditional shading (firstRow / band cells) from their w:tblStyle.
-    table_styles = build_table_styles(styles)
+    # conditional shading and formatting (firstRow / band cells) from their w:tblStyle.
+    table_styles = build_table_styles(styles, theme=theme)
     mapper = create_mapper(
         warnings,
         resolver,

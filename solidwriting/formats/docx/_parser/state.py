@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 
@@ -95,6 +96,10 @@ class ParseCtx:
     # Block-scoped complex-field tracker - survives across paragraphs.
     field_track: FieldTrack
     theme: Theme = EMPTY_THEME
+    # Optional relId -> part XML text resolver for linked drawing parts (charts).
+    part_resolver: Callable[[str], str | None] | None = None
+    # Optional diagram data relId -> drawing*.xml text resolver for SmartArt.
+    diagram_resolver: Callable[[str], str | None] | None = None
     next_sdt: int = 0
     # OOXML's Design > Watermark, captured while walking a header's ``w:pict``
     # runs and hoisted OUT of the block stream (document-wide, not a body shape).
@@ -170,6 +175,8 @@ def _new_ctx(
     track_fields: bool,
     next_sdt: int = 0,
     theme: Theme = EMPTY_THEME,
+    part_resolver: Callable[[str], str | None] | None = None,
+    diagram_resolver: Callable[[str], str | None] | None = None,
 ) -> ParseCtx:
     return ParseCtx(
         warnings=warnings,
@@ -179,6 +186,8 @@ def _new_ctx(
         field_track=_new_field_track(),
         next_sdt=next_sdt,
         theme=theme,
+        part_resolver=part_resolver,
+        diagram_resolver=diagram_resolver,
     )
 
 

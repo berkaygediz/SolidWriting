@@ -8,6 +8,10 @@ import math
 from typing import Any
 
 from solidwriting.formats.docx._parser.anchors import parse_anchor_props
+from solidwriting.formats.docx._parser.charts import (
+    parse_chart_drawing,
+    parse_smartart_drawing,
+)
 from solidwriting.formats.docx._parser.shapes import (
     apply_drawing_ids,
     parse_shape_group_drawing,
@@ -31,16 +35,30 @@ def parse_drawing(drawing: XmlNode, ctx: ParseCtx) -> IRInline | None:
     if container is None:
         return None
     graphic_data = find_deep(container, "a:graphicData")
-    if (
-        graphic_data is not None
-        and attr(graphic_data, "uri")
-        == "http://schemas.openxmlformats.org/drawingml/2006/chart"
-    ):
+    graphic_uri = attr(graphic_data, "uri") if graphic_data is not None else None
+    if graphic_uri == "http://schemas.openxmlformats.org/drawingml/2006/chart":
+        chart_el = find_deep(graphic_data, "c:chart") if graphic_data is not None else None
+        chart_rid = attr(chart_el, "r:id") if chart_el is not None else None
+        if chart_rid and ctx.part_resolver is not None:
+            chart_xml = ctx.part_resolver(chart_rid)
+            if chart_xml:
+                chart_shape = parse_chart_drawing(chart_xml, container, anchor, ctx)
+                if chart_shape is not None:
+                    return chart_shape
         ctx.warnings.add(
             "chart-skipped",
             "A chart drawing was skipped; chart import and rendering are not supported.",
         )
         return None
+    if graphic_uri == "http://schemas.openxmlformats.org/drawingml/2006/diagram":
+        rel_ids = find_deep(graphic_data, "dgm:relIds") if graphic_data is not None else None
+        dm_rid = attr(rel_ids, "r:dm") if rel_ids is not None else None
+        if dm_rid and ctx.diagram_resolver is not None:
+            diagram_xml = ctx.diagram_resolver(dm_rid)
+            if diagram_xml:
+                diagram_shape = parse_smartart_drawing(diagram_xml, container, anchor, ctx)
+                if diagram_shape is not None:
+                    return diagram_shape
     # A grouped-shapes container (…/wordprocessingGroup → wpg:wgp) - a wps:wsp
     # lives INSIDE it, so this must be checked BEFORE the plain-shape branch.
     wgp = find_deep(container, "wpg:wgp")

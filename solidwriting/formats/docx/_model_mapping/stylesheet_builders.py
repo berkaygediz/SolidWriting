@@ -11,6 +11,12 @@ from typing import Any, Final, cast
 from solidwriting.formats.docx._model_mapping.style_mapping import map_char_patch, map_para_patch
 from solidwriting.formats.docx.borders import cell_borders_from_ir
 from solidwriting.formats.docx.styles import StylesData
+from solidwriting.formats.docx.theme import (
+    Theme,
+    apply_tint_shade,
+    theme_color,
+    theme_font,
+)
 from solidwriting.formats.docx.types import IRBorders, IRParaProps, IRRunProps, IRSdtProps
 from solidwriting.model.sdt import SdtListItem, SdtProps, SdtSymbol
 from solidwriting.model.stylesheet import NamedStyle, Stylesheet, add_default_gallery
@@ -168,7 +174,37 @@ _COND_BORDER_PRIORITY: Final[tuple[TableCond, ...]] = (
 )
 
 
-def build_table_styles(data: StylesData) -> dict[str, TableStyle] | None:
+def _resolve_theme_run_props(r_pr: IRRunProps, theme: Theme | None) -> IRRunProps:
+    """Fill concrete font/color slots on a conditional ``IRRunProps`` from ``theme``."""
+    if theme is None:
+        return r_pr
+    updates: dict[str, Any] = {}
+    if r_pr.font_ascii is None and r_pr.font_theme_ascii:
+        resolved = theme_font(theme, r_pr.font_theme_ascii)
+        if resolved:
+            updates["font_ascii"] = resolved
+    if r_pr.font_h_ansi is None and r_pr.font_theme_h_ansi:
+        resolved = theme_font(theme, r_pr.font_theme_h_ansi)
+        if resolved:
+            updates["font_h_ansi"] = resolved
+    if r_pr.font_cs is None and r_pr.font_theme_cs:
+        resolved = theme_font(theme, r_pr.font_theme_cs)
+        if resolved:
+            updates["font_cs"] = resolved
+    if r_pr.font_east_asia is None and r_pr.font_theme_east_asia:
+        resolved = theme_font(theme, r_pr.font_theme_east_asia)
+        if resolved:
+            updates["font_east_asia"] = resolved
+    if r_pr.color is None and r_pr.color_theme:
+        base = theme_color(theme, r_pr.color_theme)
+        if base:
+            updates["color"] = apply_tint_shade(base, r_pr.color_theme_tint, r_pr.color_theme_shade)
+    return replace(r_pr, **updates) if updates else r_pr
+
+
+def build_table_styles(
+    data: StylesData, theme: Theme | None = None
+) -> dict[str, TableStyle] | None:
     """
     ALL defined table styles are carried over (not just used ones). Each
     ``w:tblStylePr`` conditional band maps to a TableCond; the whole-table base
@@ -188,7 +224,7 @@ def build_table_styles(data: StylesData) -> dict[str, TableStyle] | None:
         shd: str | None,
     ) -> TableCondProps:
         cp: dict[str, Any] = {}
-        char = map_char_patch(r_pr)
+        char = map_char_patch(_resolve_theme_run_props(r_pr, theme))
         if char:
             cp["char"] = char
         para = map_para_patch(p_pr)
