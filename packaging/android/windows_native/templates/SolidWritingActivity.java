@@ -425,15 +425,24 @@ public class SolidWritingActivity extends QtActivity {
             return "Unsupported Meshranium action: " + action;
         }
         String rawQuery = uri.getQuery();
-        if (rawQuery == null || !rawQuery.startsWith("d=") || rawQuery.indexOf('&') >= 0) {
-            return "Meshranium links must contain only the protocol d= envelope parameter.";
+        if (rawQuery == null || rawQuery.indexOf('&') >= 0) {
+            return "Meshranium links must contain only the protocol d= or request_id= parameter.";
         }
-        String token = rawQuery.substring(2);
-        if (token.isEmpty() || token.length() > MAX_MESHRANIUM_URL_LENGTH) {
-            return "Meshranium link envelope is missing or too large.";
-        }
-        if (!token.matches("[A-Za-z0-9_-]+={0,2}")) {
-            return "Meshranium link envelope is invalid.";
+        if (rawQuery.startsWith("d=")) {
+            String token = rawQuery.substring(2);
+            if (token.isEmpty() || token.length() > MAX_MESHRANIUM_URL_LENGTH) {
+                return "Meshranium link envelope is missing or too large.";
+            }
+            if (!token.matches("[A-Za-z0-9_-]+={0,2}")) {
+                return "Meshranium link envelope is invalid.";
+            }
+        } else if (rawQuery.startsWith("request_id=")) {
+            String requestId = rawQuery.substring("request_id=".length());
+            if (!requestId.matches("[A-Za-z0-9_-]{1,128}")) {
+                return "Meshranium link request_id is invalid.";
+            }
+        } else {
+            return "Meshranium links must contain only the protocol d= or request_id= parameter.";
         }
         if (uri.toString().length() > MAX_MESHRANIUM_URL_LENGTH) {
             return "Meshranium link is too large.";
