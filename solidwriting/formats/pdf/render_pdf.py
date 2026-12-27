@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import base64
+
 from solidwriting.formats.export_measure_host import install_measure_host
 from solidwriting.formats.export_pages import _bookmark_positions, resolve_page_refs
 from solidwriting.formats.export_types import ExportResult, ImageBytes
@@ -277,10 +279,27 @@ def _run_pdf_export_inner(
     # register the keys; ``addOutlineEntry`` runs after every page exists.
     outline_entries = _outline_entries(doc, pos, dests_by_page)
 
+    data_uri_cache: dict[str, bytes | None] = {}
+
+    def resolve_image(src: str) -> bytes | None:
+        raw = images.get(src)
+        if raw is not None:
+            return raw
+        if src.startswith("data:") and ";base64," in src:
+            if src in data_uri_cache:
+                return data_uri_cache[src]
+            try:
+                decoded = base64.b64decode(src.split(";base64,", 1)[1], validate=False)
+            except Exception:
+                decoded = None
+            data_uri_cache[src] = decoded or None
+            return data_uri_cache[src]
+        return None
+
     ctx = PaintCtx(
         doc=pdf,
         font=font_name,
-        image=lambda src: images.get(src),
+        image=resolve_image,
         warn=warnings.warn,
         text_segments=text_segments,
         dest_name=dest_name_ref,

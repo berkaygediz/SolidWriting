@@ -59,6 +59,14 @@ from solidwriting.layout.paint_style import (
     underline_wave_points,
     width_scale,
 )
+from solidwriting.layout.shape_effects import (
+    ParsedGradientFill,
+    ParsedPatternFill,
+    gradient_endpoints,
+    parse_shape_effect_xml,
+    parse_shape_fill_xml,
+    pattern_lines,
+)
 from solidwriting.model.document import (
     CellBorder,
     PathClose,
@@ -916,6 +924,16 @@ def paint_shape_pdf(
         if shape.rotation:
             doc.rotate(shape.rotation, origin=(x + w / 2, y + h / 2))
         has_interior = shape.custom is not None or shape.preset != "line"
+        shadow = parse_shape_effect_xml(shape.effect_extra_xml) if has_interior else None
+        if shadow is not None:
+            doc.save()
+            try:
+                doc.translate(shadow.dx_px, shadow.dy_px)
+                doc.fill_opacity(shadow.alpha)
+                trace()
+                doc.fill(shadow.color)
+            finally:
+                doc.restore()
         picture_painted = False
         if picture_fill is not None and has_interior:
             doc.save()
@@ -929,7 +947,40 @@ def paint_shape_pdf(
                     warn("image-format-unsupported", picture_fill_src)
             finally:
                 doc.restore()
-        if fill is not None and has_interior and not picture_painted:
+        extra_painted = False
+        if has_interior and not picture_painted and shape.fill_extra_xml:
+            extra_fill = parse_shape_fill_xml(shape.fill_extra_xml)
+            if isinstance(extra_fill, ParsedGradientFill):
+                if extra_fill.kind == "radial":
+                    cx, cy = x + w * 0.5, y + h * 0.5
+                    rad = max(0.5, math.hypot(w * 0.5, h * 0.5))
+                    grad = doc.radial_gradient(cx, cy, 0.0, cx, cy, rad)
+                else:
+                    gx0, gy0, gx1, gy1 = gradient_endpoints(extra_fill.angle_deg, x, y, w, h)
+                    grad = doc.linear_gradient(gx0, gy0, gx1, gy1)
+                for stop in extra_fill.stops:
+                    col = stop.color
+                    if stop.alpha < 0.999 and len(col) == 7 and col.startswith("#"):
+                        r, g, b = int(col[1:3], 16), int(col[3:5], 16), int(col[5:7], 16)
+                        col = f"rgba({r},{g},{b},{stop.alpha:.4f})"
+                    grad.stop(stop.offset, col)
+                trace()
+                doc.fill(grad)
+                extra_painted = True
+            elif isinstance(extra_fill, ParsedPatternFill):
+                trace()
+                doc.fill(extra_fill.bg_color)
+                doc.save()
+                try:
+                    trace()
+                    doc.clip()
+                    doc.line_width(0.75)
+                    for lx1, ly1, lx2, ly2 in pattern_lines(extra_fill.preset, x, y, w, h):
+                        doc.move_to(lx1, ly1).line_to(lx2, ly2).stroke(extra_fill.fg_color)
+                finally:
+                    doc.restore()
+                extra_painted = True
+        if fill is not None and has_interior and not picture_painted and not extra_painted:
             trace()
             doc.fill(fill)
         if stroke is not None:

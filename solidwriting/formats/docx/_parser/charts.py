@@ -356,11 +356,11 @@ def build_chart_shape(
 
     # Title at top.
     if spec.title:
-        title_h = _EMU_PER_PT * 20.0
+        title_h = _EMU_PER_PT * 22.0
         kids.append(
             _text_child(
                 left_x, top_y, right_x - left_x, title_h,
-                spec.title, size_pt=12.0, color="333333", bold=True, align="center",
+                spec.title, size_pt=13.5, color="595959", bold=False, align="center",
             )
         )
         top_y += title_h + _EMU_PER_PT * 4.0
@@ -447,21 +447,28 @@ def _render_legend(
     horizontal: bool,
 ) -> None:
     bx, by, bw, bh = box
-    swatch = _EMU_PER_PT * 7.5
-    gap = _EMU_PER_PT * 4.0
+    swatch = _EMU_PER_PT * 6.5
+    gap = _EMU_PER_PT * 3.5
     if horizontal:
-        n = len(entries)
-        item_w = bw / max(1, n)
+        item_gap = _EMU_PER_PT * 10.0
+        widths = [
+            swatch + gap + max(_EMU_PER_PT * 18.0, len(lbl) * _EMU_PER_PT * 4.6)
+            for lbl, _ in entries
+        ]
+        total_w = sum(widths) + item_gap * max(0, len(widths) - 1)
+        scale = min(1.0, bw / total_w) if total_w > 0 else 1.0
+        cur_x = bx + max(0.0, (bw - total_w * scale) / 2.0)
         cy = by + (bh - swatch) / 2.0
-        for i, (lbl, color) in enumerate(entries):
-            ix = bx + i * item_w + _EMU_PER_PT * 2.0
-            kids.append(_rect_child(ix, cy, swatch, swatch, fill=color))
+        for (lbl, color), iw in zip(entries, widths, strict=True):
+            sw = iw * scale
+            kids.append(_rect_child(cur_x, cy, swatch, swatch, fill=color))
             kids.append(
                 _text_child(
-                    ix + swatch + gap, by, item_w - swatch - gap - _EMU_PER_PT * 2.0, bh,
-                    lbl, size_pt=8.5, color="333333", align="left", valign="ctr",
+                    cur_x + swatch + gap, by, max(_EMU_PER_PT * 10.0, sw - swatch - gap), bh,
+                    lbl, size_pt=8.5, color="595959", align="left", valign="ctr",
                 )
             )
+            cur_x += sw + item_gap * scale
     else:
         row_h = _EMU_PER_PT * 14.0
         total_h = row_h * len(entries)
@@ -575,15 +582,21 @@ def _render_cartesian(
                 )
 
     # Axes lines.
-    ax_color = (cat_ax.line_color if cat_ax else "#b3b3b3")
+    ax_color = cat_ax.line_color if cat_ax else "#d9d9d9"
+    show_val_line = val_ax.has_line if val_ax is not None else True
+    show_cat_line = cat_ax.has_line if cat_ax is not None else True
     if is_hbar:
-        kids.append(_line_child(px, py, px, py + ph, color=ax_color, width_pt=0.75))
-        kids.append(_line_child(px, py + ph, px + pw, py + ph, color=ax_color, width_pt=0.75))
+        if show_cat_line:
+            kids.append(_line_child(px, py, px, py + ph, color=ax_color, width_pt=0.75))
+        if show_val_line:
+            kids.append(_line_child(px, py + ph, px + pw, py + ph, color=ax_color, width_pt=0.75))
     else:
         zero_frac = max(0.0, min(1.0, (0.0 - v_lo) / v_span))
         zy = py + ph - zero_frac * ph
-        kids.append(_line_child(px, zy, px + pw, zy, color=ax_color, width_pt=0.75))
-        kids.append(_line_child(px, py, px, py + ph, color=ax_color, width_pt=0.75))
+        if show_cat_line:
+            kids.append(_line_child(px, zy, px + pw, zy, color=ax_color, width_pt=0.75))
+        if show_val_line:
+            kids.append(_line_child(px, py, px, py + ph, color=ax_color, width_pt=0.75))
 
     # Category labels.
     if cat_ax is None or not cat_ax.deleted:
@@ -644,8 +657,10 @@ def _render_cartesian(
                         ci, n_cats, bar_pad, bar_thick, base, top_v, color,
                     )
         else:
-            bar_thick = slot / (n_ser + gap_ratio)
-            group_w = bar_thick * n_ser
+            step_ratio = max(0.1, 1.0 - spec.overlap_pct / 100.0)
+            denom = 1.0 + max(0, n_ser - 1) * step_ratio + gap_ratio
+            bar_thick = slot / max(denom, 1.0)
+            group_w = bar_thick * (1.0 + max(0, n_ser - 1) * step_ratio)
             group_pad = (slot - group_w) / 2.0
             for ci in range(n_cats):
                 for si, s in enumerate(spec.series):
@@ -653,7 +668,7 @@ def _render_cartesian(
                     if val is None:
                         continue
                     color = s.fill_color or DEFAULT_CHART_PALETTE[si % len(DEFAULT_CHART_PALETTE)]
-                    offset = group_pad + si * bar_thick
+                    offset = group_pad + si * bar_thick * step_ratio
                     _emit_bar(
                         kids, is_hbar, px, py, pw, ph, v_lo, v_span,
                         ci, n_cats, offset, bar_thick, 0.0, val, color,
@@ -1101,13 +1116,36 @@ def parse_diagram_drawing(
         return None
 
     extent = el(container, "wp:extent")
-    w = num_attr(extent, "cx") or max(max_x - min_x, _EMU_PER_PT)
-    h = num_attr(extent, "cy") or max(max_y - min_y, _EMU_PER_PT)
+    ext_w = num_attr(extent, "cx")
+    ext_h = num_attr(extent, "cy")
+    w = ext_w or max(max_x - min_x, _EMU_PER_PT)
+    h = ext_h or max(max_y - min_y, _EMU_PER_PT)
+    # Diagram drawing coordinates (dsp:spTree) live in the [0..extent] canvas
+    # with explicit vertical/horizontal padding around the layout shapes.
+    # Preserve that canvas when shapes sit within [0..extent] instead of
+    # cropping min_x/min_y and stretching shapes vertically.
+    if (
+        ext_w is not None
+        and ext_h is not None
+        and min_x >= -_EMU_PER_PT * 2.0
+        and min_y >= -_EMU_PER_PT * 2.0
+        and max_x <= ext_w + _EMU_PER_PT * 4.0
+        and max_y <= ext_h + _EMU_PER_PT * 4.0
+    ):
+        child_off_x = 0.0
+        child_off_y = 0.0
+        child_ext_x = max(ext_w, max_x, 1.0)
+        child_ext_y = max(ext_h, max_y, 1.0)
+    else:
+        child_off_x = min_x
+        child_off_y = min_y
+        child_ext_x = max(max_x - min_x, 1.0)
+        child_ext_y = max(max_y - min_y, 1.0)
     group = IRShapeGroup(
-        child_off_x_emu=min_x,
-        child_off_y_emu=min_y,
-        child_ext_x_emu=max(max_x - min_x, 1.0),
-        child_ext_y_emu=max(max_y - min_y, 1.0),
+        child_off_x_emu=child_off_x,
+        child_off_y_emu=child_off_y,
+        child_ext_x_emu=child_ext_x,
+        child_ext_y_emu=child_ext_y,
         children=tuple(kids),
     )
     kwargs: dict[str, Any] = {

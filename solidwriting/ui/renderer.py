@@ -57,6 +57,14 @@ from solidwriting.layout.paint_style import (
     width_scale,
 )
 from solidwriting.layout.ruby import parse_ruby_xml
+from solidwriting.layout.shape_effects import (
+    ParsedGradientFill,
+    ParsedPatternFill,
+    gradient_endpoints,
+    parse_shape_effect_xml,
+    parse_shape_fill_xml,
+    pattern_lines,
+)
 from solidwriting.model.document import (
     CellBorder,
     CharStyle,
@@ -627,6 +635,17 @@ def paint_shape_canvas(
         ctx.translate(-cx, -cy)
     # A preset line has no interior to fill; a custom path (or any other preset) does.
     has_interior = shape.custom is not None or shape.preset != "line"
+    shadow = parse_shape_effect_xml(shape.effect_extra_xml) if has_interior else None
+    if shadow is not None:
+        ctx.save()
+        try:
+            ctx.translate(shadow.dx_px, shadow.dy_px)
+            ctx.global_alpha = ctx.global_alpha * shadow.alpha
+            trace()
+            ctx.fill_style = shadow.color
+            ctx.fill()
+        finally:
+            ctx.restore()
     image = (
         _image_for(shape.fill_image_src, inputs)
         if (
@@ -643,6 +662,7 @@ def paint_shape_canvas(
         and image.natural_width > 0
         and image.natural_height > 0
     )
+    extra_painted = False
     if picture_painted:
         ctx.save()
         try:
@@ -651,7 +671,57 @@ def paint_shape_canvas(
             ctx.draw_image(image, x, y, w, h)
         finally:
             ctx.restore()
-    elif paint.fill is not None and has_interior:
+    elif has_interior and shape.fill_extra_xml:
+        extra_fill = parse_shape_fill_xml(shape.fill_extra_xml)
+        if isinstance(extra_fill, ParsedGradientFill):
+            stop_pairs: list[tuple[float, str]] = []
+            for stop in extra_fill.stops:
+                col = stop.color
+                if stop.alpha < 0.999 and len(col) == 7 and col.startswith("#"):
+                    r, g, b = int(col[1:3], 16), int(col[3:5], 16), int(col[5:7], 16)
+                    col = f"rgba({r},{g},{b},{stop.alpha:.4f})"
+                stop_pairs.append((stop.offset, col))
+            trace()
+            if extra_fill.kind == "radial":
+                fill_rad = getattr(ctx, "fill_radial_gradient", None)
+                if callable(fill_rad):
+                    fill_rad(
+                        x + w * 0.5,
+                        y + h * 0.5,
+                        max(0.5, math.hypot(w * 0.5, h * 0.5)),
+                        stop_pairs,
+                    )
+                else:
+                    ctx.fill_style = stop_pairs[0][1]
+                    ctx.fill()
+            else:
+                fill_lin = getattr(ctx, "fill_linear_gradient", None)
+                if callable(fill_lin):
+                    gx0, gy0, gx1, gy1 = gradient_endpoints(extra_fill.angle_deg, x, y, w, h)
+                    fill_lin(gx0, gy0, gx1, gy1, stop_pairs)
+                else:
+                    ctx.fill_style = stop_pairs[0][1]
+                    ctx.fill()
+            extra_painted = True
+        elif isinstance(extra_fill, ParsedPatternFill):
+            trace()
+            ctx.fill_style = extra_fill.bg_color
+            ctx.fill()
+            ctx.save()
+            try:
+                trace()
+                ctx.clip()
+                ctx.stroke_style = extra_fill.fg_color
+                ctx.line_width = 0.75
+                ctx.begin_path()
+                for lx1, ly1, lx2, ly2 in pattern_lines(extra_fill.preset, x, y, w, h):
+                    ctx.move_to(lx1, ly1)
+                    ctx.line_to(lx2, ly2)
+                ctx.stroke()
+            finally:
+                ctx.restore()
+            extra_painted = True
+    if not picture_painted and not extra_painted and paint.fill is not None and has_interior:
         trace()
         ctx.fill_style = paint.fill
         ctx.fill()

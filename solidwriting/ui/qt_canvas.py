@@ -13,13 +13,16 @@ from typing import Any
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
+    QBrush,
     QColor,
     QFont,
     QFontMetricsF,
     QImage,
+    QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
+    QRadialGradient,
     QTextCharFormat,
     QTextLayout,
     QTransform,
@@ -64,8 +67,10 @@ _RGB_COMMA_RE = re.compile(
 _RGB_SPACE_RE = re.compile(
     r"^rgba?\(\s*([0-9.]+%?)\s+([0-9.]+%?)\s+([0-9.]+%?)\s*(?:/\s*([0-9.]+%?)\s*)?\)$"
 )
-#: A ``<number>px`` token (``word_spacing`` + the font-size scan).
+#: A ``<number>px`` token (font-size scan).
 _PX_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)px")
+#: Signed ``<number>px`` token (``word_spacing``, including justify compression).
+_SIGNED_PX_RE = re.compile(r"(-?[0-9]+(?:\.[0-9]+)?)px")
 
 #: ``composite_mode`` values → ``QPainter.CompositionMode``.
 #: Every supported mode is mapped so embedders do not silently lose a blend.
@@ -710,7 +715,7 @@ class QPainterPaintSurface:
         else:
             qfont, factor = cached
         # wordSpacing is per-draw state baked into the QFont; divide by the
-        spacing = _PX_RE.search(self._state.word_spacing)
+        spacing = _SIGNED_PX_RE.search(self._state.word_spacing)
         doc_spacing = float(spacing.group(1)) if spacing else 0.0
         qfont.setWordSpacing(doc_spacing / factor if factor else doc_spacing)
         return qfont, factor
@@ -923,6 +928,33 @@ class QPainterPaintSurface:
         self._sync()
         self._painter.fillPath(self._path, qcolor(self._state.fill_style))
 
+    def fill_linear_gradient(
+        self,
+        x0: float,
+        y0: float,
+        x1: float,
+        y1: float,
+        stops: Sequence[tuple[float, str]],
+    ) -> None:
+        self._sync()
+        grad = QLinearGradient(QPointF(x0, y0), QPointF(x1, y1))
+        for pos, color in stops:
+            grad.setColorAt(min(1.0, max(0.0, pos)), qcolor(color))
+        self._painter.fillPath(self._path, QBrush(grad))
+
+    def fill_radial_gradient(
+        self,
+        cx: float,
+        cy: float,
+        radius: float,
+        stops: Sequence[tuple[float, str]],
+    ) -> None:
+        self._sync()
+        grad = QRadialGradient(QPointF(cx, cy), max(0.5, radius))
+        for pos, color in stops:
+            grad.setColorAt(min(1.0, max(0.0, pos)), qcolor(color))
+        self._painter.fillPath(self._path, QBrush(grad))
+
     def stroke(self) -> None:
         self._sync()
         self._painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -989,7 +1021,7 @@ class QPainterPaintSurface:
             # lands after every space in drawText while the seam has no
             # spacing channel, so add the per-draw canvas spacing here.
             painted = measure_text_width(text, self._state.font)
-            spacing = _PX_RE.search(self._state.word_spacing)
+            spacing = _SIGNED_PX_RE.search(self._state.word_spacing)
             if spacing:
                 painted += float(spacing.group(1)) * text.count(" ")
         else:
@@ -1113,7 +1145,7 @@ class QPainterPaintSurface:
             # occupy - the layout seam plus the per-draw wordSpacing Qt adds
             # after every space - so adapter, layout and paint agree.
             width = measure_text_width(text, self._state.font)
-            spacing = _PX_RE.search(self._state.word_spacing)
+            spacing = _SIGNED_PX_RE.search(self._state.word_spacing)
             if spacing:
                 width += float(spacing.group(1)) * text.count(" ")
         else:

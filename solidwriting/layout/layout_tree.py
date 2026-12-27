@@ -304,6 +304,10 @@ class PlacedShape:
     #: Source for a plain stretch picture fill; other fill modes stay unpainted.
     fill_image_src: str | None = None
     fill_image_stretch: bool = False
+    #: Verbatim ``<a:gradFill>`` / ``<a:pattFill>`` for gradient/pattern painting.
+    fill_extra_xml: str | None = None
+    #: Verbatim ``<a:effectLst>`` for outer drop-shadow painting.
+    effect_extra_xml: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

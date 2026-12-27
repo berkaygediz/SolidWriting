@@ -94,6 +94,11 @@ from solidwriting.layout.prepare_cache import (
     set_active_hebrew_fallback,
 )
 from solidwriting.layout.ruby import parse_ruby_xml
+from solidwriting.layout.wrap_geometry import (
+    parse_wrap_xml,
+    polygon_horizontal_span,
+    scale_wrap_polygon,
+)
 from solidwriting.model.document import (
     BandContainer,
     Block,
@@ -716,6 +721,44 @@ def _empty_line_metrics(p: Paragraph, line_grid_px: float | None = None) -> tupl
     return height, (height - natural) / 2 + ascent
 
 
+#: Maximum inter-word space compression allowed on justified lines (25%).
+_JUSTIFY_MAX_SHRINK_RATIO: float = 0.25
+
+
+def _line_range_space_width(prepared: Any, line_range: Any) -> tuple[float, int, bool]:
+    """Return ``(total_space_width_px, gap_count, has_hard_break)`` for ``line_range``."""
+    total_w = 0.0
+    gap_count = 0
+    has_hard_break = False
+    items_by_src = prepared.items_by_source_item_index
+    for fr in line_range.fragments:
+        if fr.gap_before > 0:
+            total_w += fr.gap_before
+            gap_count += 1
+        item = items_by_src[fr.item_index] if 0 <= fr.item_index < len(items_by_src) else None
+        if item is None:
+            continue
+        kinds = item.prepared.kinds
+        widths = item.prepared.widths
+        s0 = fr.start.segment_index
+        s1 = fr.end.segment_index
+        # Exclude trailing collapsible/hanging space at the end of a fragment.
+        eff_end = s1
+        while eff_end > s0 and kinds[eff_end - 1] in ("space", "preserved-space"):
+            eff_end -= 1
+        for si in range(s0, eff_end):
+            k = kinds[si]
+            if k in ("space", "preserved-space"):
+                total_w += widths[si]
+                gap_count += 1
+            elif k == "hard-break":
+                has_hard_break = True
+        for si in range(eff_end, s1):
+            if kinds[si] == "hard-break":
+                has_hard_break = True
+    return total_w, gap_count, has_hard_break
+
+
 def _break_next_line(
     p: Paragraph,
     seg: PreparedSegment,
@@ -726,6 +769,7 @@ def _break_next_line(
     line_grid_px: float | None = None,
     *,
     allow_soft_hyphen: bool = True,
+    allow_justify_shrink: bool = False,
 ) -> _BrokenLine | None:
     """
     Mutates ``run_cursors`` (snapshot before calling if the line might be
@@ -741,6 +785,42 @@ def _break_next_line(
     )
     if line_range is None:
         return None
+    if allow_justify_shrink and line_range.end.item_index < len(seg.prepared.items):
+        base_sw, base_gaps, has_hb = _line_range_space_width(seg.prepared, line_range)
+        if not has_hb and base_gaps > 0 and base_sw > 0.0:
+            # Estimate maximum budget including one extra space if another word fits.
+            avg_sp = base_sw / base_gaps
+            probe_budget = _JUSTIFY_MAX_SHRINK_RATIO * (base_sw + avg_sp)
+            if probe_budget > 0.25:
+                expanded = layout_next_rich_inline_line_range(
+                    seg.prepared,
+                    max_width + probe_budget,
+                    start,
+                    hyphenation_zone=active_hyphenation_zone_px(),
+                    allow_soft_hyphen=allow_soft_hyphen,
+                )
+                if (
+                    expanded is not None
+                    and expanded.width > max_width
+                    and (
+                        expanded.end.item_index,
+                        expanded.end.segment_index,
+                        expanded.end.grapheme_index,
+                    )
+                    > (
+                        line_range.end.item_index,
+                        line_range.end.segment_index,
+                        line_range.end.grapheme_index,
+                    )
+                ):
+                    exp_sw, exp_gaps, exp_hb = _line_range_space_width(seg.prepared, expanded)
+                    overflow = expanded.width - max_width
+                    if (
+                        not exp_hb
+                        and exp_gaps > 0
+                        and overflow <= _JUSTIFY_MAX_SHRINK_RATIO * exp_sw + 1e-6
+                    ):
+                        line_range = expanded
     line = materialize_rich_inline_line_range(seg.prepared, line_range)
 
     frags: list[_RawFrag] = []
@@ -1314,12 +1394,13 @@ def _layout_tabbed_segment(
 
 def _justify_line(frags: Sequence[_RawFrag], slack: float) -> None:
     """
-    Distribute ``slack`` px across every inter-word space (painted via
-    ctx.word_spacing, so the fragment stays one text run) and every absorbed
-    inter-fragment gap. Mutates each fragment's x / width / word_spacing_px in
-    place; the caller applies any left-edge offset separately.
+    Distribute ``slack`` px (positive expansion or negative up-to-25%
+    compression) across every inter-word space (painted via ctx.word_spacing,
+    so the fragment stays one text run) and every absorbed inter-fragment gap.
+    Mutates each fragment's x / width / word_spacing_px in place; the caller
+    applies any left-edge offset separately.
     """
-    if slack <= 0:
+    if abs(slack) < 1e-6:
         return
     total_gaps = sum(rf.spaces + (1 if rf.had_gap else 0) for rf in frags)
     if total_gaps <= 0:
@@ -1531,6 +1612,14 @@ def _marker_first_line_raise(
     return max(0.0, marker_ascent_px - box_ascent)
 
 
+def _has_wp_justification(doc: Document) -> bool:
+    """Return True when OOXML ``w:wpJustification`` is enabled in ``compat_legacy_flags``."""
+    for name, val in doc.compat_legacy_flags:
+        if name == "wpJustification":
+            return val is None or val.lower() not in ("0", "false", "off")
+    return False
+
+
 def paragraph_lines(
     p: Paragraph,
     content_width: float,
@@ -1538,6 +1627,8 @@ def paragraph_lines(
     marker_overhang: float = 0.0,
     line_grid_px: float | None = None,
     marker_ascent_px: float = 0.0,
+    *,
+    allow_justify_shrink: bool = False,
 ) -> tuple[LineBox, ...]:
     segments = cache.get(p)
     lines: list[LineBox] = []
@@ -1599,6 +1690,7 @@ def paragraph_lines(
                 run_cursors,
                 line_grid_px,
                 allow_soft_hyphen=allow_hyphen,
+                allow_justify_shrink=allow_justify_shrink and p.style.align == "justify",
             )
             if bl is None:
                 break
@@ -1684,7 +1776,9 @@ def paragraph_lines(
         elif align == "right":
             start_x += slack
         # Justify works on the VISUAL fragment order (bidi reorder already ran).
-        elif align == "justify" and not rl.last_of_segment:
+        # A compressed final line (slack < 0) also receives negative word spacing
+        # so it fits flush within ``line_max_width``.
+        elif align == "justify" and (not rl.last_of_segment or slack < 0):
             _justify_line(rl.frags, slack)
         for rf in rl.frags:
             rf.frag.x += start_x
@@ -4052,6 +4146,12 @@ def _layout_band(
                 # P1 starts at the margin, not under the picture).
                 # valign (OOXML centres it in the MARGIN frame) resolves against
                 # the page frame, so convert back into band coordinates here.
+                img_x = x
+                if b.anchor.align is None and b.anchor.offset_x_px != 0.0:
+                    if b.anchor.rel_from_h == "page":
+                        img_x = b.anchor.offset_x_px
+                    else:
+                        img_x = origin_x + b.anchor.offset_x_px
                 img_y = 0.0
                 if valign_ref is not None and b.anchor.valign is not None:
                     origin_y, frame_top, frame_h = valign_ref
@@ -4059,10 +4159,12 @@ def _layout_band(
                         _anchor_valign_y(b.anchor.valign, frame_top, frame_h, b.height_px)
                         - origin_y
                     )
+                elif b.anchor.valign is None and b.anchor.offset_y_px != 0.0:
+                    img_y = y + b.anchor.offset_y_px
                 placed.append(
                     _PB(
                         block_id=b.id,
-                        x=x,
+                        x=img_x,
                         y=img_y,
                         first_line_index=0,
                         lines=[],
@@ -4354,6 +4456,8 @@ def _placed_shape_of(
         fill=fill,
         fill_image_src=sb.fill_image_src,
         fill_image_stretch=sb.fill_image_stretch,
+        fill_extra_xml=sb.fill_extra_xml,
+        effect_extra_xml=sb.effect_extra_xml,
         stroke=stroke,
         rotation=rotation,
         text=text,
@@ -4502,6 +4606,13 @@ class _Float:
     top: float
     bottom: float
     side: Literal["left", "right", "center"]
+    #: True for ``wp:wrapTopAndBottom`` (full-column vertical exclusion).
+    top_and_bottom: bool = False
+    #: Optional page-space wrap contour polygon (``wp:wrapTight`` / ``wp:wrapThrough``).
+    polygon: tuple[tuple[float, float], ...] | None = None
+    #: Left/right horizontal text distance (OOXML ``distL``/``distR`` or ``leftFromText``).
+    gutter_left: float = 10.0
+    gutter_right: float = 10.0
 
 
 #: TOC page-number width memo for the post-pass below: every keystroke
@@ -6297,19 +6408,29 @@ def _layout_document(
         """
         x0 = col_x()
         x1 = col_x() + col_width
-        center: _Float | None = None
+        center_band: tuple[float, float, float, float] | None = None
+        band_h = 16.0
         for f in floats:
             if yy >= f.bottom or yy < f.top:
                 continue
+            if f.top_and_bottom:
+                return None
+            f_left, f_right = f.left, f.right
+            if f.polygon is not None:
+                span = polygon_horizontal_span(f.polygon, yy, min(f.bottom, yy + band_h))
+                if span is None:
+                    continue
+                f_left, f_right = span
             if f.side == "left":
-                x0 = max(x0, f.right + FLOAT_GUTTER)
+                x0 = max(x0, f_right + f.gutter_right)
             elif f.side == "right":
-                x1 = min(x1, f.left - FLOAT_GUTTER)
+                x1 = min(x1, f_left - f.gutter_left)
             else:
-                center = f  # at most one centered float carves the middle
-        if center is not None and center.bottom > yy:
-            left_w = center.left - FLOAT_GUTTER - x0
-            right_x0 = center.right + FLOAT_GUTTER
+                center_band = (f_left, f_right, f.gutter_left, f.gutter_right)
+        if center_band is not None:
+            c_left, c_right, c_gl, c_gr = center_band
+            left_w = c_left - c_gl - x0
+            right_x0 = c_right + c_gr
             right_w = x1 - right_x0
             left_ok = left_w >= 40
             right_ok = right_w >= 40
@@ -6326,6 +6447,67 @@ def _layout_document(
             # A side float swallowed the whole line box (full-page image).
             return None
         return x0, max(40.0, x1 - x0), None
+
+    def register_anchored_float(
+        ax: float,
+        ay: float,
+        w: float,
+        h: float,
+        wrap: Literal["block", "square"] | None,
+        wrap_xml: str | None,
+    ) -> None:
+        info = parse_wrap_xml(wrap_xml)
+        if info is not None:
+            if info.mode == "none":
+                return
+            gl = info.dist_l_px if info.dist_l_px is not None else FLOAT_GUTTER
+            gr = info.dist_r_px if info.dist_r_px is not None else FLOAT_GUTTER
+            gt = info.dist_t_px if info.dist_t_px is not None else 0.0
+            gb = info.dist_b_px if info.dist_b_px is not None else 0.0
+            if info.mode == "topAndBottom":
+                floats.append(
+                    _Float(
+                        left=ax,
+                        right=ax + w,
+                        top=ay - gt,
+                        bottom=ay + h + gb,
+                        side="center",
+                        top_and_bottom=True,
+                        gutter_left=gl,
+                        gutter_right=gr,
+                    )
+                )
+                return
+            poly = (
+                scale_wrap_polygon(info.polygon_norm, ax, ay, w, h)
+                if info.polygon_norm is not None
+                else None
+            )
+            floats.append(
+                _Float(
+                    left=ax,
+                    right=ax + w,
+                    top=ay - gt,
+                    bottom=ay + h + gb,
+                    side="center",
+                    polygon=poly,
+                    gutter_left=gl,
+                    gutter_right=gr,
+                )
+            )
+            return
+        if wrap == "square":
+            # Square wrap is symmetric in OOXML: text falls into whichever side
+            # still has room, which is what the "center" carve-out does.
+            floats.append(
+                _Float(
+                    left=ax,
+                    right=ax + w,
+                    top=ay,
+                    bottom=ay + h,
+                    side="center",
+                )
+            )
 
     def floats_active_at(yy: float) -> bool:
         return any(f.bottom > yy and yy >= f.top for f in floats)
@@ -6410,18 +6592,7 @@ def _layout_document(
                 image=_anchored_image_payload(img, a),
             )
         )
-        if img.wrap == "square":
-            # Square wrap is symmetric in OOXML: text falls into whichever side
-            # still has room, which is what the "center" carve-out does.
-            floats.append(
-                _Float(
-                    left=ax,
-                    right=ax + img.width_px,
-                    top=ay,
-                    bottom=ay + img.height_px,
-                    side="center",
-                )
-            )
+        register_anchored_float(ax, ay, img.width_px, img.height_px, img.wrap, img.wrap_xml)
 
     def place_image(img: ImageBlock) -> None:
         nonlocal y
@@ -6557,17 +6728,7 @@ def _layout_document(
                 shape=ps,
             )
         )
-        if sb.wrap == "square":
-            # Anchored + square: placed absolutely, and text wraps around it.
-            floats.append(
-                _Float(
-                    left=ax,
-                    right=ax + sb.width_px,
-                    top=ay,
-                    bottom=ay + ps.height,
-                    side="center",
-                )
-            )
+        register_anchored_float(ax, ay, sb.width_px, ps.height, sb.wrap, sb.wrap_xml)
 
     def place_shape(sb: ShapeBlock) -> None:
         nonlocal y
@@ -6729,6 +6890,9 @@ def _layout_document(
                     run_starts,
                     run_cursors,
                     grid_pitch,
+                    allow_justify_shrink=(
+                        _has_wp_justification(doc) and palign == "justify" and box_right is None
+                    ),
                 )
                 if bl is None:
                     break
@@ -6793,7 +6957,11 @@ def _layout_document(
                 if palign == "justify":
                     if justify_prev is not None:
                         _justify_line(justify_prev[0], justify_prev[1])
-                    justify_prev = None if right is not None else (list(bl.frags), slack)
+                    if right is None and slack < 0:
+                        _justify_line(bl.frags, slack)
+                        justify_prev = None
+                    else:
+                        justify_prev = None if right is not None else (list(bl.frags), slack)
                 push_line(frags, line_height, line_ascent)
                 cursor = right.end if right is not None else bl.end
                 first = False
@@ -6906,13 +7074,19 @@ def _layout_document(
                 doc.compat_do_not_use_html_paragraph_auto_spacing is True,
             )
         )
+        gl = fp.left_from_text_px if fp.left_from_text_px is not None else FLOAT_GUTTER
+        gr = fp.right_from_text_px if fp.right_from_text_px is not None else FLOAT_GUTTER
+        gt = fp.top_from_text_px if fp.top_from_text_px is not None else 0.0
+        gb = fp.bottom_from_text_px if fp.bottom_from_text_px is not None else 0.0
         floats.append(
             _Float(
                 left=ax,
                 right=ax + m.table_width,
-                top=ay,
-                bottom=ay + m.height,
+                top=ay - gt,
+                bottom=ay + m.height + gb,
                 side="center",
+                gutter_left=gl,
+                gutter_right=gr,
             )
         )
         return True
@@ -9516,6 +9690,7 @@ class _EngineImpl:
         "_last_measure_fingerprint",
         "_last_page_fields",
         "_last_compat_spacing",
+        "_last_wp_justification",
         "_last_tab_stop_px",
         "_lines_cache",
         "_lines_cache_limit",
@@ -9548,6 +9723,7 @@ class _EngineImpl:
             tuple[int, CustomFontRegistry, int, int] | None
         ) = None
         self._last_compat_spacing: bool | None = None
+        self._last_wp_justification: bool | None = None
         self._last_auto_hyphenation: tuple[bool, bool, float | None, int | None] | None = None
         self._last_tab_stop_px: float | None = None
         #: Tier 1: prepared rich-inline segments per (block id, revision).
@@ -9740,7 +9916,13 @@ class _EngineImpl:
             return lines
         overhang = self._marker_overhang_of(p)
         lines = paragraph_lines(
-            p, width, self._prep, overhang, line_grid_px, _marker_ascent_px(marker)
+            p,
+            width,
+            self._prep,
+            overhang,
+            line_grid_px,
+            _marker_ascent_px(marker),
+            allow_justify_shrink=bool(self._last_wp_justification),
         )
         self._lines_cache[p.id] = (
             p.revision,
@@ -10165,6 +10347,10 @@ class _EngineImpl:
                     and self._last_compat_spacing
                     != (doc.compat_do_not_use_html_paragraph_auto_spacing is True))
                 or (
+                    self._last_wp_justification is not None
+                    and self._last_wp_justification != _has_wp_justification(doc)
+                )
+                or (
                     self._last_auto_hyphenation is not None
                     and self._last_auto_hyphenation != hyphenation_state
                 )
@@ -10179,6 +10365,7 @@ class _EngineImpl:
             self._last_tab_stop_px = _active_default_tab_stop_px
             self._last_page_fields = page_fields
             self._last_compat_spacing = doc.compat_do_not_use_html_paragraph_auto_spacing is True
+            self._last_wp_justification = _has_wp_justification(doc)
             self._last_auto_hyphenation = hyphenation_state
             self._last_measure_fingerprint = measure_fingerprint
             raw_band = options.raw_band if options is not None else None
@@ -10458,6 +10645,7 @@ class _EngineImpl:
         _toc_width_cache.clear()
         self._last_page_fields = None
         self._last_compat_spacing = None
+        self._last_wp_justification = None
         self._last_auto_hyphenation = None
         self._last_measure_fingerprint = None
         self._last_tab_stop_px = None
