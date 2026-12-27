@@ -4,7 +4,7 @@
 #     --define "solidwriting_version <VERSION>" solidwriting.spec
 # Staged payload carries LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, COPYING,
 # COPYING.LESSER, LICENSE.PYTHON, VERSION and QT_LGPL_SOURCE_OFFER.md plus the
-# 29 bundled TTFs / 11 font license files under /opt/solidwriting. Icons are
+# 42 bundled TTFs / 15 font license files under /opt/solidwriting. Icons are
 # installed from branding/icon.svg and RGBA branding/icon.png.
 %{!?solidwriting_version:%global solidwriting_version 2.3.0}
 

@@ -54,8 +54,8 @@ PY
 fi
 TTF_COUNT="$(find "${SOURCE_DIR}" -name '*.ttf' -type f | wc -l | tr -d ' ')"
 LICENSE_COUNT="$(find "${SOURCE_DIR}" -path '*/fonts/*' -name '*-LICENSE.txt' -type f | wc -l | tr -d ' ')"
-if [[ "${TTF_COUNT}" != "29" || "${LICENSE_COUNT}" != "11" ]]; then
-  echo "error: frozen bundle font payload must be 29 TTF / 11 licenses (got ${TTF_COUNT}/${LICENSE_COUNT})" >&2
+if [[ "${TTF_COUNT}" != "42" || "${LICENSE_COUNT}" != "15" ]]; then
+  echo "error: frozen bundle font payload must be 42 TTF / 15 licenses (got ${TTF_COUNT}/${LICENSE_COUNT})" >&2
   exit 1
 fi
 
