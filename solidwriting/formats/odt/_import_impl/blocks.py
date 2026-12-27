@@ -13,9 +13,16 @@ from unified_libs.xml.model import XmlNode
 
 from solidwriting.formats.docx.types import WarningSink
 from solidwriting.formats.odt._import_impl.frames import (
+    _ODF_VECTOR_TAGS,
+    _anchored_custom_shape,
+    _caption_frame_blocks,
+    _chart_object_block,
+    _math_object_block,
+    _odf_vector_shape,
     _text_frame_paragraph_blocks,
     _text_frame_shape,
 )
+from solidwriting.formats.odt._import_impl.images import _image_frame_block
 from solidwriting.formats.odt._import_impl.paragraphs import (
     _image_only_paragraph,
     _paragraph,
@@ -173,13 +180,20 @@ def _parse_blocks(
             )
             out.append(_paragraph(node, ns, state))
         elif _is(node, _DRAW, "frame", ns):
+            parsed_math = _math_object_block(node, ns, state)
+            if parsed_math is not None:
+                out.append(parsed_math)
+                continue
+            parsed_chart = _chart_object_block(node, ns, state)
+            if parsed_chart is not None:
+                out.append(parsed_chart)
+                continue
+            parsed_caption = _caption_frame_blocks(node, ns, state)
+            if parsed_caption is not None:
+                out.extend(parsed_caption)
+                continue
             parsed_frame = _text_frame_shape(node, ns, state)
-            if parsed_frame is None:
-                state.warnings.add(
-                    "odt-drawing-skipped",
-                    "Embedded ODT images or objects are not yet imported.",
-                )
-            else:
+            if parsed_frame is not None:
                 shape, unsupported_formatting = parsed_frame
                 out.append(shape)
                 if unsupported_formatting:
@@ -188,6 +202,42 @@ def _parse_blocks(
                         "Some ODT text-frame margins, padding, or graphic "
                         "formatting were not represented.",
                     )
+                continue
+            parsed_img = _image_frame_block(node, ns, state)
+            if parsed_img is not None:
+                img_blk, unsupported_formatting = parsed_img
+                out.append(img_blk)
+                if unsupported_formatting:
+                    state.warnings.add(
+                        "odt-image-format-flattened",
+                        "Some ODT image filters, margins, padding, or frame formatting "
+                        "were not represented.",
+                    )
+                continue
+            state.warnings.add(
+                "odt-drawing-skipped",
+                "Embedded ODT images or objects are not yet imported.",
+            )
+        elif _is(node, _DRAW, "custom-shape", ns):
+            parsed_cs = _anchored_custom_shape(node, ns, state)
+            if parsed_cs is not None:
+                out.append(parsed_cs[0])
+            else:
+                state.warnings.add(
+                    "odt-drawing-skipped",
+                    "Embedded ODT images or objects are not yet imported.",
+                )
+        elif any(_is(node, _DRAW, tag, ns) for tag in _ODF_VECTOR_TAGS):
+            parsed_vec = _odf_vector_shape(node, ns, state)
+            if parsed_vec is not None:
+                out.append(parsed_vec)
+            else:
+                state.warnings.add(
+                    "odt-drawing-skipped",
+                    "Embedded ODT images or objects are not yet imported.",
+                )
+        elif _is(node, _DRAW, "g", ns):
+            out.extend(_parse_blocks(node.children, ns, state, allow_lists=allow_lists))
         elif _is(node, _DRAW, "object", ns):
             state.warnings.add(
                 "odt-drawing-skipped",

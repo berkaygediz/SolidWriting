@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import base64
 import binascii
+import re
 from pathlib import PurePosixPath
 from typing import Literal
 from urllib.parse import unquote, urlsplit
 
+from unified_libs.svg import is_svg_bytes
 from unified_libs.xml.model import XmlNode
 
 from solidwriting.formats.docx.types import WarningSink
@@ -30,13 +32,21 @@ from solidwriting.formats.odt._import_impl.xml_helpers import (
 )
 from solidwriting.formats.odt._namespaces import (
     _DRAW,
+    _FO,
     _STYLE,
     _SVG,
     _TEXT,
     _XLINK,
 )
-from solidwriting.model.document import ImageAnchor, ImageBlock
+from solidwriting.formats.svg_shapes import svg_to_shape_block
+from solidwriting.model.document import ImageAnchor, ImageBlock, ImageCrop, ShapeBlock
 from solidwriting.model.persist_media import media_id_for_bytes
+
+_FO_CLIP_RE = re.compile(
+    r"rect\(\s*([^,\s)]+)[,\s]+([^,\s)]+)[,\s]+([^,\s)]+)[,\s]+([^,\s)]+)\s*\)",
+    re.IGNORECASE,
+)
+_NUM_RE = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
 
 
 def _safe_picture_path(href: str) -> str | None:
@@ -72,7 +82,83 @@ def _picture_mime(data: bytes) -> str | None:
         return "image/bmp"
     if data.startswith((b"II*\x00", b"MM\x00*")):
         return "image/tiff"
+    if is_svg_bytes(data):
+        return "image/svg+xml"
     return None
+
+
+def _parse_fo_clip(
+    raw: str | None, width_px: float, height_px: float
+) -> ImageCrop | None:
+    """Convert ODF ``fo:clip="rect(top, right, bottom, left)"`` into normalized ``ImageCrop``."""
+    if not raw or width_px <= 0.0 or height_px <= 0.0:
+        return None
+    m = _FO_CLIP_RE.search(raw)
+    if not m:
+        return None
+    vals = [_length(m.group(idx)) or 0.0 for idx in (1, 2, 3, 4)]
+    top, right, bottom, left = (max(0.0, v) for v in vals)
+    if top == 0.0 and right == 0.0 and bottom == 0.0 and left == 0.0:
+        return None
+    full_h = height_px + top + bottom
+    full_w = width_px + left + right
+    if full_w <= 0.0 or full_h <= 0.0:
+        return None
+    return ImageCrop(
+        top=min(0.49, top / full_h),
+        right=min(0.49, right / full_w),
+        bottom=min(0.49, bottom / full_h),
+        left=min(0.49, left / full_w),
+    )
+
+
+def _contour_polygon_wrap_xml(frame: XmlNode, ns: dict[str, str]) -> str | None:
+    """Convert ODF ``draw:contour-polygon`` into a 21600-space ``wp:wrapTight`` XML snippet."""
+    contour = next(
+        (
+            ch
+            for ch in frame.children
+            if isinstance(ch, XmlNode) and _is(ch, _DRAW, "contour-polygon", ns)
+        ),
+        None,
+    )
+    if contour is None:
+        return None
+    pts_raw = _attr(contour, _DRAW, "points", ns)
+    vb_raw = _attr(contour, _SVG, "viewBox", ns)
+    if not pts_raw:
+        return None
+    nums = [float(x) for x in _NUM_RE.findall(pts_raw)]
+    if len(nums) < 6:
+        return None
+    pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
+    vx = vy = 0.0
+    vw = vh = 0.0
+    if vb_raw:
+        vb = [float(x) for x in _NUM_RE.findall(vb_raw)]
+        if len(vb) >= 4 and vb[2] > 0.0 and vb[3] > 0.0:
+            vx, vy, vw, vh = vb[0], vb[1], vb[2], vb[3]
+    if vw <= 0.0 or vh <= 0.0:
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        vx, vy = min(xs), min(ys)
+        vw = max(max(xs) - vx, 1.0)
+        vh = max(max(ys) - vy, 1.0)
+    scaled = [
+        (
+            max(0, min(21600, round((px - vx) * 21600.0 / vw))),
+            max(0, min(21600, round((py - vy) * 21600.0 / vh))),
+        )
+        for px, py in pts
+    ]
+    start = f'<wp:start x="{scaled[0][0]}" y="{scaled[0][1]}"/>'
+    lines = "".join(f'<wp:lineTo x="{x}" y="{y}"/>' for x, y in scaled[1:])
+    close = f'<wp:lineTo x="{scaled[0][0]}" y="{scaled[0][1]}"/>'
+    return (
+        '<wp:wrapTight wrapText="bothSides">'
+        f"<wp:wrapPolygon>{start}{lines}{close}</wp:wrapPolygon>"
+        "</wp:wrapTight>"
+    )
 
 
 def _max_base64_length(byte_limit: int) -> int:
@@ -130,15 +216,26 @@ def _page_image_anchor(
     if style_name is None:
         return None
     graphic = _resolved_style(style_name, "graphic", state).graphic
+    h_pos = graphic.get(f"{_STYLE}|horizontal-pos")
+    v_pos = graphic.get(f"{_STYLE}|vertical-pos")
+    h_rel = graphic.get(f"{_STYLE}|horizontal-rel")
+    v_rel = graphic.get(f"{_STYLE}|vertical-rel")
+    if (
+        h_pos not in ("from-left", "left", "center", "right")
+        or v_pos not in ("from-top", "top", "middle", "bottom")
+        or h_rel not in ("page", "page-content")
+        or v_rel not in ("page", "page-content")
+    ):
+        return None
     run_through_key = f"{_STYLE}|run-through"
     wrap_key = f"{_STYLE}|wrap"
-    required_pos = {
-        k: v for k, v in _PAGE_IMAGE_GRAPHIC_PROPERTIES.items() if k != wrap_key
+    allowed_keys = {
+        *_PAGE_IMAGE_GRAPHIC_PROPERTIES,
+        wrap_key,
+        run_through_key,
+        *_CHARACTER_IMAGE_IGNORED_PROPERTIES,
     }
-    allowed_keys = {*required_pos, wrap_key, run_through_key, *_CHARACTER_IMAGE_IGNORED_PROPERTIES}
-    if not set(graphic) <= allowed_keys or any(
-        graphic.get(key) != value for key, value in required_pos.items()
-    ):
+    if not set(graphic) <= allowed_keys:
         return None
     wrap_raw = graphic.get(wrap_key)
     if wrap_raw not in ("run-through", "parallel"):
@@ -166,14 +263,30 @@ def _page_image_anchor(
     except ValueError:
         return None
     wrap: Literal["square"] | None = "square" if wrap_raw == "parallel" else None
+    h_align_map: dict[str, Literal["left", "center", "right"]] = {
+        "left": "left",
+        "center": "center",
+        "right": "right",
+    }
+    h_align = h_align_map.get(h_pos)
+    v_align_map: dict[str, Literal["top", "center", "bottom"]] = {
+        "top": "top",
+        "middle": "center",
+        "bottom": "bottom",
+    }
+    v_align = v_align_map.get(v_pos)
+    rel_h: Literal["page", "margin"] = "margin" if h_rel == "page-content" else "page"
+    rel_v: Literal["page", "margin"] = "margin" if v_rel == "page-content" else "page"
     return (
         ImageAnchor(
             behind=run_through == "background",
             offset_x_px=x,
             offset_y_px=y,
-            rel_from_h="page",
-            rel_from_v="page",
+            rel_from_h=rel_h,
+            rel_from_v=rel_v,
             z=z,
+            align=h_align,
+            valign=v_align,
         ),
         wrap,
     )
@@ -359,28 +472,35 @@ def _image_frame_image_node(
     description_nodes = [
         child
         for child in frame_children
-        if isinstance(child, XmlNode) and _is(child, _SVG, "desc", ns)
+        if isinstance(child, XmlNode)
+        and (
+            _is(child, _SVG, "desc", ns)
+            or _is(child, _SVG, "title", ns)
+            or _is(child, _DRAW, "contour-polygon", ns)
+        )
     ]
     if (
         not image_nodes
-        or len(description_nodes) > 1
         or len(image_nodes) + len(description_nodes) != len(frame_children)
     ):
         return None
     if len(image_nodes) == 1:
         return image_nodes[0]
-    # ODF stores a vector original plus a raster fallback as sibling
-    # draw:image nodes; render the raster one since SVG is not painted.
+    # Prefer raster sibling when present alongside vector original; fall back to SVG.
     for node in image_nodes:
         href = (_attr(node, _XLINK, "href", ns) or "").lower()
         if not href.endswith((".svg", ".svgz", ".emf", ".wmf")):
+            return node
+    for node in image_nodes:
+        href = (_attr(node, _XLINK, "href", ns) or "").lower()
+        if href.endswith((".svg", ".svgz")):
             return node
     return None
 
 
 def _image_frame_block(
     frame: XmlNode, ns: dict[str, str], state: _ImportState
-) -> tuple[ImageBlock, bool] | None:
+) -> tuple[ImageBlock | ShapeBlock, bool] | None:
     image = _image_frame_image_node(frame, ns)
     if image is None:
         return None
@@ -445,6 +565,25 @@ def _image_frame_block(
             "Floating image placement was imported as an inline image.",
         )
 
+    if mime == "image/svg+xml":
+        svg_shape = svg_to_shape_block(
+            state.next_id("svg"),
+            data,
+            width_px,
+            height_px,
+            align="left",
+            wrap=wrap or "block",
+            anchor=anchor,
+        )
+        if svg_shape is not None:
+            return (svg_shape, unsupported_formatting)
+        return None
+
+    style_name = _attr(frame, _DRAW, "style-name", ns)
+    graphic = _resolved_style(style_name, "graphic", state).graphic if style_name else {}
+    crop = _parse_fo_clip(graphic.get(f"{_FO}|clip"), width_px, height_px)
+    wrap_xml = _contour_polygon_wrap_xml(frame, ns)
+
     source = (
         state.media_collector.add(data, mime)
         if state.media_collector is not None
@@ -459,7 +598,9 @@ def _image_frame_block(
             height_px=height_px,
             align="left",
             media_id=media_id_for_bytes(data),
-            wrap=wrap,
+            crop=crop,
+            wrap="square" if (wrap_xml is not None and anchor is not None) else wrap,
+            wrap_xml=wrap_xml,
             anchor=anchor,
         ),
         unsupported_formatting,
@@ -473,4 +614,8 @@ def _is_simple_as_char_image_frame(frame: XmlNode | str, ns: dict[str, str]) -> 
         or _attr(frame, _TEXT, "anchor-type", ns) != "as-char"
     ):
         return False
-    return _image_frame_image_node(frame, ns) is not None
+    img = _image_frame_image_node(frame, ns)
+    if img is None:
+        return False
+    href = (_attr(img, _XLINK, "href", ns) or "").lower()
+    return not href.endswith((".svg", ".svgz"))

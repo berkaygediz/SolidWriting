@@ -38,6 +38,7 @@ from solidwriting.model.document import (
     InlineImage,
     Paragraph,
     Run,
+    ShapeBlock,
 )
 
 
@@ -132,6 +133,8 @@ def _paragraph(
                 )
             else:
                 image, unsupported_formatting = parsed_image
+                if not isinstance(image, ImageBlock):
+                    return
                 if unsupported_formatting:
                     state.warnings.add(
                         "odt-image-format-flattened",
@@ -300,7 +303,7 @@ def _note_marker(
 
 def _image_only_paragraph(
     node: XmlNode, ns: dict[str, str], state: _ImportState
-) -> ImageBlock | Paragraph | None:
+) -> ImageBlock | ShapeBlock | Paragraph | None:
     """Map a paragraph containing only one safe image frame."""
     frames = [
         child

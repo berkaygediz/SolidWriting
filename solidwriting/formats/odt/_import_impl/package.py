@@ -14,6 +14,7 @@ from dataclasses import replace
 
 from unified_libs.math.math_ast import MathEquation, is_empty_math_row
 from unified_libs.math.mathml.parse import parse_mathml
+from unified_libs.ooxml.charts import ChartSpec
 from unified_libs.xml.emitter import stringify_verbatim
 from unified_libs.xml.model import XmlNode
 
@@ -25,6 +26,10 @@ from solidwriting.formats.docx.types import (
     WarningSink,
 )
 from solidwriting.formats.odt._import_impl.blocks import _parse_blocks
+from solidwriting.formats.odt._import_impl.charts import (
+    is_odf_chart_xml,
+    parse_odf_chart_xml,
+)
 from solidwriting.formats.odt._import_impl.images import (
     _max_base64_length,
     _picture_mime,
@@ -160,8 +165,9 @@ def _read_math_object_parts(
     content_root: XmlNode,
     ns: dict[str, str],
     warnings: WarningSink,
+    chart_objects: dict[str, ChartSpec] | None = None,
 ) -> dict[str, MathEquation]:
-    """Read bounded MathML parts referenced by draw:object elements."""
+    """Read bounded MathML and ODF chart parts referenced by draw:object elements."""
     references: list[str] = []
     too_many_references = False
     for node in _descendants(content_root, _DRAW, "object", ns):
@@ -242,6 +248,12 @@ def _read_math_object_parts(
                 "odt-math-object-skipped",
                 "An embedded math object was not valid UTF-8.",
             )
+            continue
+        if is_odf_chart_xml(xml):
+            if chart_objects is not None:
+                spec = parse_odf_chart_xml(xml)
+                if spec is not None:
+                    chart_objects[path] = spec
             continue
         equation = parse_mathml(xml)
         if is_empty_math_row(equation.root):
@@ -400,6 +412,7 @@ def run_odt_import(
     flat_pictures: dict[int, tuple[bytes, str]] = {}
     math_objects: dict[str, MathEquation] = {}
     flat_math_objects: dict[int, MathEquation] = {}
+    chart_objects: dict[str, ChartSpec] = {}
     if is_flat:
         try:
             flat_xml = data.decode("utf-8")
@@ -456,7 +469,7 @@ def run_odt_import(
                     )
                 namespaces = _namespaces(content_root)
                 math_objects = _read_math_object_parts(
-                    archive, content_root, namespaces, warnings
+                    archive, content_root, namespaces, warnings, chart_objects
                 )
                 try:
                     styles_bytes = archive.read("styles.xml")
@@ -523,6 +536,7 @@ def run_odt_import(
         pictures=pictures,
         flat_pictures=flat_pictures,
         math_objects=math_objects,
+        chart_objects=chart_objects,
         flat_math_objects=flat_math_objects,
         list_styles=list_styles,
         font_faces=font_faces,

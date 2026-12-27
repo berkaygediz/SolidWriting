@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from unified_libs.ooxml.charts import (
     DEFAULT_CHART_PALETTE,
@@ -55,6 +55,30 @@ from solidwriting.formats.docx.xml import (
     parse_xml,
     text_of,
 )
+from solidwriting.model.defaults import DEFAULT_CHAR_STYLE
+from solidwriting.model.document import (
+    CharStyle,
+    Paragraph,
+    ParaStyle,
+    Run,
+    ShapeBlock,
+    ShapeFillNone,
+    ShapeFillSolid,
+    ShapeGeometry,
+    ShapeGroup,
+    ShapeGroupChild,
+    ShapePreset,
+    ShapeStrokeNone,
+    ShapeStrokeSolid,
+    ShapeTextBody,
+)
+
+__all__ = [
+    "build_chart_shape",
+    "chart_spec_to_shape_block",
+    "parse_chart_drawing",
+    "parse_diagram_drawing",
+]
 
 _EMU_PER_PT = 12700.0
 _DEFAULT_CHART_W_EMU = 4572000.0  # 5 in
@@ -330,19 +354,8 @@ def _data_bounds(spec: ChartSpec) -> tuple[float, float]:
     return min(vals), max(vals)
 
 
-def build_chart_shape(
-    spec: ChartSpec,
-    container: XmlNode,
-    anchor: XmlNode | None,
-    ctx: ParseCtx,
-) -> IRInlineShape | None:
-    """Layout a parsed :class:`ChartSpec` as a grouped vector ``IRInlineShape``."""
-    extent = el(container, "wp:extent")
-    w = num_attr(extent, "cx") or _DEFAULT_CHART_W_EMU
-    h = num_attr(extent, "cy") or _DEFAULT_CHART_H_EMU
-    if w <= 0 or h <= 0:
-        return None
-
+def _build_chart_kids(spec: ChartSpec, w: float, h: float) -> list[IRShapeChild]:
+    """Layout a parsed :class:`ChartSpec` into ``IRShapeChild`` vector primitives."""
     kids: list[IRShapeChild] = []
     # Optional chart-level frame.
     if spec.chart_fill or spec.chart_stroke:
@@ -419,7 +432,22 @@ def build_chart_shape(
     # Render legend on top.
     if legend_box is not None and legend_entries:
         _render_legend(kids, legend_entries, legend_box, horizontal=spec.legend_pos in ("b", "t"))
+    return kids
 
+
+def build_chart_shape(
+    spec: ChartSpec,
+    container: XmlNode,
+    anchor: XmlNode | None,
+    ctx: ParseCtx,
+) -> IRInlineShape | None:
+    """Layout a parsed :class:`ChartSpec` as a grouped vector ``IRInlineShape``."""
+    extent = el(container, "wp:extent")
+    w = num_attr(extent, "cx") or _DEFAULT_CHART_W_EMU
+    h = num_attr(extent, "cy") or _DEFAULT_CHART_H_EMU
+    if w <= 0 or h <= 0:
+        return None
+    kids = _build_chart_kids(spec, w, h)
     group = IRShapeGroup(
         child_off_x_emu=0.0,
         child_off_y_emu=0.0,
@@ -437,6 +465,135 @@ def build_chart_shape(
         apply_shape_anchor(kwargs, anchor, ctx)
     apply_drawing_ids(kwargs, container)
     return IRInlineShape(**kwargs)
+
+
+def chart_spec_to_shape_block(
+    spec: ChartSpec,
+    width_px: float,
+    height_px: float,
+    block_id: str,
+) -> ShapeBlock:
+    """Layout a format-neutral :class:`ChartSpec` directly into a ``ShapeBlock``."""
+    emu_per_px = 9525.0
+    w_px = max(1.0, width_px)
+    h_px = max(1.0, height_px)
+    kids = _build_chart_kids(spec, w_px * emu_per_px, h_px * emu_per_px)
+    out_children: list[ShapeGroupChild] = []
+    for idx, ch in enumerate(kids):
+        fill: ShapeFillSolid | ShapeFillNone = (
+            ShapeFillSolid(color=ch.fill.color)
+            if isinstance(ch.fill, IRShapeFillSolid)
+            else ShapeFillNone()
+        )
+        stroke: ShapeStrokeSolid | ShapeStrokeNone = (
+            ShapeStrokeSolid(
+                color=ch.stroke.color,
+                width_pt=ch.stroke.width_pt,
+                dash=cast(
+                    Literal["solid", "dash", "dot", "dashDot", "lgDash"] | None,
+                    ch.stroke.dash,
+                ),
+            )
+            if isinstance(ch.stroke, IRShapeStrokeSolid)
+            else ShapeStrokeNone()
+        )
+        text_body: ShapeTextBody | None = None
+        if ch.text:
+            paras: list[Paragraph] = []
+            for pi, irb in enumerate(ch.text):
+                if not isinstance(irb, IRParagraph):
+                    continue
+                runs: list[Run] = []
+                for irr in irb.inlines:
+                    if not isinstance(irr, IRInlineRun):
+                        continue
+                    rp = irr.props
+                    col = rp.color if rp and rp.color else "#000000"
+                    if col and not col.startswith("#"):
+                        col = "#" + col
+                    cs = CharStyle(
+                        font_family=(rp.font_ascii if rp and rp.font_ascii else None)
+                        or DEFAULT_CHAR_STYLE.font_family,
+                        font_size_px=(
+                            (rp.size_half_points / 2.0)
+                            if (rp and rp.size_half_points)
+                            else 9.0
+                        )
+                        * (96.0 / 72.0),
+                        bold=bool(rp.bold) if rp else False,
+                        italic=bool(rp.italic) if rp else False,
+                        underline=False,
+                        strikethrough=False,
+                        color=col,
+                    )
+                    runs.append(Run(text=irr.text, style=cs))
+                raw_align = irb.props.align if irb.props else "left"
+                align_val: Literal["left", "center", "right"] = (
+                    raw_align if raw_align in ("left", "center", "right") else "left"
+                )
+                ps = ParaStyle(
+                    align=align_val,
+                    line_height=1.1,
+                    space_before_px=0.0,
+                    space_after_px=0.0,
+                    indent_first_line_px=0.0,
+                    indent_left_px=0.0,
+                )
+                paras.append(
+                    Paragraph(
+                        id=f"{block_id}_c{idx}_p{pi}",
+                        revision=0,
+                        runs=tuple(runs) if runs else (Run(text="", style=DEFAULT_CHAR_STYLE),),
+                        style=ps,
+                    )
+                )
+            if paras:
+                va_raw = ch.text_vertical_anchor
+                va: Literal["t", "ctr", "b"] = (
+                    va_raw if va_raw in ("t", "ctr", "b") else "ctr"
+                )
+                text_body = ShapeTextBody(
+                    tuple(paras),
+                    insets_px=(0.0, 0.0, 0.0, 0.0),
+                    vertical_anchor=va,
+                    wrap_none=bool(ch.text_wrap_none),
+                )
+        preset = cast(ShapePreset, ch.preset or "rect")
+        geom = ShapeGeometry(preset=preset, custom=ch.custom)
+        out_children.append(
+            ShapeGroupChild(
+                x_px=round(ch.x_emu / emu_per_px, 2),
+                y_px=round(ch.y_emu / emu_per_px, 2),
+                shape=ShapeBlock(
+                    id=f"{block_id}_c{idx}",
+                    revision=0,
+                    geometry=geom,
+                    width_px=round(max(0.5, (ch.width_emu or 0.0) / emu_per_px), 2),
+                    height_px=round(max(0.5, (ch.height_emu or 0.0) / emu_per_px), 2),
+                    align="left",
+                    fill=fill,
+                    stroke=stroke,
+                    text=text_body,
+                ),
+            )
+        )
+    return ShapeBlock(
+        id=block_id,
+        revision=0,
+        geometry=ShapeGeometry(preset="rect"),
+        width_px=round(w_px, 2),
+        height_px=round(h_px, 2),
+        align="left",
+        fill=ShapeFillNone(),
+        stroke=ShapeStrokeNone(),
+        group=ShapeGroup(
+            child_offset_x_px=0.0,
+            child_offset_y_px=0.0,
+            child_extent_x_px=round(w_px, 2),
+            child_extent_y_px=round(h_px, 2),
+            children=tuple(out_children),
+        ),
+    )
 
 
 def _render_legend(

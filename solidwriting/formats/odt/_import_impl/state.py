@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from urllib.parse import unquote, urlsplit
 
 from unified_libs.math.math_ast import MathEquation
+from unified_libs.ooxml.charts import ChartSpec
 
 from solidwriting.formats.docx.types import MediaCollector, WarningSink
 from solidwriting.formats.odt._namespaces import (
@@ -164,6 +165,7 @@ class _ImportState:
     pictures: dict[str, tuple[bytes, str]] = field(default_factory=dict)
     flat_pictures: dict[int, tuple[bytes, str]] = field(default_factory=dict)
     math_objects: dict[str, MathEquation] = field(default_factory=dict)
+    chart_objects: dict[str, ChartSpec] = field(default_factory=dict)
     block_master_pages: dict[str, str] = field(default_factory=dict)
     has_continuous_section: bool = False
     flat_math_objects: dict[int, MathEquation] = field(default_factory=dict)

@@ -9,8 +9,17 @@ import re
 from dataclasses import replace
 from typing import Literal
 
+from unified_libs.ooxml.shapes import (
+    PathClose,
+    PathCubicBezierTo,
+    PathLineTo,
+    PathMoveTo,
+    ShapePath,
+)
+from unified_libs.svg import parse_svg_path
 from unified_libs.xml.model import XmlNode
 
+from solidwriting.formats.docx._parser.charts import chart_spec_to_shape_block
 from solidwriting.formats.odt._import_impl.images import (
     _image_frame_block,
     _is_simple_as_char_image_frame,
@@ -39,6 +48,7 @@ from solidwriting.formats.odt._import_impl.xml_helpers import (
 from solidwriting.formats.odt._namespaces import (
     _DRAW,
     _FO,
+    _OFFICE,
     _STYLE,
     _SVG,
     _TEXT,
@@ -557,11 +567,21 @@ def _text_frame_paragraph_blocks(
         "tab",
         "line-break",
         "note",
+        "bookmark",
         "bookmark-start",
         "bookmark-end",
+        "bookmark-ref",
         "reference-mark",
         "reference-mark-start",
         "reference-mark-end",
+        "sequence",
+        "sequence-ref",
+        "page-number",
+        "page-count",
+        "date",
+        "time",
+        "title",
+        "author-name",
         "change-start",
         "change-end",
         "soft-page-break",
@@ -574,6 +594,7 @@ def _text_frame_paragraph_blocks(
             _is(child, _DRAW, "frame", ns)
             or _is(child, _DRAW, "custom-shape", ns)
             or _is(child, _DRAW, "g", ns)
+            or any(_is(child, _DRAW, tag, ns) for tag in _ODF_VECTOR_TAGS)
         ):
             if not _is_simple_as_char_image_frame(child, ns):
                 drawings.append(child)
@@ -585,6 +606,11 @@ def _text_frame_paragraph_blocks(
             any(_is(child, _TEXT, local, ns) for local in ("span", "a"))
         ):
             return all(inspect_inline(nested) for nested in child.children)
+        if (
+            _is(child, _OFFICE, "annotation", ns)
+            or _is(child, _OFFICE, "annotation-end", ns)
+        ):
+            return True
         if any(_is(child, _TEXT, local, ns) for local in allowed_inline):
             return True
         return False
@@ -597,7 +623,7 @@ def _text_frame_paragraph_blocks(
     mapped_objects: list[Block] = []
     mapped_text_frames: list[tuple[ShapeBlock, bool]] = []
     mapped_custom_shapes: list[tuple[ShapeBlock, bool]] = []
-    mapped_images: list[tuple[ImageBlock, bool]] = []
+    mapped_images: list[tuple[ImageBlock | ShapeBlock, bool]] = []
     unmapped_drawings = 0
 
     def _map_drawing(
@@ -646,9 +672,38 @@ def _text_frame_paragraph_blocks(
                 return
             unmapped_drawings += 1
             return
+        if any(_is(frame, _DRAW, tag, ns) for tag in _ODF_VECTOR_TAGS):
+            parsed_vec = _odf_vector_shape(
+                frame,
+                ns,
+                state,
+                group_anchor_type=group_anchor_type,
+                group_graphic=group_graphic,
+                group_z=group_z,
+            )
+            if parsed_vec is not None:
+                mapped_objects.append(parsed_vec)
+                return
+            unmapped_drawings += 1
+            return
         parsed_math = _math_object_block(frame, ns, state)
         if parsed_math is not None:
             mapped_objects.append(parsed_math)
+            return
+        parsed_chart = _chart_object_block(
+            frame,
+            ns,
+            state,
+            group_anchor_type=group_anchor_type,
+            group_graphic=group_graphic,
+            group_z=group_z,
+        )
+        if parsed_chart is not None:
+            mapped_objects.append(parsed_chart)
+            return
+        parsed_caption = _caption_frame_blocks(frame, ns, state)
+        if parsed_caption is not None:
+            mapped_objects.extend(parsed_caption)
             return
         parsed_shape = _text_frame_shape(
             frame,
@@ -853,11 +908,29 @@ def _anchored_custom_shape(
         "ooxml-ellipse": "ellipse",
         "circle": "ellipse",
         "isosceles-triangle": "triangle",
+        "ooxml-triangle": "triangle",
         "diamond": "diamond",
+        "ooxml-diamond": "diamond",
+        "pentagon": "pentagon",
+        "ooxml-pentagon": "pentagon",
+        "hexagon": "hexagon",
+        "ooxml-hexagon": "hexagon",
+        "star5": "star5",
+        "ooxml-star5": "star5",
+        "parallelogram": "parallelogram",
+        "ooxml-parallelogram": "parallelogram",
+        "trapezoid": "trapezoid",
+        "ooxml-trapezoid": "trapezoid",
         "right-arrow": "rightArrow",
+        "ooxml-rightarrow": "rightArrow",
         "left-arrow": "leftArrow",
+        "ooxml-leftarrow": "leftArrow",
         "up-arrow": "upArrow",
+        "ooxml-uparrow": "upArrow",
         "down-arrow": "downArrow",
+        "ooxml-downarrow": "downArrow",
+        "line": "line",
+        "ooxml-line": "line",
     }
     preset: ShapePreset = preset_map.get(odf_type, "rect")
 
@@ -1110,4 +1183,395 @@ def _math_object_block(
         id=state.next_id("equation"),
         revision=0,
         equation=equation,
+    )
+
+
+_ODF_VECTOR_TAGS = frozenset(
+    {"rect", "ellipse", "circle", "line", "polygon", "polyline", "path", "connector"}
+)
+_VEC_NUM_RE = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
+
+
+def _caption_frame_blocks(
+    frame: XmlNode, ns: dict[str, str], state: _ImportState
+) -> tuple[Block, ...] | None:
+    """Unpack ODF caption frames (``draw:frame/draw:text-box`` wrapping a figure or chart)."""
+    if not _is(frame, _DRAW, "frame", ns):
+        return None
+    tb = next(
+        (c for c in _elements(frame.children) if _is(c, _DRAW, "text-box", ns)),
+        None,
+    )
+    if tb is None:
+        return None
+    # Only unpack when the text-box actually wraps a nested draw:frame/object/image.
+    has_nested_media = any(
+        _is(desc, _DRAW, "frame", ns) or _is(desc, _DRAW, "object", ns)
+        for p in _elements(tb.children)
+        for desc in _elements(p.children)
+    )
+    if not has_nested_media:
+        return None
+    from solidwriting.formats.odt._import_impl.blocks import _parse_blocks
+
+    raw_children = [
+        ch for ch in tb.children if not (isinstance(ch, str) and not ch.strip())
+    ]
+    if not raw_children:
+        return None
+    parsed = _parse_blocks(raw_children, ns, state)
+    if not any(isinstance(b, (ImageBlock, ShapeBlock, EquationBlock)) for b in parsed):
+        return None
+    # Demote nested anchors to in-flow blocks so captioned figures occupy vertical space.
+    out: list[Block] = []
+    for blk in parsed:
+        if isinstance(blk, (ImageBlock, ShapeBlock)) and blk.anchor is not None:
+            out.append(replace(blk, anchor=None, wrap="block"))
+        else:
+            out.append(blk)
+    return tuple(out)
+
+
+def _chart_object_block(
+    frame: XmlNode,
+    ns: dict[str, str],
+    state: _ImportState,
+    *,
+    group_anchor_type: str | None = None,
+    group_graphic: dict[str, str] | None = None,
+    group_z: int | None = None,
+) -> ShapeBlock | None:
+    """Map a ``draw:frame`` containing an ODF ``office:chart`` into a vector ``ShapeBlock``."""
+    objects = [
+        child
+        for child in _elements(frame.children)
+        if _is(child, _DRAW, "object", ns)
+    ]
+    if len(objects) != 1:
+        return None
+    href = _attr(objects[0], _XLINK, "href", ns)
+    path = None if href is None else _safe_math_object_path(href)
+    spec = None if path is None else state.chart_objects.get(path)
+    if spec is None:
+        return None
+    width = _length(_attr(frame, _SVG, "width", ns)) or 420.0
+    height = _length(_attr(frame, _SVG, "height", ns)) or 240.0
+    anchor_type = _attr(frame, _TEXT, "anchor-type", ns) or group_anchor_type
+    anchor: ImageAnchor | None = None
+    wrap: Literal["block", "square"] | None = "block"
+    chart_align: Literal["left", "center", "right"] = "left"
+    if anchor_type in ("paragraph", "page", "char"):
+        graphic, _ = _text_frame_graphic(_attr(frame, _DRAW, "style-name", ns), state)
+        if group_graphic:
+            graphic = {**group_graphic, **graphic}
+        x = _length(_attr(frame, _SVG, "x", ns)) or 0.0
+        y = _length(_attr(frame, _SVG, "y", ns)) or 0.0
+        h_rel = graphic.get(f"{_STYLE}|horizontal-rel")
+        v_rel = graphic.get(f"{_STYLE}|vertical-rel")
+        w_raw = graphic.get(f"{_STYLE}|wrap")
+        run_through = graphic.get(f"{_STYLE}|run-through", "foreground")
+        z_raw = _attr(frame, _DRAW, "z-index", ns)
+        z = int(z_raw) if (z_raw and z_raw.lstrip("-").isdigit()) else group_z
+        # Anchor when page-anchored, side-wrapped, run-through, or explicitly offset.
+        if anchor_type == "page" or w_raw in ("parallel", "run-through") or x > 8.0:
+            rel_h: Literal["page", "column", "character"] = (
+                "page"
+                if anchor_type == "page" or h_rel in ("page", "page-content")
+                else ("column" if anchor_type == "paragraph" else "character")
+            )
+            rel_v: Literal["page", "paragraph"] = (
+                "page"
+                if anchor_type == "page" or v_rel in ("page", "page-content")
+                else "paragraph"
+            )
+            anchor = ImageAnchor(
+                behind=run_through == "background",
+                offset_x_px=x,
+                offset_y_px=y,
+                rel_from_h=rel_h,
+                rel_from_v=rel_v,
+                z=z,
+            )
+            wrap = "square" if w_raw == "parallel" else None
+        elif x > 20.0:
+            chart_align = "center"
+    shape = chart_spec_to_shape_block(spec, width, height, state.next_id("chart"))
+    return replace(shape, align=chart_align, wrap=wrap, anchor=anchor)
+
+
+def _odf_vector_shape(
+    node: XmlNode,
+    ns: dict[str, str],
+    state: _ImportState,
+    *,
+    group_anchor_type: str | None = None,
+    group_graphic: dict[str, str] | None = None,
+    group_z: int | None = None,
+) -> ShapeBlock | None:
+    """Import ODF vector primitives (rect, ellipse, line, polygon, path, connector)."""
+    tag = node.tagName.rsplit(":", 1)[-1].rsplit("}", 1)[-1]
+    if tag not in _ODF_VECTOR_TAGS:
+        return None
+    anchor_type = _attr(node, _TEXT, "anchor-type", ns) or group_anchor_type or "paragraph"
+    graphic, _ = _text_frame_graphic(_attr(node, _DRAW, "style-name", ns), state)
+    if group_graphic:
+        graphic = {**group_graphic, **graphic}
+
+    fill: ShapeFillNone | ShapeFillSolid = ShapeFillNone()
+    fill_kind = graphic.get(f"{_DRAW}|fill")
+    fill_color = graphic.get(f"{_DRAW}|fill-color")
+    opacity = graphic.get(f"{_DRAW}|opacity")
+    if (
+        tag not in ("line", "connector", "polyline")
+        and fill_kind in (None, "solid")
+        and fill_color is not None
+        and re.fullmatch(r"#[0-9a-fA-F]{6}", fill_color) is not None
+        and opacity != "0%"
+    ):
+        fill = ShapeFillSolid(color=fill_color)
+
+    stroke: ShapeStrokeNone | ShapeStrokeSolid = ShapeStrokeNone()
+    stroke_kind = graphic.get(f"{_DRAW}|stroke")
+    stroke_color = graphic.get(f"{_SVG}|stroke-color")
+    stroke_width = _length(graphic.get(f"{_SVG}|stroke-width"))
+    if stroke_kind != "none":
+        col = (
+            stroke_color
+            if (stroke_color and re.fullmatch(r"#[0-9a-fA-F]{6}", stroke_color))
+            else ("#000000" if tag in ("line", "connector", "polyline", "path") else None)
+        )
+        if col is not None:
+            stroke = ShapeStrokeSolid(
+                color=col,
+                width_pt=(stroke_width * 0.75) if (stroke_width and stroke_width > 0) else 0.75,
+            )
+
+    x = _length(_attr(node, _SVG, "x", ns)) or 0.0
+    y = _length(_attr(node, _SVG, "y", ns)) or 0.0
+    w = _length(_attr(node, _SVG, "width", ns))
+    h = _length(_attr(node, _SVG, "height", ns))
+    geom: ShapeGeometry
+
+    if tag in ("line", "connector"):
+        x1_raw = _length(_attr(node, _SVG, "x1", ns))
+        y1_raw = _length(_attr(node, _SVG, "y1", ns))
+        x2_raw = _length(_attr(node, _SVG, "x2", ns))
+        y2_raw = _length(_attr(node, _SVG, "y2", ns))
+        d_attr = _attr(node, _SVG, "d", ns)
+        if d_attr is None and (
+            x1_raw is None or y1_raw is None or x2_raw is None or y2_raw is None
+        ):
+            return None
+        x1 = x1_raw or 0.0
+        y1 = y1_raw or 0.0
+        x2 = x2_raw or 0.0
+        y2 = y2_raw or 0.0
+        x0, y0 = min(x1, x2), min(y1, y2)
+        bw = max(abs(x2 - x1), 1.0)
+        bh = max(abs(y2 - y1), 1.0)
+        if tag == "connector" and d_attr:
+            ops = parse_svg_path(d_attr)
+            coords = [
+                (op.coords[i], op.coords[i + 1])
+                for op in ops
+                for i in range(0, len(op.coords) - 1, 2)
+            ]
+            if len(coords) >= 2:
+                vb = _attr(node, _SVG, "viewBox", ns)
+                vb_nums = [float(v) for v in _VEC_NUM_RE.findall(vb)] if vb else []
+                vx = vb_nums[0] if len(vb_nums) >= 4 else min(p[0] for p in coords)
+                vy = vb_nums[1] if len(vb_nums) >= 4 else min(p[1] for p in coords)
+                vw = (
+                    vb_nums[2]
+                    if (len(vb_nums) >= 4 and vb_nums[2] > 0)
+                    else max(max(p[0] for p in coords) - vx, 1.0)
+                )
+                vh = (
+                    vb_nums[3]
+                    if (len(vb_nums) >= 4 and vb_nums[3] > 0)
+                    else max(max(p[1] for p in coords) - vy, 1.0)
+                )
+                segs: list[PathMoveTo | PathLineTo | PathCubicBezierTo | PathClose] = []
+                for op in ops:
+                    if op.kind == "M" and len(op.coords) >= 2:
+                        segs.append(PathMoveTo((op.coords[0] - vx) / vw, (op.coords[1] - vy) / vh))
+                    elif op.kind == "L" and len(op.coords) >= 2:
+                        segs.append(PathLineTo((op.coords[0] - vx) / vw, (op.coords[1] - vy) / vh))
+                    elif op.kind == "C" and len(op.coords) >= 6:
+                        segs.append(
+                            PathCubicBezierTo(
+                                (op.coords[0] - vx) / vw,
+                                (op.coords[1] - vy) / vh,
+                                (op.coords[2] - vx) / vw,
+                                (op.coords[3] - vy) / vh,
+                                (op.coords[4] - vx) / vw,
+                                (op.coords[5] - vy) / vh,
+                            )
+                        )
+                    elif op.kind == "Z":
+                        segs.append(PathClose())
+                geom = ShapeGeometry(preset="rect", custom=ShapePath(segments=tuple(segs)))
+            else:
+                geom = ShapeGeometry(
+                    preset="rect",
+                    custom=ShapePath(
+                        segments=(
+                            PathMoveTo((x1 - x0) / bw, (y1 - y0) / bh),
+                            PathLineTo((x2 - x0) / bw, (y2 - y0) / bh),
+                        )
+                    ),
+                )
+        else:
+            geom = ShapeGeometry(
+                preset="rect",
+                custom=ShapePath(
+                    segments=(
+                        PathMoveTo((x1 - x0) / bw, (y1 - y0) / bh),
+                        PathLineTo((x2 - x0) / bw, (y2 - y0) / bh),
+                    )
+                ),
+            )
+        x, y, w, h = x0, y0, bw, bh
+    elif tag == "rect":
+        if not w or not h or w <= 0 or h <= 0:
+            return None
+        cr = _length(_attr(node, _DRAW, "corner-radius", ns)) or 0.0
+        geom = ShapeGeometry(preset="roundRect" if cr > 0.5 else "rect")
+    elif tag in ("ellipse", "circle"):
+        if not w or not h or w <= 0 or h <= 0:
+            return None
+        geom = ShapeGeometry(preset="ellipse")
+    elif tag in ("polygon", "polyline"):
+        if not w or not h or w <= 0 or h <= 0:
+            return None
+        pts_raw = _attr(node, _DRAW, "points", ns)
+        if not pts_raw:
+            return None
+        nums = [float(v) for v in _VEC_NUM_RE.findall(pts_raw)]
+        if len(nums) < 4:
+            return None
+        pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
+        vb = _attr(node, _SVG, "viewBox", ns)
+        vb_nums = [float(v) for v in _VEC_NUM_RE.findall(vb)] if vb else []
+        vx = vb_nums[0] if len(vb_nums) >= 4 else min(p[0] for p in pts)
+        vy = vb_nums[1] if len(vb_nums) >= 4 else min(p[1] for p in pts)
+        vw = (
+            vb_nums[2]
+            if (len(vb_nums) >= 4 and vb_nums[2] > 0)
+            else max(max(p[0] for p in pts) - vx, 1.0)
+        )
+        vh = (
+            vb_nums[3]
+            if (len(vb_nums) >= 4 and vb_nums[3] > 0)
+            else max(max(p[1] for p in pts) - vy, 1.0)
+        )
+        segs = [PathMoveTo((pts[0][0] - vx) / vw, (pts[0][1] - vy) / vh)]
+        for px, py in pts[1:]:
+            segs.append(PathLineTo((px - vx) / vw, (py - vy) / vh))
+        if tag == "polygon":
+            segs.append(PathClose())
+        geom = ShapeGeometry(preset="rect", custom=ShapePath(segments=tuple(segs)))
+    else:  # draw:path
+        if not w or not h or w <= 0 or h <= 0:
+            return None
+        d_attr = _attr(node, _SVG, "d", ns)
+        if not d_attr:
+            return None
+        ops = parse_svg_path(d_attr)
+        coords = [
+            (op.coords[i], op.coords[i + 1])
+            for op in ops
+            for i in range(0, len(op.coords) - 1, 2)
+        ]
+        if len(coords) < 2:
+            return None
+        vb = _attr(node, _SVG, "viewBox", ns)
+        vb_nums = [float(v) for v in _VEC_NUM_RE.findall(vb)] if vb else []
+        vx = vb_nums[0] if len(vb_nums) >= 4 else min(p[0] for p in coords)
+        vy = vb_nums[1] if len(vb_nums) >= 4 else min(p[1] for p in coords)
+        vw = (
+            vb_nums[2]
+            if (len(vb_nums) >= 4 and vb_nums[2] > 0)
+            else max(max(p[0] for p in coords) - vx, 1.0)
+        )
+        vh = (
+            vb_nums[3]
+            if (len(vb_nums) >= 4 and vb_nums[3] > 0)
+            else max(max(p[1] for p in coords) - vy, 1.0)
+        )
+        segs = []
+        for op in ops:
+            if op.kind == "M" and len(op.coords) >= 2:
+                segs.append(PathMoveTo((op.coords[0] - vx) / vw, (op.coords[1] - vy) / vh))
+            elif op.kind == "L" and len(op.coords) >= 2:
+                segs.append(PathLineTo((op.coords[0] - vx) / vw, (op.coords[1] - vy) / vh))
+            elif op.kind == "C" and len(op.coords) >= 6:
+                segs.append(
+                    PathCubicBezierTo(
+                        (op.coords[0] - vx) / vw,
+                        (op.coords[1] - vy) / vh,
+                        (op.coords[2] - vx) / vw,
+                        (op.coords[3] - vy) / vh,
+                        (op.coords[4] - vx) / vw,
+                        (op.coords[5] - vy) / vh,
+                    )
+                )
+            elif op.kind == "Z":
+                segs.append(PathClose())
+        if not segs:
+            return None
+        geom = ShapeGeometry(preset="rect", custom=ShapePath(segments=tuple(segs)))
+
+    body_paras = _extract_textbox_paragraphs(node, ns, state)
+    insets, _ = _text_frame_insets(graphic)
+    text_body = ShapeTextBody(body_paras, insets_px=insets) if body_paras else None
+
+    if anchor_type == "as-char":
+        return ShapeBlock(
+            id=state.next_id("shape"),
+            revision=0,
+            geometry=geom,
+            width_px=w,
+            height_px=h,
+            align="left",
+            fill=fill,
+            stroke=stroke,
+            text=text_body,
+        )
+
+    h_rel = graphic.get(f"{_STYLE}|horizontal-rel")
+    v_rel = graphic.get(f"{_STYLE}|vertical-rel")
+    wrap_raw = graphic.get(f"{_STYLE}|wrap")
+    run_through = graphic.get(f"{_STYLE}|run-through", "foreground")
+    z_raw = _attr(node, _DRAW, "z-index", ns)
+    z = int(z_raw) if (z_raw and z_raw.lstrip("-").isdigit()) else group_z
+    rel_h: Literal["page", "column", "character"] = (
+        "page"
+        if anchor_type == "page" or h_rel in ("page", "page-content")
+        else ("column" if anchor_type == "paragraph" else "character")
+    )
+    rel_v: Literal["page", "paragraph"] = (
+        "page"
+        if anchor_type == "page" or v_rel in ("page", "page-content")
+        else "paragraph"
+    )
+    return ShapeBlock(
+        id=state.next_id("shape"),
+        revision=0,
+        geometry=geom,
+        width_px=w,
+        height_px=h,
+        align="left",
+        fill=fill,
+        stroke=stroke,
+        text=text_body,
+        wrap="square" if wrap_raw == "parallel" else None,
+        anchor=ImageAnchor(
+            behind=run_through == "background",
+            offset_x_px=x,
+            offset_y_px=y,
+            rel_from_h=rel_h,
+            rel_from_v=rel_v,
+            z=z,
+        ),
     )
