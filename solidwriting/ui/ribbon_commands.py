@@ -116,6 +116,7 @@ from solidwriting.ui.ribbon import (
     anchor_before_id,
 )
 from solidwriting.ui.ribbon_chrome import OverflowMixin, PaletteShortcutMixin, QatMixin
+from solidwriting.ui.ribbon_tab_chart import ChartTabMixin
 from solidwriting.ui.ribbon_tab_collapse import CollapseMixin
 from solidwriting.ui.ribbon_tab_design import DesignTabMixin
 from solidwriting.ui.ribbon_tab_equation import EquationTabMixin
@@ -136,6 +137,7 @@ from solidwriting.ui.ribbon_tab_misc import (
 )
 from solidwriting.ui.ribbon_tab_references import ReferencesTabMixin
 from solidwriting.ui.ribbon_tab_review import ReviewTabMixin
+from solidwriting.ui.ribbon_tab_diagram import DiagramTabMixin
 from solidwriting.ui.ribbon_tab_zoom import ZoomMixin
 from solidwriting.ui.ribbon_widgets import (
     _CAT_FONT_PX,
@@ -806,6 +808,8 @@ class RibbonController(
     ReviewTabMixin,
     TableTabMixin,
     EquationTabMixin,
+    ChartTabMixin,
+    DiagramTabMixin,
     ViewTabMixin,
     DeveloperTabMixin,
     HelpTabMixin,
@@ -3862,6 +3866,12 @@ class RibbonController(
         self.build_table_tab(table)
         equation = self.tab("equation", "Equation Tools", None, lambda f: f.in_equation)
         self.build_equation_tab(equation)
+        chart_design = self.tab("chart-design", "Chart Design", None, lambda f: f.in_chart)
+        self.build_chart_tab(chart_design)
+        diagram_design = self.tab(
+            "diagram-design", "Diagram Design", None, lambda f: f.in_diagram
+        )
+        self.build_diagram_tab(diagram_design)
         view = self.tab("view", "View")
         self.build_view_tab(view)
         if self.app.config.develop:

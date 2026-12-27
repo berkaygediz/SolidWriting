@@ -153,6 +153,8 @@ def test_the_design_tab_registers_watermark_and_selects(build: Any) -> None:
         "table-design",
         "table",
         "equation",
+        "chart-design",
+        "diagram-design",
         "view",
         "help",
     )

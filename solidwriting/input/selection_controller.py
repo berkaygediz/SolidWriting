@@ -359,6 +359,10 @@ class SelectionControllerDeps:
     snap_object_move: Callable[[str, float, float, bool], tuple[float, float]] | None = None
     #: Optional ``Ctrl/Cmd+Drag`` duplicate hook ``(block_id, x, y) -> None``.
     duplicate_object_at: Callable[[str, float, float], None] | None = None
+    #: Ensure a paragraph exists for caret placement on shape/chart-only docs.
+    ensure_caret_paragraph: Callable[[], DocPosition | None] | None = None
+    #: Leave object selection and place a typing caret beside/after the object.
+    exit_object_to_caret: Callable[[bool], bool] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1254,6 +1258,11 @@ class SelectionController:
 
         pos = self._pos_from_event(ev)
         if pos is None:
+            if pt.inside and story is None and deps.ensure_caret_paragraph is not None:
+                seeded = deps.ensure_caret_paragraph()
+                if seeded is not None:
+                    ev.prevent_default()
+                    deps.set_selection(DocSelection(anchor=seeded, focus=seeded))
             return
         # A plain single click ON an inline equation selects its one U+FFFC
         # char; a shift-click falls through to range-extend.
@@ -1896,6 +1905,9 @@ class SelectionController:
                 ev.prevent_default()
                 return
             if deps.has_selected_object():
+                if deps.exit_object_to_caret is not None and deps.exit_object_to_caret(False):
+                    ev.prevent_default()
+                    return
                 deps.select_object(None)
                 ev.prevent_default()
                 return
@@ -1912,9 +1924,13 @@ class SelectionController:
             if deps.cycle_object_focus(ev.shift_key):
                 ev.prevent_default()
                 return
-        # Enter on a selected shape carrying a text box enters it.
+        # Enter on a selected shape carrying a text box enters it; on a chart,
+        # diagram, image, or textless shape it drops a typing caret right after it.
         if ev.key == "Enter" and not ctrl and not ev.shift_key and deps.has_selected_object():
             if deps.enter_selected_shape_text():
+                ev.prevent_default()
+                return
+            if deps.exit_object_to_caret is not None and deps.exit_object_to_caret(True):
                 ev.prevent_default()
                 return
         # Once in the object layer, Tab / Shift+Tab walk the objects.

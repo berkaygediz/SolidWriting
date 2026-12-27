@@ -79,3 +79,5 @@ class CurrentFormat:
     page_break_before: bool = False
     widow_control: bool = False
     in_equation: bool = False
+    in_chart: bool = False
+    in_diagram: bool = False

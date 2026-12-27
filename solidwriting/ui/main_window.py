@@ -6747,6 +6747,38 @@ class EditorApp(QObject):
         self.window.raise_()
         self.window.activateWindow()
 
+    def apply_embedded_chart_update(self, block_id: str, xlsx_bytes: bytes) -> bool:
+        """Apply live edited chart workbook bytes back onto a chart block."""
+        from unified_libs.ooxml.chart_writer import (
+            parse_chartex_xml,
+            update_chart_spec_from_xlsx,
+        )
+        from unified_libs.ooxml.charts import parse_chart_xml
+
+        from solidwriting.editor.commands import update_chart_cmd
+        from solidwriting.model.document import ShapeBlock
+        from solidwriting.model.query import get_block_by_id
+
+        blk = get_block_by_id(self.runtime.doc, block_id)
+        if not isinstance(blk, ShapeBlock) or blk.chart is None:
+            return False
+        spec = parse_chart_xml(blk.chart.chart_xml)
+        if spec is None:
+            spec = parse_chartex_xml(blk.chart.chart_xml)
+        if spec is None:
+            return False
+        updated_spec = update_chart_spec_from_xlsx(spec, xlsx_bytes)
+        if updated_spec is None:
+            return False
+        self.runtime.dispatch(
+            update_chart_cmd(block_id, updated_spec, xlsx_bytes=xlsx_bytes)
+        )
+        return True
+
+    def close_embedded_chart(self, block_id: str) -> None:
+        """Acknowledge that an external chart workbook editing session closed."""
+        del block_id
+
     def append_document_from_meshranium(self, doc: Document, _title: str = "") -> int:
         from solidwriting.editor.commands import tr
         from solidwriting.model.ops import SetDocumentOp
@@ -16467,6 +16499,16 @@ The print pipeline IS the PDF export - a real
         loc = locate_shape(self.runtime.doc, block_id)
         if loc is None or loc.kind != "top":
             return False
+        if loc.block.chart is not None:
+            self.select_object(block_id)
+            if self._ribbon_ctl is not None:
+                self._ribbon_ctl._open_chart_data_dialog()
+            return True
+        if loc.block.diagram is not None:
+            self.select_object(block_id)
+            if self._ribbon_ctl is not None:
+                self._ribbon_ctl._open_diagram_text_pane()
+            return True
         existing = (
             loc.block.text.blocks[0]
             if loc.block.text is not None and loc.block.text.blocks
@@ -18292,6 +18334,32 @@ The print pipeline IS the PDF export - a real
         self._citation_sources = [s for s in self._citation_sources if getattr(s, "tag", "") != tag]
         self._citation_sources.append(source)
 
+    def _append_empty_paragraph(self, at_index: int | None = None) -> DocPosition:
+        """Insert a fresh empty body paragraph and return its start position."""
+        from solidwriting.editor.commands import tr
+        from solidwriting.model.defaults import DEFAULT_CHAR_STYLE, DEFAULT_PARA_STYLE
+        from solidwriting.model.document import Run
+        from solidwriting.model.ops import InsertBlockOp
+
+        pid = fresh_block_id()
+        para = Paragraph(
+            id=pid,
+            revision=0,
+            runs=(Run(text="", style=DEFAULT_CHAR_STYLE),),
+            style=DEFAULT_PARA_STYLE,
+        )
+        blocks = self.runtime.doc.blocks
+        idx = len(blocks) if at_index is None else max(0, min(at_index, len(blocks)))
+        pos = DocPosition(pid, 0)
+        self.runtime.commit(
+            tr(
+                [InsertBlockOp(index=idx, block=para)],
+                DocSelection(anchor=pos, focus=pos),
+                "command",
+            )
+        )
+        return pos
+
     def _ensure_paragraph_selection(self) -> None:
         if self.runtime.selection is not None:
             return
@@ -18302,6 +18370,49 @@ The print pipeline IS the PDF export - a real
                 pos = DocPosition(blk.id, u16_len(text_of_runs(blk.runs)))
                 self.runtime.selection = DocSelection(anchor=pos, focus=pos)
                 return
+        if not self.readonly and self.runtime.mode == "edit":
+            pos = self._append_empty_paragraph()
+            self.runtime.selection = DocSelection(anchor=pos, focus=pos)
+
+    def _ensure_caret_paragraph(self) -> DocPosition | None:
+        """Return a valid paragraph caret position, seeding one for object-only docs."""
+        if self.readonly or self.runtime.mode != "edit":
+            return None
+        from solidwriting.model.text import text_of_runs
+
+        for blk in reversed(self.runtime.doc.blocks):
+            if isinstance(blk, Paragraph):
+                return DocPosition(blk.id, u16_len(text_of_runs(blk.runs)))
+        return self._append_empty_paragraph()
+
+    def _exit_object_to_caret(self, insert_after_if_needed: bool) -> bool:
+        """Deselect the active object and place a typing caret beside or after it."""
+        selected = self._selected_object
+        if selected is None:
+            return False
+        from solidwriting.model.text import text_of_runs
+
+        blocks = self.runtime.doc.blocks
+        obj_idx = next((i for i, b in enumerate(blocks) if b.id == selected), None)
+        self.select_object(None)
+        if self.readonly or self.runtime.mode != "edit":
+            return True
+        pos: DocPosition | None = None
+        if obj_idx is not None:
+            if obj_idx + 1 < len(blocks) and isinstance(blocks[obj_idx + 1], Paragraph):
+                pos = DocPosition(blocks[obj_idx + 1].id, 0)
+            elif insert_after_if_needed:
+                pos = self._append_empty_paragraph(obj_idx + 1)
+            elif obj_idx > 0 and isinstance(blocks[obj_idx - 1], Paragraph):
+                prev_para = blocks[obj_idx - 1]
+                assert isinstance(prev_para, Paragraph)
+                pos = DocPosition(prev_para.id, u16_len(text_of_runs(prev_para.runs)))
+        if pos is None:
+            pos = self._ensure_caret_paragraph()
+        if pos is not None:
+            self.set_selection(DocSelection(anchor=pos, focus=pos))
+            self.view.viewport().setFocus()
+        return True
 
     def insert_citation(self, source: Any, style: str | None = None) -> str:
         """Register a citation source and insert its formatted inline citation at caret."""
@@ -19614,6 +19725,8 @@ The print pipeline IS the PDF export - a real
             end_object_move_preview=self._end_object_move_preview,
             snap_object_move=self._snap_object_move,
             duplicate_object_at=self._duplicate_object_at,
+            ensure_caret_paragraph=self._ensure_caret_paragraph,
+            exit_object_to_caret=self._exit_object_to_caret,
             on_tab=self._tab_in_table,
             jump_to_block=self._jump_to_block,
             on_anchor_jump=lambda _target, _block_id: None,

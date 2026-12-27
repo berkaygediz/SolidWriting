@@ -14,6 +14,19 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from unified_libs.math.math_ast import MathEquation
+from unified_libs.ooxml.charts import (
+    DEFAULT_CHART_PALETTE,
+    ChartAxis,
+    ChartKind,
+    ChartSeries,
+    ChartSpec,
+)
+from unified_libs.ooxml.diagram import (
+    DEFAULT_DIAGRAM_PALETTE,
+    DiagramLayoutKind,
+    DiagramNode,
+    DiagramSpec,
+)
 from unified_libs.table_formula import (
     FormulaError,
     FormulaTable,
@@ -4612,6 +4625,242 @@ def add_shape_text(block_id: str, para_id: str) -> Command:
     return command
 
 
+def default_chart_spec(kind: ChartKind = "col") -> ChartSpec:
+    """Return a clean starter :class:`ChartSpec` for newly inserted charts."""
+    cats = ("Q1", "Q2", "Q3", "Q4")
+    series: tuple[ChartSeries, ...]
+    if kind in ("pie", "doughnut"):
+        series = (
+            ChartSeries(
+                name="Share",
+                values=(34.0, 26.0, 22.0, 18.0),
+                fill_color=DEFAULT_CHART_PALETTE[0],
+            ),
+        )
+    elif kind == "scatter":
+        series = (
+            ChartSeries(
+                name="Series 1",
+                values=(2.4, 3.8, 4.5, 5.2),
+                x_values=(1.0, 2.0, 3.0, 4.0),
+                fill_color=DEFAULT_CHART_PALETTE[0],
+                stroke_color=DEFAULT_CHART_PALETTE[0],
+            ),
+            ChartSeries(
+                name="Series 2",
+                values=(1.6, 2.9, 3.3, 4.8),
+                x_values=(1.2, 2.4, 3.1, 4.2),
+                fill_color=DEFAULT_CHART_PALETTE[1],
+                stroke_color=DEFAULT_CHART_PALETTE[1],
+            ),
+        )
+    else:
+        series = (
+            ChartSeries(
+                name="Series 1",
+                values=(4.3, 2.5, 3.5, 4.5),
+                fill_color=DEFAULT_CHART_PALETTE[0],
+                stroke_color=DEFAULT_CHART_PALETTE[0],
+            ),
+            ChartSeries(
+                name="Series 2",
+                values=(2.4, 4.4, 1.8, 2.8),
+                fill_color=DEFAULT_CHART_PALETTE[1],
+                stroke_color=DEFAULT_CHART_PALETTE[1],
+            ),
+            ChartSeries(
+                name="Series 3",
+                values=(2.0, 2.0, 3.0, 5.0),
+                fill_color=DEFAULT_CHART_PALETTE[2],
+                stroke_color=DEFAULT_CHART_PALETTE[2],
+            ),
+        )
+    return ChartSpec(
+        kind=kind,
+        title="Chart Title",
+        categories=cats,
+        series=series,
+        legend_pos="b",
+        val_axis=ChartAxis(kind="val", position="l", show_gridlines=True),
+    )
+
+
+def default_diagram_spec(layout: DiagramLayoutKind = "process") -> DiagramSpec:
+    """Return a clean starter :class:`DiagramSpec` for newly inserted diagrams."""
+    nodes: tuple[DiagramNode, ...]
+    if layout == "hierarchy":
+        nodes = (
+            DiagramNode(
+                id="n1",
+                text="Lead",
+                children=(
+                    DiagramNode(id="n2", text="Branch A"),
+                    DiagramNode(id="n3", text="Branch B"),
+                    DiagramNode(id="n4", text="Branch C"),
+                ),
+            ),
+        )
+    elif layout == "matrix":
+        nodes = (
+            DiagramNode(id="n1", text="Quadrant 1"),
+            DiagramNode(id="n2", text="Quadrant 2"),
+            DiagramNode(id="n3", text="Quadrant 3"),
+            DiagramNode(id="n4", text="Quadrant 4"),
+        )
+    else:
+        nodes = (
+            DiagramNode(id="n1", text="Step 1"),
+            DiagramNode(id="n2", text="Step 2"),
+            DiagramNode(id="n3", text="Step 3"),
+        )
+    return DiagramSpec(layout=layout, nodes=nodes, palette=DEFAULT_DIAGRAM_PALETTE)
+
+
+def insert_chart_cmd(
+    spec: ChartSpec | None = None,
+    *,
+    width_px: float = 480.0,
+    height_px: float = 288.0,
+    block_id: str | None = None,
+) -> Command:
+    """Insert a live editable chart block at the caret."""
+
+    def command(state: EditorState) -> Transaction | None:
+        from solidwriting.formats.docx._parser.charts import build_live_chart_shape_block
+
+        resolved = spec if spec is not None else default_chart_spec("col")
+
+        def make_chart() -> ShapeBlock:
+            bid = fresh_block_id() if block_id is None else block_id
+            return build_live_chart_shape_block(
+                resolved,
+                width_px,
+                height_px,
+                bid,
+                align="center",
+            )
+
+        return insert_block_at_caret(state, make_chart)
+
+    return command
+
+
+def update_chart_cmd(
+    block_id: str,
+    spec: ChartSpec,
+    *,
+    xlsx_bytes: bytes | None = None,
+    style_xml: str | None = None,
+    colors_xml: str | None = None,
+    origin: TransactionOrigin = "command",
+) -> Command:
+    """Replace a live chart block with an updated spec and payload atomically."""
+
+    def command(state: EditorState) -> Transaction | None:
+        from solidwriting.formats.docx._parser.charts import build_live_chart_shape_block
+
+        found = container_of(state.doc, block_id)
+        if found is None:
+            return None
+        existing = container_blocks(state.doc, found.where)[found.index]
+        if not isinstance(existing, ShapeBlock):
+            return None
+        old_payload = existing.chart
+        updated = build_live_chart_shape_block(
+            spec,
+            existing.width_px,
+            existing.height_px,
+            existing.id,
+            style_xml=(
+                style_xml
+                if style_xml is not None
+                else (old_payload.style_xml if old_payload is not None else None)
+            ),
+            colors_xml=(
+                colors_xml
+                if colors_xml is not None
+                else (old_payload.colors_xml if old_payload is not None else None)
+            ),
+            xlsx_bytes=xlsx_bytes,
+            existing=existing,
+        )
+        return tr(
+            [
+                RemoveBlockOp(block_id=block_id),
+                InsertBlockOp(index=found.index, block=updated, where=found.where),
+            ],
+            state.selection,
+            origin,
+        )
+
+    return command
+
+
+def insert_diagram_cmd(
+    spec: DiagramSpec | None = None,
+    *,
+    width_px: float = 480.0,
+    height_px: float = 240.0,
+    block_id: str | None = None,
+) -> Command:
+    """Insert a live editable Diagram diagram block at the caret."""
+
+    def command(state: EditorState) -> Transaction | None:
+        from solidwriting.formats.docx._parser.charts import build_live_diagram_shape_block
+
+        resolved = spec if spec is not None else default_diagram_spec("process")
+
+        def make_diagram() -> ShapeBlock:
+            bid = fresh_block_id() if block_id is None else block_id
+            return build_live_diagram_shape_block(
+                resolved,
+                width_px,
+                height_px,
+                bid,
+                align="center",
+            )
+
+        return insert_block_at_caret(state, make_diagram)
+
+    return command
+
+
+def update_diagram_cmd(
+    block_id: str,
+    spec: DiagramSpec,
+    *,
+    origin: TransactionOrigin = "command",
+) -> Command:
+    """Replace a live Diagram diagram block with an updated spec atomically."""
+
+    def command(state: EditorState) -> Transaction | None:
+        from solidwriting.formats.docx._parser.charts import build_live_diagram_shape_block
+
+        found = container_of(state.doc, block_id)
+        if found is None:
+            return None
+        existing = container_blocks(state.doc, found.where)[found.index]
+        if not isinstance(existing, ShapeBlock):
+            return None
+        updated = build_live_diagram_shape_block(
+            spec,
+            existing.width_px,
+            existing.height_px,
+            existing.id,
+            existing=existing,
+        )
+        return tr(
+            [
+                RemoveBlockOp(block_id=block_id),
+                InsertBlockOp(index=found.index, block=updated, where=found.where),
+            ],
+            state.selection,
+            origin,
+        )
+
+    return command
+
+
 def insert_equation(equation: MathEquation) -> Command:
 
     def command(state: EditorState) -> Transaction | None:
@@ -8622,6 +8871,7 @@ __all__: Final[list[str]] = [
     'bring_image_to_front', 'bring_shape_to_front', 'change_case_cmd', 'change_list_level',
     'clamp_anchor_offset_to_page', 'clear_char_formatting', 'covered_paragraphs',
     'create_style_from_selection',
+    'default_chart_spec', 'default_diagram_spec',
     'delete_backward', 'delete_forward', 'delete_image', 'delete_list_definition',
     'delete_word_backward', 'delete_word_forward',
     'delete_named_style', 'delete_note_cmd', 'delete_page_group_cmd', 'delete_table_cmd',
@@ -8629,11 +8879,12 @@ __all__: Final[list[str]] = [
     'edit_equation_cmd', 'edit_field_cmd', 'edit_inline_equation_cmd', 'field_at_block',
     'field_at_position', 'find_field_ranges', 'find_sdt_ranges', 'find_table_by_id',
     'formula_anchor', 'formula_table_cmd', 'formula_table_view',
-    'group_shapes', 'has_direct_formatting_at', 'inline_sdt_at_position', 'insert_column_break',
+    'group_shapes', 'has_direct_formatting_at', 'inline_sdt_at_position',
+    'insert_chart_cmd', 'insert_column_break',
     'insert_content_control', 'insert_endnote_cmd', 'insert_equation', 'insert_field_cmd',
     'insert_footnote_cmd', 'insert_fragment', 'insert_image', 'insert_image_in_cell',
     'insert_inline_equation', 'insert_link_to_place_cmd', 'insert_page_break',
-    'insert_section_break', 'insert_shape',
+    'insert_section_break', 'insert_shape', 'insert_diagram_cmd',
     'insert_symbol_cmd', 'insert_table', 'insert_table_column_cmd', 'insert_table_row_cmd',
     'insert_text', 'insert_text_box', 'insert_toc_cmd', 'link_at_position', 'link_targets',
     'list_backspace_ladder', 'merge_cells_cmd', 'merge_duplicate_styles', 'move_anchored_image',
@@ -8661,7 +8912,8 @@ __all__: Final[list[str]] = [
     'toggle_highlight',
     'toggle_list', 'toggle_multilevel_list', 'toggle_para_flag', 'toggle_sdt_checkbox',
     'toggle_vertical_align',
-    'ungroup_shape', 'unmerge_cell_cmd', 'update_field_cmd', 'update_style_to_selection',
+    'ungroup_shape', 'unmerge_cell_cmd', 'update_chart_cmd', 'update_field_cmd',
+    'update_diagram_cmd', 'update_style_to_selection',
     'update_toc_field_cmd', 'upsert_list_definition', 'upsert_named_style',
     'upsert_table_style', 'wrap_image_in_content_control',
 ]

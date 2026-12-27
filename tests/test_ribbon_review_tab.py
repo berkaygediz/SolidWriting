@@ -131,6 +131,8 @@ def test_the_review_tab_registers_eight_live_controls(build: Any) -> None:
         "table-design",
         "table",
         "equation",
+        "chart-design",
+        "diagram-design",
         "view",
         "help",
     ]

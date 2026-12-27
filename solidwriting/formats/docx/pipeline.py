@@ -11,6 +11,8 @@ from typing import Any, Final, Literal
 
 from unified_libs.cfb.cfb import CfbError
 from unified_libs.msdoc.errors import DocError, EncryptedDocError
+from unified_libs.ooxml.chart_writer import ChartPayload
+from unified_libs.ooxml.diagram import DiagramPayload
 from unified_libs.ooxml_crypto import (
     EncryptedDocumentError,
     EncryptionIntegrityError,
@@ -391,6 +393,40 @@ def _run_import_impl(
             return None
         return archive.text(rel.target)
 
+    def _resolve_chart_package(rel_id: str) -> ChartPayload | None:
+        rel = rels.get(rel_id)
+        if rel is None or rel.external or not rel.target:
+            return None
+        chart_xml = archive.text(rel.target)
+        if chart_xml is None:
+            return None
+        style_xml: str | None = None
+        colors_xml: str | None = None
+        xlsx_bytes: bytes | None = None
+        child_rels_text = archive.text(rels_part_for(rel.target))
+        if child_rels_text:
+            child_rels = parse_relationships(child_rels_text, rel.target)
+            for child_rel in child_rels.values():
+                if child_rel.external or not child_rel.target:
+                    continue
+                rtype = child_rel.type
+                if rtype.endswith("/chartStyle") and style_xml is None:
+                    style_xml = archive.text(child_rel.target)
+                elif rtype.endswith("/chartColorStyle") and colors_xml is None:
+                    colors_xml = archive.text(child_rel.target)
+                elif (
+                    rtype.endswith("/package")
+                    or child_rel.target.lower().endswith(".xlsx")
+                ) and xlsx_bytes is None:
+                    xlsx_bytes = archive.part(child_rel.target)
+        return ChartPayload(
+            chart_xml=chart_xml,
+            style_xml=style_xml,
+            colors_xml=colors_xml,
+            xlsx_bytes=xlsx_bytes,
+            chart_id=rel.target,
+        )
+
     def _resolve_diagram_drawing(dm_rel_id: str) -> str | None:
         rel = rels.get(dm_rel_id)
         if rel is not None and not rel.external and rel.target:
@@ -406,6 +442,27 @@ def _run_import_impl(
                     return text
         return None
 
+    def _resolve_diagram_package(
+        dm_rid: str,
+        lo_rid: str | None,
+        qs_rid: str | None,
+        cs_rid: str | None,
+    ) -> DiagramPayload | None:
+        data_xml = _resolve_linked_part(dm_rid)
+        layout_xml = _resolve_linked_part(lo_rid) if lo_rid else None
+        quick_style_xml = _resolve_linked_part(qs_rid) if qs_rid else None
+        colors_xml = _resolve_linked_part(cs_rid) if cs_rid else None
+        drawing_xml = _resolve_diagram_drawing(dm_rid)
+        if data_xml is None and drawing_xml is None:
+            return None
+        return DiagramPayload(
+            data_xml=data_xml or "",
+            layout_xml=layout_xml,
+            quick_style_xml=quick_style_xml,
+            colors_xml=colors_xml,
+            drawing_xml=drawing_xml,
+        )
+
     progress("parse", 0)
     # The main part can be hundreds of megabytes in a very large document.
     # Streaming keeps only a bounded window alive; the fallback decodes the
@@ -419,6 +476,8 @@ def _run_import_impl(
             theme=theme,
             part_resolver=_resolve_linked_part,
             diagram_resolver=_resolve_diagram_drawing,
+            chart_package_resolver=_resolve_chart_package,
+            diagram_package_resolver=_resolve_diagram_package,
         )
     else:
         document_xml = archive.take_text(main_part)
@@ -434,6 +493,8 @@ def _run_import_impl(
             theme=theme,
             part_resolver=_resolve_linked_part,
             diagram_resolver=_resolve_diagram_drawing,
+            chart_package_resolver=_resolve_chart_package,
+            diagram_package_resolver=_resolve_diagram_package,
         )
         del document_xml
     progress("parse", 1)

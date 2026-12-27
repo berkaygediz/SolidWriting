@@ -374,6 +374,17 @@ ICONS: Final[dict[str, str]] = {
         '<path d="M12 9v3.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1H7"/>'
     ),
     'close': svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
+    'chart': svg(
+        '<path d="M2.5 13.5h11"/><rect x="3.2" y="7.8" width="2.2" height="5.7" rx=".4"/>'
+        '<rect x="6.9" y="4.2" width="2.2" height="9.3" rx=".4"/>'
+        '<rect x="10.6" y="6" width="2.2" height="7.5" rx=".4"/>'
+    ),
+    'diagram': svg(
+        '<rect x="5.5" y="2" width="5" height="3.2" rx=".7"/>'
+        '<rect x="1.8" y="10.5" width="4.4" height="3.2" rx=".7"/>'
+        '<rect x="9.8" y="10.5" width="4.4" height="3.2" rx=".7"/>'
+        '<path d="M8 5.2v2.6M4 10.5V7.8h8v2.7"/>'
+    ),
 }
 
 IconName = Literal[
@@ -504,4 +515,6 @@ IconName = Literal[
     "github",
     "externalLink",
     "close",
+    "chart",
+    "diagram",
 ]

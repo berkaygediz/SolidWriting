@@ -76,6 +76,8 @@ CAPABILITIES: tuple[str, ...] = (
     "send_file",
     "share_word_to_solidwriting",
     "summarize_llm",
+    "apply_embedded_chart_update",
+    "close_embedded_chart",
 )
 
 
@@ -1043,6 +1045,63 @@ def dispatch_envelope(
                 id=envelope.id,
                 status="ok",
                 data={"opened": str(target_path)},
+            )
+
+        if action == "apply_embedded_chart_update":
+            chart_payload = envelope.payload
+            block_id = str(chart_payload.get("block_id") or "").strip()
+            data_b64 = chart_payload.get("xlsx_base64")
+            if not block_id or not isinstance(data_b64, str) or not data_b64.strip():
+                return MeshraniumResponse(
+                    v=rv,
+                    id=envelope.id,
+                    status="error",
+                    code="invalid_message",
+                    message="apply_embedded_chart_update requires block_id and xlsx_base64.",
+                )
+            try:
+                xlsx_bytes = base64.b64decode(data_b64, validate=True)
+            except Exception as exc:  # noqa: BLE001
+                raise ValueError(
+                    "apply_embedded_chart_update contains invalid base64 data."
+                ) from exc
+            if len(xlsx_bytes) > _MAX_SEND_FILE_BYTES:
+                raise ValueError("apply_embedded_chart_update workbook exceeds the size limit.")
+            updater = getattr(bridge, "apply_embedded_chart_update", None)
+            if not callable(updater):
+                return MeshraniumResponse(
+                    v=rv,
+                    id=envelope.id,
+                    status="error",
+                    code="unsupported_action",
+                    message="This editor host does not support live embedded chart updates.",
+                )
+            updated = bool(updater(block_id, xlsx_bytes))
+            if not updated:
+                return MeshraniumResponse(
+                    v=rv,
+                    id=envelope.id,
+                    status="error",
+                    code="conflict",
+                    message=f"No live chart matches block_id {block_id!r}.",
+                )
+            return MeshraniumResponse(
+                v=rv,
+                id=envelope.id,
+                status="ok",
+                data={"updated": True, "block_id": block_id},
+            )
+
+        if action == "close_embedded_chart":
+            block_id = str(envelope.payload.get("block_id") or "").strip()
+            closer = getattr(bridge, "close_embedded_chart", None)
+            if callable(closer):
+                closer(block_id)
+            return MeshraniumResponse(
+                v=rv,
+                id=envelope.id,
+                status="ok",
+                data={"closed": True, "block_id": block_id},
             )
 
         if action == "summarize_llm":

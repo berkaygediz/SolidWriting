@@ -258,6 +258,22 @@ def _write_docx(
     seen_para_ids: set[str] = set()
     seen_drawing_ids: set[str] = set()
     inherited_para_by_style = _inherited_para_by_style(doc)
+    extra_extensions: dict[str, str] = {}
+    extra_part_counters: dict[str, int] = {}
+
+    def add_opc_part(part_name: str, content: str | bytes, content_type: str | None) -> None:
+        parts[part_name] = content
+        if content_type:
+            overrides.append((f"/{part_name}", content_type))
+
+    def ensure_content_extension(ext: str, content_type: str) -> None:
+        extra_extensions.setdefault(ext.lower(), content_type)
+
+    def next_part_index(kind: str) -> int:
+        nxt = extra_part_counters.get(kind, 0) + 1
+        extra_part_counters[kind] = nxt
+        return nxt
+
     body_ctx = PartCtx(
         rels=body_rels,
         media=body_media,
@@ -275,6 +291,9 @@ def _write_docx(
         comment_marks_by_block=comment_marks_by_block,
         revision_marks_by_block=revision_marks_by_block,
         inherited_para_by_style=inherited_para_by_style,
+        add_opc_part=add_opc_part,
+        ensure_content_extension=ensure_content_extension,
+        next_part_index=next_part_index,
     )
 
     # Header/footer part factory - each band part gets its own rels + media.
@@ -538,6 +557,11 @@ def _write_docx(
     content_extensions = list(body_media.extensions())
     if embed_parts is not None:
         content_extensions.append(embed_parts.odttf_extension)
+    existing_exts = {ext.lower() for ext, _ in content_extensions}
+    for ext, ct in extra_extensions.items():
+        if ext not in existing_exts:
+            content_extensions.append((ext, ct))
+            existing_exts.add(ext)
     parts["[Content_Types].xml"] = content_types_xml(overrides, content_extensions)
     root_rels = RelManager()
     root_rels.add(REL["officeDocument"], "word/document.xml")

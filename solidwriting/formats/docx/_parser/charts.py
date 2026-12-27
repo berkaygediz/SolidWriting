@@ -7,6 +7,11 @@ from __future__ import annotations
 import math
 from typing import Any, Literal, cast
 
+from unified_libs.ooxml.chart_writer import (
+    ChartPayload,
+    build_embedded_chart_xlsx,
+    emit_chart_xml,
+)
 from unified_libs.ooxml.charts import (
     DEFAULT_CHART_PALETTE,
     ChartSpec,
@@ -18,6 +23,11 @@ from unified_libs.ooxml.shapes import (
     PathLineTo,
     PathMoveTo,
     ShapePath,
+)
+from unified_libs.ooxml.diagram import (
+    DiagramPayload,
+    DiagramSpec,
+    emit_diagram_parts,
 )
 
 from solidwriting.formats.docx._parser.shapes import (
@@ -75,6 +85,8 @@ from solidwriting.model.document import (
 
 __all__ = [
     "build_chart_shape",
+    "build_live_chart_shape_block",
+    "build_live_diagram_shape_block",
     "chart_spec_to_shape_block",
     "parse_chart_drawing",
     "parse_diagram_drawing",
@@ -440,6 +452,8 @@ def build_chart_shape(
     container: XmlNode,
     anchor: XmlNode | None,
     ctx: ParseCtx,
+    *,
+    chart_payload: ChartPayload | None = None,
 ) -> IRInlineShape | None:
     """Layout a parsed :class:`ChartSpec` as a grouped vector ``IRInlineShape``."""
     extent = el(container, "wp:extent")
@@ -461,23 +475,20 @@ def build_chart_shape(
         "width_emu": w,
         "height_emu": h,
     }
+    if chart_payload is not None:
+        kwargs["chart_payload"] = chart_payload
     if anchor is not None:
         apply_shape_anchor(kwargs, anchor, ctx)
     apply_drawing_ids(kwargs, container)
     return IRInlineShape(**kwargs)
 
 
-def chart_spec_to_shape_block(
-    spec: ChartSpec,
-    width_px: float,
-    height_px: float,
+def _ir_kids_to_model_children(
+    kids: list[IRShapeChild],
     block_id: str,
-) -> ShapeBlock:
-    """Layout a format-neutral :class:`ChartSpec` directly into a ``ShapeBlock``."""
-    emu_per_px = 9525.0
-    w_px = max(1.0, width_px)
-    h_px = max(1.0, height_px)
-    kids = _build_chart_kids(spec, w_px * emu_per_px, h_px * emu_per_px)
+    *,
+    emu_per_px: float = 9525.0,
+) -> tuple[ShapeGroupChild, ...]:
     out_children: list[ShapeGroupChild] = []
     for idx, ch in enumerate(kids):
         fill: ShapeFillSolid | ShapeFillNone = (
@@ -574,9 +585,25 @@ def chart_spec_to_shape_block(
                     fill=fill,
                     stroke=stroke,
                     text=text_body,
+                    rotation=ch.rotation_deg,
                 ),
             )
         )
+    return tuple(out_children)
+
+
+def chart_spec_to_shape_block(
+    spec: ChartSpec,
+    width_px: float,
+    height_px: float,
+    block_id: str,
+) -> ShapeBlock:
+    """Layout a format-neutral :class:`ChartSpec` directly into a ``ShapeBlock``."""
+    emu_per_px = 9525.0
+    w_px = max(1.0, width_px)
+    h_px = max(1.0, height_px)
+    kids = _build_chart_kids(spec, w_px * emu_per_px, h_px * emu_per_px)
+    out_children = _ir_kids_to_model_children(kids, block_id, emu_per_px=emu_per_px)
     return ShapeBlock(
         id=block_id,
         revision=0,
@@ -591,8 +618,117 @@ def chart_spec_to_shape_block(
             child_offset_y_px=0.0,
             child_extent_x_px=round(w_px, 2),
             child_extent_y_px=round(h_px, 2),
-            children=tuple(out_children),
+            children=out_children,
         ),
+    )
+
+
+def build_live_chart_shape_block(
+    spec: ChartSpec,
+    width_px: float,
+    height_px: float,
+    block_id: str,
+    *,
+    style_xml: str | None = None,
+    colors_xml: str | None = None,
+    xlsx_bytes: bytes | None = None,
+    chart_id: str | None = None,
+    align: Literal["left", "center", "right"] = "center",
+    existing: ShapeBlock | None = None,
+) -> ShapeBlock:
+    """Build a live chart ``ShapeBlock`` carrying both vector layout and OOXML payload."""
+    base = chart_spec_to_shape_block(spec, width_px, height_px, block_id)
+    wb_bytes = xlsx_bytes if xlsx_bytes is not None else build_embedded_chart_xlsx(spec)
+    chart_xml = emit_chart_xml(spec, external_data_rid="rId1")
+    payload = ChartPayload(
+        chart_xml=chart_xml,
+        style_xml=style_xml,
+        colors_xml=colors_xml,
+        xlsx_bytes=wb_bytes,
+        chart_id=chart_id or (existing.chart.chart_id if existing and existing.chart else None),
+    )
+    return ShapeBlock(
+        id=existing.id if existing is not None else base.id,
+        revision=(existing.revision + 1) if existing is not None else 0,
+        geometry=base.geometry,
+        width_px=base.width_px,
+        height_px=base.height_px,
+        align=existing.align if existing is not None else align,
+        group=base.group,
+        fill=base.fill,
+        stroke=base.stroke,
+        wrap=existing.wrap if existing is not None else None,
+        anchor=existing.anchor if existing is not None else None,
+        drawing_id=existing.drawing_id if existing is not None else None,
+        wrap_xml=existing.wrap_xml if existing is not None else None,
+        alt_text=existing.alt_text if existing is not None else spec.title,
+        chart=payload,
+    )
+
+
+def build_live_diagram_shape_block(
+    spec: DiagramSpec,
+    width_px: float,
+    height_px: float,
+    block_id: str,
+    *,
+    align: Literal["left", "center", "right"] = "center",
+    existing: ShapeBlock | None = None,
+) -> ShapeBlock:
+    """Build a live Diagram ``ShapeBlock`` carrying both vector layout and 5-part payload."""
+    from solidwriting.formats.docx._parser.state import _new_ctx
+    from solidwriting.formats.docx.types import WarningSink
+
+    emu_per_px = 9525.0
+    w_px = max(1.0, width_px)
+    h_px = max(1.0, height_px)
+    w_emu = int(round(w_px * emu_per_px))
+    h_emu = int(round(h_px * emu_per_px))
+    parts = emit_diagram_parts(spec, width_emu=w_emu, height_emu=h_emu)
+    payload = DiagramPayload(
+        data_xml=parts["data"],
+        layout_xml=parts["layout"],
+        quick_style_xml=parts["quickStyle"],
+        colors_xml=parts["colors"],
+        drawing_xml=parts["drawing"],
+    )
+    ctx = _new_ctx(WarningSink(), False, {}, False)
+    container_xml = (
+        f'<wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
+        f'<wp:extent cx="{w_emu}" cy="{h_emu}"/></wp:inline>'
+    )
+    container = parse_xml(container_xml, "diagram_live.xml")[0]
+    ir_shape = parse_diagram_drawing(
+        parts["drawing"], container, None, ctx, diagram_payload=payload
+    )
+    kids = (
+        list(ir_shape.group.children)
+        if ir_shape is not None and ir_shape.group is not None
+        else []
+    )
+    out_children = _ir_kids_to_model_children(kids, block_id, emu_per_px=emu_per_px)
+    return ShapeBlock(
+        id=existing.id if existing is not None else block_id,
+        revision=(existing.revision + 1) if existing is not None else 0,
+        geometry=ShapeGeometry(preset="rect"),
+        width_px=round(w_px, 2),
+        height_px=round(h_px, 2),
+        align=existing.align if existing is not None else align,
+        fill=ShapeFillNone(),
+        stroke=ShapeStrokeNone(),
+        group=ShapeGroup(
+            child_offset_x_px=0.0,
+            child_offset_y_px=0.0,
+            child_extent_x_px=round(w_px, 2),
+            child_extent_y_px=round(h_px, 2),
+            children=out_children,
+        ),
+        wrap=existing.wrap if existing is not None else None,
+        anchor=existing.anchor if existing is not None else None,
+        drawing_id=existing.drawing_id if existing is not None else None,
+        wrap_xml=existing.wrap_xml if existing is not None else None,
+        alt_text=existing.alt_text if existing is not None else None,
+        diagram=payload,
     )
 
 
@@ -1100,6 +1236,8 @@ def parse_chart_drawing(
     container: XmlNode,
     anchor: XmlNode | None,
     ctx: ParseCtx,
+    *,
+    chart_payload: ChartPayload | None = None,
 ) -> IRInlineShape | None:
     """Parse ``word/charts/chart*.xml`` and return a grouped vector shape."""
     try:
@@ -1108,7 +1246,7 @@ def parse_chart_drawing(
         return None
     if spec is None:
         return None
-    return build_chart_shape(spec, container, anchor, ctx)
+    return build_chart_shape(spec, container, anchor, ctx, chart_payload=chart_payload)
 
 
 def _dsp_fill_stroke(
@@ -1210,6 +1348,8 @@ def parse_diagram_drawing(
     container: XmlNode,
     anchor: XmlNode | None,
     ctx: ParseCtx,
+    *,
+    diagram_payload: DiagramPayload | None = None,
 ) -> IRInlineShape | None:
     """Parse a Diagram ``word/diagrams/drawing*.xml`` (``dsp:drawing``) into a grouped shape."""
     try:
@@ -1311,6 +1451,8 @@ def parse_diagram_drawing(
         "width_emu": w,
         "height_emu": h,
     }
+    if diagram_payload is not None:
+        kwargs["diagram_payload"] = diagram_payload
     if anchor is not None:
         apply_shape_anchor(kwargs, anchor, ctx)
     apply_drawing_ids(kwargs, container)

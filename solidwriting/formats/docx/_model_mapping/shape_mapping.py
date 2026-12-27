@@ -173,6 +173,10 @@ class _ShapesMixin(_MapperBase):
             object.__setattr__(shape, "wrap_xml", inline.wrap_xml)
         if inline.alt_text:
             object.__setattr__(shape, "alt_text", inline.alt_text)
+        if inline.chart_payload is not None:
+            object.__setattr__(shape, "chart", inline.chart_payload)
+        if inline.diagram_payload is not None:
+            object.__setattr__(shape, "diagram", inline.diagram_payload)
         return shape
 
     def _build_shape_core(

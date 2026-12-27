@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import base64
 import http.client
 import json
 import socket
@@ -38,6 +39,7 @@ from solidwriting.integrations.meshranium.relay import (
 __all__ = [
     "build_outgoing_envelope",
     "default_connect_endpoint",
+    "send_edit_embedded_chart",
     "send_envelope_sync",
     "send_to_relay_http",
 ]
@@ -110,6 +112,35 @@ def send_envelope_sync(
         data=raw_data if isinstance(raw_data, dict) else {},
         code=obj.get("code") if isinstance(obj.get("code"), str) else None,
         message=obj.get("message") if isinstance(obj.get("message"), str) else None,
+    )
+
+
+def send_edit_embedded_chart(
+    block_id: str,
+    xlsx_bytes: bytes,
+    *,
+    title: str = "Chart Data",
+    endpoint: str | None = None,
+    timeout: float = 5.0,
+    auth_token: str | None = None,
+) -> MeshraniumResponse:
+    """Ask a running SolidSheets instance to open an embedded chart workbook live."""
+    envelope = build_outgoing_envelope(
+        "solidsheets",
+        "edit_embedded_chart",
+        {
+            "block_id": block_id,
+            "title": title,
+            "xlsx_base64": base64.b64encode(xlsx_bytes).decode("ascii"),
+            "callback_app": "solidwriting",
+            "callback_action": "apply_embedded_chart_update",
+        },
+    )
+    return send_envelope_sync(
+        envelope,
+        endpoint=endpoint,
+        timeout=timeout,
+        auth_token=auth_token,
     )
 
 

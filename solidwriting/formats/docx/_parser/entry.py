@@ -7,6 +7,9 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from unified_libs.ooxml.chart_writer import ChartPayload
+from unified_libs.ooxml.diagram import DiagramPayload
+
 from solidwriting.formats.docx._parser.blocks import walk_blocks
 from solidwriting.formats.docx._parser.section import parse_section
 from solidwriting.formats.docx._parser.state import _new_ctx
@@ -65,6 +68,10 @@ def _parse_document_children(
     theme: Theme,
     part_resolver: Callable[[str], str | None] | None = None,
     diagram_resolver: Callable[[str], str | None] | None = None,
+    chart_package_resolver: Callable[[str], ChartPayload | None] | None = None,
+    diagram_package_resolver: (
+        Callable[[str, str | None, str | None, str | None], DiagramPayload | None] | None
+    ) = None,
 ) -> IRDocument:
     """Walk body children into an :class:`IRDocument`.
 
@@ -81,6 +88,8 @@ def _parse_document_children(
         theme=theme,
         part_resolver=part_resolver,
         diagram_resolver=diagram_resolver,
+        chart_package_resolver=chart_package_resolver,
+        diagram_package_resolver=diagram_package_resolver,
     )
 
     blocks: list[IRBlock] = []
@@ -151,6 +160,10 @@ def parse_document_xml(
     theme: Theme = EMPTY_THEME,
     part_resolver: Callable[[str], str | None] | None = None,
     diagram_resolver: Callable[[str], str | None] | None = None,
+    chart_package_resolver: Callable[[str], ChartPayload | None] | None = None,
+    diagram_package_resolver: (
+        Callable[[str, str | None, str | None, str | None], DiagramPayload | None] | None
+    ) = None,
 ) -> IRDocument:
     if not has_element(xml_text, "w:body"):
         raise ImportError("MALFORMED_XML", f"{part_name} has no w:document/w:body root.")
@@ -162,6 +175,8 @@ def parse_document_xml(
         theme=theme,
         part_resolver=part_resolver,
         diagram_resolver=diagram_resolver,
+        chart_package_resolver=chart_package_resolver,
+        diagram_package_resolver=diagram_package_resolver,
     )
 
 
@@ -173,6 +188,10 @@ def parse_document_stream(
     theme: Theme = EMPTY_THEME,
     part_resolver: Callable[[str], str | None] | None = None,
     diagram_resolver: Callable[[str], str | None] | None = None,
+    chart_package_resolver: Callable[[str], ChartPayload | None] | None = None,
+    diagram_package_resolver: (
+        Callable[[str, str | None, str | None, str | None], DiagramPayload | None] | None
+    ) = None,
 ) -> IRDocument:
     """Parse the main part from a fresh UTF-8 byte-chunk stream.
 
@@ -192,6 +211,8 @@ def parse_document_stream(
         theme=theme,
         part_resolver=part_resolver,
         diagram_resolver=diagram_resolver,
+        chart_package_resolver=chart_package_resolver,
+        diagram_package_resolver=diagram_package_resolver,
     )
 
 

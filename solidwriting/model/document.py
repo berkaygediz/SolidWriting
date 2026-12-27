@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal
 
+from unified_libs.ooxml.chart_writer import ChartPayload
 from unified_libs.ooxml.shapes import (
     PathClose,
     PathCubicBezierTo,
@@ -15,6 +16,7 @@ from unified_libs.ooxml.shapes import (
     ShapePath,
     ShapePathSegment,
 )
+from unified_libs.ooxml.diagram import DiagramPayload
 
 from solidwriting.model.missing import MISSING, MissingType
 from solidwriting.model.units import pt_to_px
@@ -58,6 +60,8 @@ __all__ = [
     "DrawingId",
     "InlineImage",
     "ImageBlock",
+    "ChartPayload",
+    "DiagramPayload",
     "ShapePreset",
     "ShapeDash",
     "PathMoveTo",
@@ -764,6 +768,10 @@ class ShapeBlock:
     space_before_px: float | None = None
     space_after_px: float | None = None
     alt_text: str | None = None
+    # Preserved/editable OOXML chart parts for lossless round-trip and live editing.
+    chart: ChartPayload | None = None
+    # Preserved/editable OOXML diagram parts for lossless round-trip and live editing.
+    diagram: DiagramPayload | None = None
 
 
 @dataclass(frozen=True, slots=True)

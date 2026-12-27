@@ -575,6 +575,12 @@ def current_format(app: EditorApp) -> CurrentFormat:
             or inline_equation
             or bool(getattr(app, "_active_equation_id", None))
         ),
+        in_chart=bool(
+            selected_block is not None and getattr(selected_block, "chart", None) is not None
+        ),
+        in_diagram=bool(
+            selected_block is not None and getattr(selected_block, "diagram", None) is not None
+        ),
     )
     app._fmt_memo = (
         rt.doc,

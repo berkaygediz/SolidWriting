@@ -7,8 +7,16 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from unified_libs.ooxml.chart_writer import ChartPayload, parse_chartex_xml
+from unified_libs.ooxml.diagram import (
+    DiagramPayload,
+    emit_diagram_parts,
+    parse_diagram_data_xml,
+)
+
 from solidwriting.formats.docx._parser.anchors import parse_anchor_props
 from solidwriting.formats.docx._parser.charts import (
+    build_chart_shape,
     parse_chart_drawing,
     parse_diagram_drawing,
 )
@@ -36,13 +44,44 @@ def parse_drawing(drawing: XmlNode, ctx: ParseCtx) -> IRInline | None:
         return None
     graphic_data = find_deep(container, "a:graphicData")
     graphic_uri = attr(graphic_data, "uri") if graphic_data is not None else None
-    if graphic_uri == "http://schemas.openxmlformats.org/drawingml/2006/chart":
-        chart_el = find_deep(graphic_data, "c:chart") if graphic_data is not None else None
+    if graphic_uri in (
+        "http://schemas.openxmlformats.org/drawingml/2006/chart",
+        "http://schemas.microsoft.com/office/drawing/2014/chartex",
+    ):
+        is_chartex = graphic_uri.endswith("/chartex")
+        chart_el = (
+            find_deep(graphic_data, "cx:chart" if is_chartex else "c:chart")
+            if graphic_data is not None
+            else None
+        )
         chart_rid = attr(chart_el, "r:id") if chart_el is not None else None
-        if chart_rid and ctx.part_resolver is not None:
-            chart_xml = ctx.part_resolver(chart_rid)
+        if chart_rid:
+            chart_payload: ChartPayload | None = (
+                ctx.chart_package_resolver(chart_rid)
+                if ctx.chart_package_resolver is not None
+                else None
+            )
+            chart_xml = (
+                chart_payload.chart_xml
+                if chart_payload is not None
+                else (ctx.part_resolver(chart_rid) if ctx.part_resolver is not None else None)
+            )
             if chart_xml:
-                chart_shape = parse_chart_drawing(chart_xml, container, anchor, ctx)
+                if chart_payload is None:
+                    chart_payload = ChartPayload(chart_xml=chart_xml)
+                if is_chartex:
+                    spec = parse_chartex_xml(chart_xml, theme=ctx.theme)
+                    chart_shape = (
+                        build_chart_shape(
+                            spec, container, anchor, ctx, chart_payload=chart_payload
+                        )
+                        if spec is not None
+                        else None
+                    )
+                else:
+                    chart_shape = parse_chart_drawing(
+                        chart_xml, container, anchor, ctx, chart_payload=chart_payload
+                    )
                 if chart_shape is not None:
                     return chart_shape
         ctx.warnings.add(
@@ -53,10 +92,41 @@ def parse_drawing(drawing: XmlNode, ctx: ParseCtx) -> IRInline | None:
     if graphic_uri == "http://schemas.openxmlformats.org/drawingml/2006/diagram":
         rel_ids = find_deep(graphic_data, "dgm:relIds") if graphic_data is not None else None
         dm_rid = attr(rel_ids, "r:dm") if rel_ids is not None else None
-        if dm_rid and ctx.diagram_resolver is not None:
-            diagram_xml = ctx.diagram_resolver(dm_rid)
+        lo_rid = attr(rel_ids, "r:lo") if rel_ids is not None else None
+        qs_rid = attr(rel_ids, "r:qs") if rel_ids is not None else None
+        cs_rid = attr(rel_ids, "r:cs") if rel_ids is not None else None
+        if dm_rid:
+            diagram_payload: DiagramPayload | None = (
+                ctx.diagram_package_resolver(dm_rid, lo_rid, qs_rid, cs_rid)
+                if ctx.diagram_package_resolver is not None
+                else None
+            )
+            diagram_xml = (
+                diagram_payload.drawing_xml
+                if diagram_payload is not None and diagram_payload.drawing_xml
+                else (ctx.diagram_resolver(dm_rid) if ctx.diagram_resolver is not None else None)
+            )
+            if not diagram_xml and diagram_payload is not None and diagram_payload.data_xml:
+                spec_sa = parse_diagram_data_xml(diagram_payload.data_xml)
+                if spec_sa is not None:
+                    extent_el = el(container, "wp:extent")
+                    ew = int(num_attr(extent_el, "cx") or 4572000)
+                    eh = int(num_attr(extent_el, "cy") or 2743200)
+                    synthesized = emit_diagram_parts(spec_sa, width_emu=ew, height_emu=eh)
+                    diagram_xml = synthesized["drawing"]
+                    diagram_payload = DiagramPayload(
+                        data_xml=diagram_payload.data_xml,
+                        layout_xml=diagram_payload.layout_xml or synthesized["layout"],
+                        quick_style_xml=(
+                            diagram_payload.quick_style_xml or synthesized["quickStyle"]
+                        ),
+                        colors_xml=diagram_payload.colors_xml or synthesized["colors"],
+                        drawing_xml=diagram_xml,
+                    )
             if diagram_xml:
-                diagram_shape = parse_diagram_drawing(diagram_xml, container, anchor, ctx)
+                diagram_shape = parse_diagram_drawing(
+                    diagram_xml, container, anchor, ctx, diagram_payload=diagram_payload
+                )
                 if diagram_shape is not None:
                     return diagram_shape
     # A grouped-shapes container (…/wordprocessingGroup → wpg:wgp) - a wps:wsp

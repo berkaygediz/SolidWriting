@@ -101,6 +101,13 @@ class PartCtx:
     revision_marks_by_block: dict[str, list[ExportBookmarkMark]] | None = None
     # Resolved inherited paragraph defaults per named style id ("" -> Normal).
     inherited_para_by_style: Mapping[str, Mapping[str, object]] | None = None
+    # Register extra OPC parts (charts, embedded workbooks, diagram parts):
+    # (part_path_without_leading_slash, content, optional_override_content_type).
+    add_opc_part: Callable[[str, str | bytes, str | None], None] | None = None
+    # Ensure a default extension mapping in [Content_Types].xml (e.g. "xlsx").
+    ensure_content_extension: Callable[[str, str], None] | None = None
+    # Allocate sequential part indices by category ("chart", "diagram").
+    next_part_index: Callable[[str], int] | None = None
 
 
 AddBandPart = Callable[[Sequence[Block], Literal["header", "footer"]], str]

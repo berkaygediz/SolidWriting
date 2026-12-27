@@ -144,6 +144,8 @@ def test_the_group_sits_on_the_insert_tab_with_its_three_buttons(
         "table-design",
         "table",
         "equation",
+        "chart-design",
+        "diagram-design",
         "view",
         "help",
     )

@@ -145,6 +145,8 @@ def test_the_references_tab_takes_over_the_insert_group(build: Any) -> None:
         "table-design",
         "table",
         "equation",
+        "chart-design",
+        "diagram-design",
         "view",
         "help",
     )

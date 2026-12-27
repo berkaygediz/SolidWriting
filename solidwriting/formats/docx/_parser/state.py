@@ -9,6 +9,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 
+from unified_libs.ooxml.chart_writer import ChartPayload
+from unified_libs.ooxml.diagram import DiagramPayload
 from unified_libs.unicode_text.utf16 import u16_len
 from unified_libs.xml.entities import XML_WS_CLASS as _XML_WS_CLASS
 
@@ -100,6 +102,12 @@ class ParseCtx:
     part_resolver: Callable[[str], str | None] | None = None
     # Optional diagram data relId -> drawing*.xml text resolver for Diagram.
     diagram_resolver: Callable[[str], str | None] | None = None
+    # Optional relId -> full ChartPayload resolver (chart, style, colors, embedded xlsx).
+    chart_package_resolver: Callable[[str], ChartPayload | None] | None = None
+    # Optional (dm, lo, qs, cs) relIds -> full 5-part DiagramPayload resolver.
+    diagram_package_resolver: (
+        Callable[[str, str | None, str | None, str | None], DiagramPayload | None] | None
+    ) = None
     next_sdt: int = 0
     # OOXML's Design > Watermark, captured while walking a header's ``w:pict``
     # runs and hoisted OUT of the block stream (document-wide, not a body shape).
@@ -177,6 +185,10 @@ def _new_ctx(
     theme: Theme = EMPTY_THEME,
     part_resolver: Callable[[str], str | None] | None = None,
     diagram_resolver: Callable[[str], str | None] | None = None,
+    chart_package_resolver: Callable[[str], ChartPayload | None] | None = None,
+    diagram_package_resolver: (
+        Callable[[str, str | None, str | None, str | None], DiagramPayload | None] | None
+    ) = None,
 ) -> ParseCtx:
     return ParseCtx(
         warnings=warnings,
@@ -188,6 +200,8 @@ def _new_ctx(
         theme=theme,
         part_resolver=part_resolver,
         diagram_resolver=diagram_resolver,
+        chart_package_resolver=chart_package_resolver,
+        diagram_package_resolver=diagram_package_resolver,
     )
 
 

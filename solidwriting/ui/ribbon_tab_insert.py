@@ -989,6 +989,30 @@ class InsertTabMixin:
             "Insert a text box",
             lambda: self._insert_shape("textbox", "Text Box"),
         )
+        prev = self.begin_col()
+
+        def open_charts() -> None:
+            cast(Any, self).chart_insert_popover(ins_chart_btn)
+
+        ins_chart_btn = self.small_btn(
+            ICONS["chart"],
+            "Chart",
+            "Insert a live editable chart",
+            open_charts,
+            caret=True,
+        )
+
+        def open_diagram() -> None:
+            cast(Any, self).diagram_insert_popover(ins_sa_btn)
+
+        ins_sa_btn = self.small_btn(
+            ICONS["diagram"],
+            "Diagram",
+            "Insert a live editable diagram",
+            open_diagram,
+            caret=True,
+        )
+        self.end_col(prev)
 
         # Contextual tabs revealed by sync_toolbar.
         self.tab("picture", "Picture Tools", contextual=lambda f: f.image_selected)

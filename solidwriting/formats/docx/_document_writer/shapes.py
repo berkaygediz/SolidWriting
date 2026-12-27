@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from unified_libs.xml.write import el
@@ -14,8 +15,9 @@ from solidwriting.formats.docx._document_writer.images import (
     _anchor_wrap_el,
     _doc_pr_attrs,
 )
+from solidwriting.formats.docx.content_types_writer import CT
 from solidwriting.formats.docx.mappings import hex_color
-from solidwriting.formats.docx.rel_writer import REL
+from solidwriting.formats.docx.rel_writer import REL, RelManager, rels_xml
 from solidwriting.formats.docx.units import _round_half_up
 from solidwriting.formats.export_units import px_to_emu
 from solidwriting.model.document import (
@@ -35,6 +37,11 @@ CUSTOM_PATH_UNIT = 100000
 
 WPS_URI = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
 WPG_URI = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"
+CHART_URI = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+DIAGRAM_URI = "http://schemas.openxmlformats.org/drawingml/2006/diagram"
+_R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_RE_EXTERNAL_DATA_RID = re.compile(r'(<c:externalData\b[^>]*\br:id=")[^"]*(")')
+_RE_DGM_EXT_RID = re.compile(r'(<dsp:dataModelExt\b[^>]*\brelId=")[^"]*(")')
 
 
 def cust_geom_xml(path: ShapePath) -> str:
@@ -253,21 +260,133 @@ def group_shape_xml(
     )
 
 
+def _emit_native_chart_graphic(shape: ShapeBlock, ctx: PartCtx) -> str | None:
+    chart = shape.chart
+    if chart is None or ctx.add_opc_part is None or ctx.next_part_index is None:
+        return None
+    idx = ctx.next_part_index("chart")
+    chart_part = f"word/charts/chart{idx}.xml"
+    chart_rels = RelManager()
+    chart_xml = chart.chart_xml
+    if chart.xlsx_bytes is not None:
+        xlsx_part = f"word/embeddings/chart{idx}.xlsx"
+        ctx.add_opc_part(xlsx_part, chart.xlsx_bytes, None)
+        if ctx.ensure_content_extension is not None:
+            ctx.ensure_content_extension("xlsx", CT["xlsx"])
+        xlsx_rid = chart_rels.add(REL["package"], f"../embeddings/chart{idx}.xlsx")
+        if _RE_EXTERNAL_DATA_RID.search(chart_xml):
+            chart_xml = _RE_EXTERNAL_DATA_RID.sub(
+                rf"\g<1>{xlsx_rid}\g<2>", chart_xml, count=1
+            )
+        elif "</c:chartSpace>" in chart_xml:
+            chart_xml = chart_xml.replace(
+                "</c:chartSpace>",
+                f'<c:externalData r:id="{xlsx_rid}"><c:autoUpdate val="0"/></c:externalData>'
+                "</c:chartSpace>",
+                1,
+            )
+    if chart.style_xml:
+        style_part = f"word/charts/style{idx}.xml"
+        ctx.add_opc_part(style_part, chart.style_xml, CT["chartStyle"])
+        chart_rels.add(REL["chartStyle"], f"style{idx}.xml")
+    if chart.colors_xml:
+        colors_part = f"word/charts/colors{idx}.xml"
+        ctx.add_opc_part(colors_part, chart.colors_xml, CT["chartColors"])
+        chart_rels.add(REL["chartColors"], f"colors{idx}.xml")
+    ctx.add_opc_part(chart_part, chart_xml, CT["chart"])
+    if not chart_rels.is_empty():
+        ctx.add_opc_part(
+            f"word/charts/_rels/chart{idx}.xml.rels",
+            rels_xml(chart_rels.list_rels()),
+            None,
+        )
+    rel_id = ctx.rels.add(REL["chart"], f"charts/chart{idx}.xml")
+    return el(
+        "a:graphic",
+        None,
+        el(
+            "a:graphicData",
+            {"uri": CHART_URI},
+            el("c:chart", {"xmlns:c": CHART_URI, "xmlns:r": _R_NS, "r:id": rel_id}),
+        ),
+    )
+
+
+def _emit_native_diagram_graphic(shape: ShapeBlock, ctx: PartCtx) -> str | None:
+    sa = shape.diagram
+    if (
+        sa is None
+        or not sa.data_xml
+        or ctx.add_opc_part is None
+        or ctx.next_part_index is None
+    ):
+        return None
+    idx = ctx.next_part_index("diagram")
+    drawing_rid: str | None = None
+    if sa.drawing_xml:
+        ctx.add_opc_part(
+            f"word/diagrams/drawing{idx}.xml", sa.drawing_xml, CT["diagramDrawing"]
+        )
+        drawing_rid = ctx.rels.add(REL["diagramDrawing"], f"diagrams/drawing{idx}.xml")
+    data_xml = sa.data_xml
+    if drawing_rid and _RE_DGM_EXT_RID.search(data_xml):
+        data_xml = _RE_DGM_EXT_RID.sub(rf"\g<1>{drawing_rid}\g<2>", data_xml, count=1)
+    ctx.add_opc_part(f"word/diagrams/data{idx}.xml", data_xml, CT["diagramData"])
+    dm_rid = ctx.rels.add(REL["diagramData"], f"diagrams/data{idx}.xml")
+    rel_attrs: dict[str, str] = {
+        "xmlns:dgm": DIAGRAM_URI,
+        "xmlns:r": _R_NS,
+        "r:dm": dm_rid,
+    }
+    if sa.layout_xml:
+        ctx.add_opc_part(
+            f"word/diagrams/layout{idx}.xml", sa.layout_xml, CT["diagramLayout"]
+        )
+        rel_attrs["r:lo"] = ctx.rels.add(REL["diagramLayout"], f"diagrams/layout{idx}.xml")
+    if sa.quick_style_xml:
+        ctx.add_opc_part(
+            f"word/diagrams/quickStyle{idx}.xml",
+            sa.quick_style_xml,
+            CT["diagramQuickStyle"],
+        )
+        rel_attrs["r:qs"] = ctx.rels.add(
+            REL["diagramQuickStyle"], f"diagrams/quickStyle{idx}.xml"
+        )
+    if sa.colors_xml:
+        ctx.add_opc_part(
+            f"word/diagrams/colors{idx}.xml", sa.colors_xml, CT["diagramColors"]
+        )
+        rel_attrs["r:cs"] = ctx.rels.add(REL["diagramColors"], f"diagrams/colors{idx}.xml")
+    return el(
+        "a:graphic",
+        None,
+        el("a:graphicData", {"uri": DIAGRAM_URI}, el("dgm:relIds", rel_attrs)),
+    )
+
+
 def shape_paragraph_xml(shape: ShapeBlock, ctx: PartCtx) -> str:
     id_attrs = drawing_id_attrs(shape.drawing_id, ctx)
     cx = px_to_emu(shape.width_px)
     cy = px_to_emu(shape.height_px)
 
-    # The graphic payload: a group (wpg:wgp) or a single shape (wps:wsp).
-    if shape.group is not None:
-        payload = group_shape_xml("wpg:wgp", shape, shape.group, ctx, 0, 0, cx, cy)
-    else:
-        payload = wsp_xml(shape, ctx, 0, 0, cx, cy)
-    graphic = el(
-        "a:graphic",
-        None,
-        el("a:graphicData", {"uri": WPG_URI if shape.group else WPS_URI}, payload),
-    )
+    # Prefer native OOXML Chart or Diagram graphicData when payloads exist,
+    # falling back to standard DrawingML group (wpg:wgp) or shape (wps:wsp).
+    graphic = _emit_native_chart_graphic(shape, ctx)
+    doc_pr_name = "Chart" if graphic is not None else "Shape"
+    if graphic is None:
+        graphic = _emit_native_diagram_graphic(shape, ctx)
+        if graphic is not None:
+            doc_pr_name = "Diagram"
+    if graphic is None:
+        if shape.group is not None:
+            payload = group_shape_xml("wpg:wgp", shape, shape.group, ctx, 0, 0, cx, cy)
+        else:
+            payload = wsp_xml(shape, ctx, 0, 0, cx, cy)
+        graphic = el(
+            "a:graphic",
+            None,
+            el("a:graphicData", {"uri": WPG_URI if shape.group else WPS_URI}, payload),
+        )
     align = "center" if shape.align == "center" else "right" if shape.align == "right" else "left"
 
     # Anchored behind/in-front shape: mirrors the image anchor path,
@@ -302,7 +421,7 @@ def shape_paragraph_xml(shape: ShapeBlock, ctx: PartCtx) -> str:
             )
             + el("wp:extent", {"cx": cx, "cy": cy})
             + _anchor_wrap_el(shape.wrap, shape.wrap_xml)
-            + el("wp:docPr", _doc_pr_attrs(ctx, "Shape", shape.alt_text))
+            + el("wp:docPr", _doc_pr_attrs(ctx, doc_pr_name, shape.alt_text))
             + graphic,
         )
         return el("w:p", None, el("w:r", None, el("w:drawing", None, anchor)))
@@ -329,7 +448,7 @@ def shape_paragraph_xml(shape: ShapeBlock, ctx: PartCtx) -> str:
             + el("wp:positionV", {"relativeFrom": "paragraph"}, el("wp:posOffset", None, "0"))
             + el("wp:extent", {"cx": cx, "cy": cy})
             + _anchor_wrap_el(shape.wrap, shape.wrap_xml)
-            + el("wp:docPr", _doc_pr_attrs(ctx, "Shape", shape.alt_text))
+            + el("wp:docPr", _doc_pr_attrs(ctx, doc_pr_name, shape.alt_text))
             + graphic,
         )
         return el("w:p", None, el("w:r", None, el("w:drawing", None, anchor)))
@@ -341,7 +460,7 @@ def shape_paragraph_xml(shape: ShapeBlock, ctx: PartCtx) -> str:
             "wp:inline",
             {**id_attrs, "distT": 0, "distB": 0, "distL": 0, "distR": 0},
             el("wp:extent", {"cx": cx, "cy": cy})
-            + el("wp:docPr", _doc_pr_attrs(ctx, "Shape", shape.alt_text))
+            + el("wp:docPr", _doc_pr_attrs(ctx, doc_pr_name, shape.alt_text))
             + graphic,
         ),
     )
