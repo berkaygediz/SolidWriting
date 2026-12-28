@@ -106,6 +106,12 @@ class DiagramTabMixin:
         blk = self._selected_diagram_block()
         if blk is None:
             return
+        self.app.toggle_diagram_text_pane(blk.id)
+
+    def _open_diagram_dialog(self: Any) -> None:
+        blk = self._selected_diagram_block()
+        if blk is None:
+            return
         spec = self._diagram_spec_of(blk)
         dlg = DiagramEditorDialog(spec, self.app.window)
         if dlg.exec() == QDialog.DialogCode.Accepted:
@@ -204,6 +210,19 @@ class DiagramTabMixin:
             "Apply diagram color palette",
             open_palette_menu,
             caret=True,
+        )
+        ctl.big_btn(
+            ICONS["settings"],
+            "Format Pane",
+            "Open the Format Diagram side pane",
+            lambda: ctl.app.open_format_object_pane(None, "shape"),
+        )
+        ctl.txt_btn(
+            "Reset",
+            "Reset diagram palette to default",
+            lambda: ctl.app.reset_diagram_graphic(None),
+            style="",
+            caret=False,
         )
         ctl.txt_btn(
             "Remove",

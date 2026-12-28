@@ -41,17 +41,61 @@ from unified_libs.ooxml.diagram import (
     DiagramSpec,
 )
 
+from solidwriting.ui.mobile_sheet import infer_theme_name
+from solidwriting.ui.native_theme import (
+    ThemeName,
+    build_palette,
+    pin_text_ink_deep,
+    resolve_theme_name,
+    scrollbar_stylesheet,
+)
+from solidwriting.ui.ui_tokens import tokens_for
+
 __all__ = [
     "CHART_KINDS",
     "CHART_PALETTES",
     "DIAGRAM_LAYOUTS",
     "ChartDataDialog",
     "DiagramEditorDialog",
+    "apply_dialog_theme",
     "chart_spec_from_table_grid",
     "outline_from_diagram_spec",
     "diagram_spec_from_outline",
     "table_grid_from_chart_spec",
 ]
+
+
+def apply_dialog_theme(widget: QWidget, theme: ThemeName | str) -> ThemeName:
+    """Apply active SolidWriting theme palette and QSS to a dialog or pane."""
+    resolved = resolve_theme_name(theme)
+    tok = tokens_for(resolved)
+    widget.setPalette(build_palette(resolved))
+    widget.setProperty("sw_theme", resolved)
+    widget.setStyleSheet(
+        f"QDialog, QFrame {{ background-color: {tok.surface_window}; color: {tok.ink_primary}; }}"
+        f"QLabel, QCheckBox, QRadioButton {{ color: {tok.ink_primary}; background: transparent; }}"
+        f"QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit,"
+        f" QListWidget, QTableWidget, QTreeWidget {{"
+        f"  background-color: {tok.surface_card}; color: {tok.ink_primary};"
+        f"  border: 1px solid {tok.border_strong}; border-radius: 4px; padding: 3px 6px;"
+        f"  selection-background-color: {tok.accent_subtle}; selection-color: {tok.ink_primary};"
+        f"}}"
+        f"QHeaderView::section {{"
+        f"  background-color: {tok.surface_subtle}; color: {tok.ink_primary};"
+        f"  border: 1px solid {tok.border_subtle}; padding: 4px 6px; font-weight: 600;"
+        f"}}"
+        f"QPushButton, QToolButton {{"
+        f"  background-color: {tok.surface_subtle}; color: {tok.ink_primary};"
+        f"  border: 1px solid {tok.border_strong}; border-radius: 4px; padding: 4px 10px;"
+        f"}}"
+        f"QPushButton:hover, QToolButton:hover {{ background-color: {tok.surface_hover}; }}"
+        f"QPushButton:pressed, QToolButton:checked {{"
+        f"  background-color: {tok.accent_subtle}; border-color: {tok.accent_fill};"
+        f"}}"
+        + scrollbar_stylesheet(resolved)
+    )
+    pin_text_ink_deep(widget, theme=resolved)
+    return resolved
 
 CHART_KINDS: tuple[tuple[ChartKind, str], ...] = (
     ("col", "Column"),
@@ -347,6 +391,7 @@ class ChartDataDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
+        self._theme = apply_dialog_theme(self, infer_theme_name(parent))
 
     def _trigger_solidsheets(self) -> None:
         if self._on_open_in_solidsheets is not None:
@@ -473,6 +518,7 @@ class DiagramEditorDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
+        self._theme = apply_dialog_theme(self, infer_theme_name(parent))
 
         self._refresh_list(select_row=0)
 

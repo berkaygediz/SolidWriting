@@ -274,16 +274,21 @@ class ReadAloudBar(QFrame):
         close_btn.clicked.connect(self._handle_close)
         row.addWidget(close_btn)
 
-        self.apply_theme("light")
+        self.apply_theme(infer_theme_name(parent))
         self.hide()
 
     def apply_theme(self, mode: str = "light") -> None:
-        t = tokens_for(resolve_theme_name(mode))
+        resolved = resolve_theme_name(mode)
+        t = tokens_for(resolved)
+        self.setPalette(build_palette(resolved))
         self.setStyleSheet(
             f"QFrame#read-aloud-bar {{ background: {t.surface_card}; color: {t.ink_primary}; "
             f"border: 1px solid {t.border_strong}; border-radius: 8px; }}"
             f"QLabel, QCheckBox {{ color: {t.ink_primary}; background: transparent; }}"
+            f"QPushButton, QComboBox {{ background: {t.surface_subtle}; color: {t.ink_primary}; "
+            f"border: 1px solid {t.border_strong}; border-radius: 4px; padding: 2px 6px; }}"
         )
+        pin_text_ink_deep(self, theme=resolved)
 
     @property
     def is_playing(self) -> bool:
@@ -489,19 +494,26 @@ class AccessibilityCheckerPane(QFrame):
         self._list.itemClicked.connect(self._on_item_clicked)
         root.addWidget(self._list, 1)
 
-        self.apply_theme("light")
+        self.apply_theme(infer_theme_name(parent))
 
     def resizeEvent(self, event: QEvent) -> None:  # noqa: N802 - Qt API
         super().resizeEvent(event)  # type: ignore[arg-type]
         _sync_pane_mobile_controls(self, self._close_btn, (self._list,))
 
     def apply_theme(self, mode: str = "light") -> None:
-        t = tokens_for(resolve_theme_name(mode))
+        resolved = resolve_theme_name(mode)
+        t = tokens_for(resolved)
+        self.setPalette(build_palette(resolved))
         self.setStyleSheet(
             f"QFrame#accessibility-checker-pane {{ background: {t.surface_card}; "
             f"color: {t.ink_primary}; border-left: 1px solid {t.border_subtle}; }}"
             f"QLabel {{ color: {t.ink_primary}; background: transparent; }}"
+            f"QListWidget {{ background: {t.surface_window}; color: {t.ink_primary}; "
+            f"border: 1px solid {t.border_subtle}; }}"
+            f"QPushButton {{ background: {t.surface_subtle}; color: {t.ink_primary}; "
+            f"border: 1px solid {t.border_strong}; border-radius: 4px; }}"
         )
+        pin_text_ink_deep(self, theme=resolved)
 
     def load_issues(self, issues: tuple[AccessibilityIssue, ...]) -> None:
         self._list.clear()
@@ -562,7 +574,7 @@ class DocumentTreeInspectorPane(QFrame):
         self._code_view.setReadOnly(True)
         root.addWidget(self._code_view, 1)
 
-        self.apply_theme("light")
+        self.apply_theme(infer_theme_name(parent))
 
     def resizeEvent(self, event: QEvent) -> None:  # noqa: N802 - Qt API
         super().resizeEvent(event)  # type: ignore[arg-type]
@@ -571,12 +583,20 @@ class DocumentTreeInspectorPane(QFrame):
         )
 
     def apply_theme(self, mode: str = "light") -> None:
-        t = tokens_for(resolve_theme_name(mode))
+        resolved = resolve_theme_name(mode)
+        t = tokens_for(resolved)
+        self.setPalette(build_palette(resolved))
         self.setStyleSheet(
             f"QFrame#document-tree-inspector {{ background: {t.surface_card}; "
             f"color: {t.ink_primary}; border-left: 1px solid {t.border_subtle}; }}"
             f"QLabel {{ color: {t.ink_primary}; background: transparent; }}"
+            f"QTreeWidget, QPlainTextEdit {{"
+            f" background: {t.surface_window}; color: {t.ink_primary}; "
+            f"border: 1px solid {t.border_subtle}; }}"
+            f"QPushButton {{ background: {t.surface_subtle}; color: {t.ink_primary}; "
+            f"border: 1px solid {t.border_strong}; border-radius: 4px; }}"
         )
+        pin_text_ink_deep(self, theme=resolved)
 
     def load_document(self, doc: Document) -> None:
         self._tree.clear()

@@ -2112,9 +2112,6 @@ class _RibbonTabButton(QToolButton):
             self.update()
 
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 - Qt API
-        if not self.isChecked():
-            super().paintEvent(event)
-            return
         del event
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -2123,28 +2120,51 @@ class _RibbonTabButton(QToolButton):
             colors_for(self._theme).accent if is_dark_theme(self._theme) else tok.accent_fill
         )
         accent = QColor(accent_hex)
-        # Keep the strip ground clean and draw a crisp bottom indicator bar.
-        painter.fillRect(self.rect(), QColor(tok.surface_card))
+        is_ctx = bool(self.property("rib-tab-ctx"))
+        rect = self.rect()
+
+        if self.isChecked():
+            # Active tab gets a distinct tonal face (accent_subtle) plus a subtle
+            # top/side border so it never blends into a white/light ribbon strip.
+            fill_hex = theme_pick(_TAB_ACTIVE_FILL, self._theme)
+            painter.fillRect(rect.adjusted(1, 2, -1, 0), QColor(fill_hex))
+            painter.setPen(QPen(QColor(tok.border_subtle), 1.0))
+            painter.drawLine(rect.left() + 1, rect.top() + 2, rect.right() - 1, rect.top() + 2)
+            painter.drawLine(rect.left() + 1, rect.top() + 2, rect.left() + 1, rect.bottom())
+            painter.drawLine(rect.right() - 1, rect.top() + 2, rect.right() - 1, rect.bottom())
+            font = QFont(self.font())
+            font.setBold(True)
+            painter.setFont(font)
+            painter.setPen(accent)
+            painter.drawText(
+                rect.adjusted(0, 1, 0, -2),
+                int(Qt.AlignmentFlag.AlignCenter),
+                self.text(),
+            )
+            if not self._suppress_bar:
+                bar_h = 2.5
+                painter.fillRect(
+                    QRectF(
+                        4.0,
+                        max(0.0, self.height() - bar_h),
+                        max(4.0, self.width() - 8.0),
+                        bar_h,
+                    ),
+                    accent,
+                )
+            return
+
+        if self.underMouse():
+            painter.fillRect(rect.adjusted(2, 3, -2, -2), QColor(tok.surface_hover))
         font = QFont(self.font())
-        font.setBold(True)
+        font.setBold(is_ctx)
         painter.setFont(font)
-        painter.setPen(accent)
+        painter.setPen(accent if is_ctx else QColor(tok.ink_primary))
         painter.drawText(
-            self.rect().adjusted(0, 0, 0, -2),
+            rect.adjusted(0, 1, 0, -1),
             int(Qt.AlignmentFlag.AlignCenter),
             self.text(),
         )
-        if not self._suppress_bar:
-            bar_h = 2.5
-            painter.fillRect(
-                QRectF(
-                    4.0,
-                    max(0.0, self.height() - bar_h),
-                    max(4.0, self.width() - 8.0),
-                    bar_h,
-                ),
-                accent,
-            )
 
 
 class _TitleElidedLabel(QLabel):
@@ -16553,6 +16573,7 @@ The print pipeline IS the PDF export - a real
             self.refresh_multi_select_overlay()
         self.set_primary_object(block_id)
         self.schedule_context_toolbars()
+        self._sync_object_overlays()
 
     def all_selected_object_ids(self) -> list[str]:
         if self._selected_object is not None:
@@ -18249,6 +18270,381 @@ The print pipeline IS the PDF export - a real
         self._tree_inspector_pane.raise_()
         self._reposition_side_overlays()
         return self._tree_inspector_pane
+
+    def _chart_spec_for_block(self, block_id: str) -> Any:
+        from unified_libs.ooxml.chart_writer import parse_chartex_xml
+        from unified_libs.ooxml.charts import parse_chart_xml
+
+        loc = locate_shape(self.runtime.doc, block_id)
+        if loc is None or loc.block.chart is None:
+            return None
+        spec = parse_chart_xml(loc.block.chart.chart_xml)
+        return spec if spec is not None else parse_chartex_xml(loc.block.chart.chart_xml)
+
+    def _sync_object_overlays(self) -> None:
+        """Show/hide floating Chart buttons and Diagram Text Pane for the selected object."""
+        from solidwriting.ui.chart_overlay import (
+            ChartElementsPopover,
+            ChartFiltersPopover,
+            ChartFloatingToolbar,
+            ChartLayoutPopover,
+            ChartStyleColorPopover,
+        )
+
+        bid = self._selected_object
+        loc = locate_shape(self.runtime.doc, bid) if bid is not None else None
+        is_chart = loc is not None and loc.block.chart is not None
+        is_diagram = loc is not None and loc.block.diagram is not None
+
+        bar = getattr(self, "_chart_floating_toolbar", None)
+        if is_chart and bid is not None:
+            if bar is None:
+                def _on_layout(anchor: Any) -> None:
+                    cur_bid = self._selected_object
+                    if not cur_bid:
+                        return
+
+                    def _apply_wrap(mode: str) -> None:
+                        if mode in ("block", "square"):
+                            self.runtime.dispatch(
+                                set_shape_props(
+                                    cur_bid, ShapePropsPatch(wrap=mode, anchor=None)  # type: ignore[arg-type]
+                                )
+                            )
+                        else:
+                            from solidwriting.editor.commands import set_shape_layer
+
+                            self.runtime.dispatch(
+                                set_shape_layer(cur_bid, mode == "behind")
+                            )
+
+                    pop_layout: Any = ChartLayoutPopover(
+                        self.theme_name,
+                        on_wrap=_apply_wrap,
+                        on_more=lambda: self.open_format_object_pane(cur_bid, "chart_area"),
+                        parent=self.window,
+                    )
+                    self._active_chart_pop: Any = pop_layout
+                    pop_layout.show_beside(anchor)
+
+                def _on_elements(anchor: Any) -> None:
+                    cur_bid = self._selected_object
+                    spec = self._chart_spec_for_block(cur_bid) if cur_bid else None
+                    if not cur_bid or spec is None:
+                        return
+                    from solidwriting.editor.commands import update_chart_cmd
+
+                    pop = ChartElementsPopover(
+                        spec,
+                        self.theme_name,
+                        on_change=lambda sp: self.runtime.dispatch(update_chart_cmd(cur_bid, sp)),
+                        parent=self.window,
+                    )
+                    self._active_chart_pop = pop
+                    pop.show_beside(anchor)
+
+                def _on_styles(anchor: Any) -> None:
+                    cur_bid = self._selected_object
+                    spec = self._chart_spec_for_block(cur_bid) if cur_bid else None
+                    if not cur_bid or spec is None:
+                        return
+                    from solidwriting.editor.commands import update_chart_cmd
+
+                    pop = ChartStyleColorPopover(
+                        spec,
+                        self.theme_name,
+                        on_change=lambda sp: self.runtime.dispatch(update_chart_cmd(cur_bid, sp)),
+                        parent=self.window,
+                    )
+                    self._active_chart_pop = pop
+                    pop.show_beside(anchor)
+
+                def _on_filters(anchor: Any) -> None:
+                    cur_bid = self._selected_object
+                    spec = self._chart_spec_for_block(cur_bid) if cur_bid else None
+                    if not cur_bid or spec is None:
+                        return
+                    from solidwriting.editor.commands import update_chart_cmd
+
+                    pop = ChartFiltersPopover(
+                        spec,
+                        self.theme_name,
+                        on_apply=lambda sp: self.runtime.dispatch(update_chart_cmd(cur_bid, sp)),
+                        on_select_data=lambda: self.open_chart_data_editor(cur_bid),
+                        parent=self.window,
+                    )
+                    self._active_chart_pop = pop
+                    pop.show_beside(anchor)
+
+                bar = ChartFloatingToolbar(
+                    self.window,
+                    on_layout=_on_layout,
+                    on_elements=_on_elements,
+                    on_styles=_on_styles,
+                    on_filters=_on_filters,
+                )
+                self._chart_floating_toolbar = bar
+            bar.apply_theme(self.theme_name)
+            x = max(12, self.window.width() - bar.width() - 28)
+            y = min(max(130, self.window.height() // 4), max(130, self.window.height() - 180))
+            bar.move(x, y)
+            bar.show()
+            bar.raise_()
+        elif bar is not None:
+            bar.hide()
+
+        diag_pane = getattr(self, "_diagram_text_pane", None)
+        if diag_pane is not None and not is_diagram:
+            diag_pane.hide()
+
+        fmt_pane = getattr(self, "_format_object_pane", None)
+        if fmt_pane is not None and fmt_pane.isVisible():
+            if bid is None or loc is None:
+                fmt_pane.hide()
+            else:
+                self.open_format_object_pane(bid, "chart_area" if is_chart else "shape")
+
+    def open_format_object_pane(
+        self,
+        block_id: str | None = None,
+        section: str = "chart_area",
+    ) -> Any:
+        """Open the right-hand Format Object pane for the selected chart, diagram, or shape."""
+        from solidwriting.editor.commands import update_chart_cmd
+        from solidwriting.ui.format_object_pane import FormatObjectPane
+
+        bid = block_id or self._selected_object
+        if not bid:
+            return None
+        loc = locate_shape(self.runtime.doc, bid)
+        if loc is None:
+            return None
+        pane = getattr(self, "_format_object_pane", None)
+        if pane is None:
+            def _on_resize(target_id: str, w_px: float, h_px: float) -> None:
+                self.runtime.dispatch(
+                    set_shape_props(
+                        target_id, ShapePropsPatch(width_px=w_px, height_px=h_px)
+                    )
+                )
+
+            def _on_alt(target_id: str, txt: str) -> None:
+                self._object_alt_texts[target_id] = txt
+
+            def _on_fill_stroke(
+                target_id: str, fill: str | None, stroke: str | None
+            ) -> None:
+                from solidwriting.model.document import (
+                    ShapeFillNone,
+                    ShapeFillSolid,
+                    ShapeStrokeNone,
+                    ShapeStrokeSolid,
+                )
+
+                self.runtime.dispatch(
+                    set_shape_props(
+                        target_id,
+                        ShapePropsPatch(
+                            fill=ShapeFillSolid(color=fill) if fill else ShapeFillNone(),
+                            stroke=(
+                                ShapeStrokeSolid(color=stroke, width_pt=1.0)
+                                if stroke
+                                else ShapeStrokeNone()
+                            ),
+                        ),
+                    )
+                )
+
+            pane = FormatObjectPane(
+                self.window,
+                on_update_chart=lambda tid, sp: self.runtime.dispatch(update_chart_cmd(tid, sp)),
+                on_resize_object=_on_resize,
+                on_set_alt_text=_on_alt,
+                on_set_fill_stroke=_on_fill_stroke,
+            )
+            self._format_object_pane = pane
+        spec = self._chart_spec_for_block(bid) if loc.block.chart is not None else None
+        pane.apply_theme(self.theme_name)
+        pane.load_object(
+            bid,
+            section=section,  # type: ignore[arg-type]
+            chart_spec=spec,
+            width_px=loc.block.width_px,
+            height_px=loc.block.height_px,
+            alt_text=self._object_alt_texts.get(bid, loc.block.alt_text or ""),
+            fill_color=getattr(loc.block.fill, "color", None),
+            stroke_color=getattr(loc.block.stroke, "color", None),
+        )
+        w = max(290, min(330, self.window.width() // 3))
+        h = max(340, self.window.height() - 120)
+        pane.setGeometry(max(0, self.window.width() - w - 8), 96, w, h)
+        pane.show()
+        pane.raise_()
+        self._reposition_side_overlays()
+        return pane
+
+    def toggle_diagram_text_pane(self, block_id: str | None = None) -> Any:
+        """Toggle the floating live Diagram Text Pane ('Type your text here')."""
+        from unified_libs.ooxml.diagram import parse_diagram_data_xml
+
+        from solidwriting.editor.commands import default_diagram_spec, update_diagram_cmd
+        from solidwriting.ui.diagram_overlay import DiagramTextPaneOverlay
+
+        bid = block_id or self._selected_object
+        if not bid:
+            return None
+        loc = locate_shape(self.runtime.doc, bid)
+        if loc is None or loc.block.diagram is None:
+            return None
+        pane = getattr(self, "_diagram_text_pane", None)
+        if pane is None:
+            pane = DiagramTextPaneOverlay(
+                self.window,
+                on_update_diagram=lambda tid, sp: self.runtime.dispatch(
+                    update_diagram_cmd(tid, sp)
+                ),
+            )
+            self._diagram_text_pane = pane
+        if pane.isVisible() and getattr(pane, "_block_id", None) == bid:
+            pane.hide()
+            return pane
+        spec = (
+            parse_diagram_data_xml(loc.block.diagram.data_xml)
+            if loc.block.diagram.data_xml
+            else None
+        ) or default_diagram_spec("process")
+        pane.apply_theme(self.theme_name)
+        pane.load_diagram(bid, spec)
+        pane.setGeometry(14, 136, 250, max(280, min(420, self.window.height() - 200)))
+        pane.show()
+        pane.raise_()
+        return pane
+
+    def open_chart_data_editor(self, block_id: str | None = None) -> None:
+        from solidwriting.editor.commands import update_chart_cmd
+        from solidwriting.ui.chart_data_dialog import ChartDataDialog
+
+        bid = block_id or self._selected_object
+        if not bid:
+            return
+        spec = self._chart_spec_for_block(bid)
+        if spec is None:
+            return
+        dlg = ChartDataDialog(
+            spec,
+            self.window,
+            on_open_in_solidsheets=lambda: self.open_chart_in_solidsheets(bid),
+        )
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.runtime.dispatch(update_chart_cmd(bid, dlg.result_spec()))
+
+    def open_chart_in_solidsheets(self, block_id: str | None = None) -> None:
+        from unified_libs.ooxml.chart_writer import build_embedded_chart_xlsx
+
+        from solidwriting.integrations.meshranium.client import send_edit_embedded_chart
+
+        bid = block_id or self._selected_object
+        if not bid:
+            return
+        loc = locate_shape(self.runtime.doc, bid)
+        if loc is None or loc.block.chart is None:
+            return
+        xlsx = loc.block.chart.xlsx_bytes
+        if not xlsx:
+            spec = self._chart_spec_for_block(bid)
+            if spec is not None:
+                xlsx = build_embedded_chart_xlsx(spec)
+        if not xlsx:
+            return
+        try:
+            resp = send_edit_embedded_chart(
+                block_id=bid,
+                xlsx_bytes=xlsx,
+                title=loc.block.alt_text or "Chart Data",
+            )
+            if resp.status == "ok":
+                self.flash_status("Opened chart data in SolidSheets.")
+                return
+        except OSError:
+            pass
+        self.open_chart_data_editor(bid)
+
+    def toggle_chart_data_labels(self, block_id: str | None = None) -> None:
+        from solidwriting.editor.commands import update_chart_cmd
+
+        bid = block_id or self._selected_object
+        if not bid:
+            return
+        spec = self._chart_spec_for_block(bid)
+        if spec is not None:
+            self.runtime.dispatch(
+                update_chart_cmd(bid, replace(spec, show_data_labels=not spec.show_data_labels))
+            )
+
+    def open_diagram_editor(self, block_id: str | None = None) -> None:
+        from unified_libs.ooxml.diagram import parse_diagram_data_xml
+
+        from solidwriting.editor.commands import default_diagram_spec, update_diagram_cmd
+        from solidwriting.ui.chart_data_dialog import DiagramEditorDialog
+
+        bid = block_id or self._selected_object
+        if not bid:
+            return
+        loc = locate_shape(self.runtime.doc, bid)
+        if loc is None or loc.block.diagram is None:
+            return
+        spec = (
+            parse_diagram_data_xml(loc.block.diagram.data_xml)
+            if loc.block.diagram.data_xml
+            else None
+        ) or default_diagram_spec("process")
+        dlg = DiagramEditorDialog(spec, self.window)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.runtime.dispatch(update_diagram_cmd(bid, dlg.result_spec()))
+
+    def add_diagram_shape(self, block_id: str | None = None) -> None:
+        from unified_libs.ooxml.diagram import DiagramNode, parse_diagram_data_xml
+
+        from solidwriting.editor.commands import default_diagram_spec, update_diagram_cmd
+
+        bid = block_id or self._selected_object
+        if not bid:
+            return
+        loc = locate_shape(self.runtime.doc, bid)
+        if loc is None or loc.block.diagram is None:
+            return
+        spec = (
+            parse_diagram_data_xml(loc.block.diagram.data_xml)
+            if loc.block.diagram.data_xml
+            else None
+        ) or default_diagram_spec("process")
+        nxt = len(spec.nodes) + 1
+        self.runtime.dispatch(
+            update_diagram_cmd(
+                bid,
+                replace(spec, nodes=(*spec.nodes, DiagramNode(id=f"n{nxt}", text=f"Item {nxt}"))),
+            )
+        )
+
+    def reset_diagram_graphic(self, block_id: str | None = None) -> None:
+        from unified_libs.ooxml.diagram import DEFAULT_DIAGRAM_PALETTE, parse_diagram_data_xml
+
+        from solidwriting.editor.commands import default_diagram_spec, update_diagram_cmd
+
+        bid = block_id or self._selected_object
+        if not bid:
+            return
+        loc = locate_shape(self.runtime.doc, bid)
+        if loc is None or loc.block.diagram is None:
+            return
+        spec = (
+            parse_diagram_data_xml(loc.block.diagram.data_xml)
+            if loc.block.diagram.data_xml
+            else None
+        ) or default_diagram_spec("process")
+        self.runtime.dispatch(
+            update_diagram_cmd(bid, replace(spec, palette=DEFAULT_DIAGRAM_PALETTE))
+        )
 
     def export_builder_code(self) -> str:
         from solidwriting.editor.paragraph_tools import export_builder_python_code

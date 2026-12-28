@@ -330,6 +330,12 @@ class ChartTabMixin:
             open_palette_menu,
             caret=True,
         )
+        ctl.big_btn(
+            ICONS["settings"],
+            "Format Pane",
+            "Open the Format Chart side pane",
+            lambda: ctl.app.open_format_object_pane(None, "chart_area"),
+        )
         ctl.txt_btn(
             "Remove",
             "Remove selected chart",

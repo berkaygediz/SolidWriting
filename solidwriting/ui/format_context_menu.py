@@ -878,16 +878,131 @@ def object_context_entries(
 
         return _act(app, run)
 
+    rows: list[MenuEntry] = []
+    if shp_loc is not None and shp_loc.block.chart is not None:
+        rows.extend(
+            [
+                MenuItem(
+                    kind="item",
+                    label="Edit Data\u2026",
+                    icon=ICONS["table"],
+                    on_click=_act(
+                        app, lambda: app.open_chart_data_editor(block_id)
+                    ),
+                ),
+                MenuItem(
+                    kind="item",
+                    label="Edit in SolidSheets",
+                    icon=ICONS["externalLink"],
+                    on_click=_act(
+                        app, lambda: app.open_chart_in_solidsheets(block_id)
+                    ),
+                ),
+                MenuItem(
+                    kind="item",
+                    label="Change Chart Type\u2026",
+                    icon=ICONS["chart"],
+                    on_click=_act(
+                        app, lambda: app.open_format_object_pane(block_id, "chart_area")
+                    ),
+                ),
+                MenuItem(
+                    kind="item",
+                    label="Toggle Data Labels",
+                    on_click=_act(app, lambda: app.toggle_chart_data_labels(block_id)),
+                ),
+                MenuSeparator(kind="sep"),
+                MenuSubmenu(kind="submenu", label="Wrap Text", items=wrap_items),
+                MenuItem(kind="item", label="Bring to Front", on_click=order_click(True)),
+                MenuItem(kind="item", label="Send to Back", on_click=order_click(False)),
+                MenuSeparator(kind="sep"),
+                MenuItem(
+                    kind="item",
+                    label="Format Legend\u2026",
+                    on_click=_act(
+                        app, lambda: app.open_format_object_pane(block_id, "legend")
+                    ),
+                ),
+                MenuItem(
+                    kind="item",
+                    label="Format Chart Area\u2026",
+                    on_click=_act(
+                        app, lambda: app.open_format_object_pane(block_id, "chart_area")
+                    ),
+                ),
+            ]
+        )
+        return rows
+
+    if shp_loc is not None and shp_loc.block.diagram is not None:
+        rows.extend(
+            [
+                MenuItem(
+                    kind="item",
+                    label="Show / Hide Text Pane",
+                    icon=ICONS["bullets"],
+                    on_click=_act(
+                        app, lambda: app.toggle_diagram_text_pane(block_id)
+                    ),
+                ),
+                MenuItem(
+                    kind="item",
+                    label="Add Shape After",
+                    icon=ICONS["plus"],
+                    on_click=_act(
+                        app, lambda: app.add_diagram_shape(block_id)
+                    ),
+                ),
+                MenuItem(
+                    kind="item",
+                    label="Change Layout\u2026",
+                    icon=ICONS["diagram"],
+                    on_click=_act(
+                        app, lambda: app.open_diagram_editor(block_id)
+                    ),
+                ),
+                MenuSeparator(kind="sep"),
+                MenuSubmenu(kind="submenu", label="Wrap Text", items=wrap_items),
+                MenuItem(kind="item", label="Bring to Front", on_click=order_click(True)),
+                MenuItem(kind="item", label="Send to Back", on_click=order_click(False)),
+                MenuSeparator(kind="sep"),
+                MenuItem(
+                    kind="item",
+                    label="Reset Graphic",
+                    on_click=_act(app, lambda: app.reset_diagram_graphic(block_id)),
+                ),
+                MenuItem(
+                    kind="item",
+                    label="Format Object\u2026",
+                    on_click=_act(
+                        app, lambda: app.open_format_object_pane(block_id, "shape")
+                    ),
+                ),
+            ]
+        )
+        return rows
+
     # Crop is the front door the crop session was
     # written for (it had no caller), and Reset Crop only appears when the
     # image carries a crop. Images only - a shape has no crop field.
-    rows: list[MenuEntry] = [MenuSubmenu(kind="submenu", label="Wrap Text", items=wrap_items)]
+    rows = [MenuSubmenu(kind="submenu", label="Wrap Text", items=wrap_items)]
     if img_loc is not None:
         rows.append(MenuItem(kind="item", label="Crop", on_click=crop_click()))
         if img_loc.image.crop is not None:
             rows.append(MenuItem(kind="item", label="Reset Crop", on_click=reset_crop_click()))
     rows.append(MenuItem(kind="item", label="Bring to Front", on_click=order_click(True)))
     rows.append(MenuItem(kind="item", label="Send to Back", on_click=order_click(False)))
+    if shp_loc is not None:
+        rows.append(MenuSeparator(kind="sep"))
+        rows.append(
+            MenuItem(
+                kind="item",
+                label="Format Shape\u2026",
+                on_click=_act(
+                    app, lambda: app.open_format_object_pane(block_id, "shape")
+                ),
+            )
+        )
     return rows
 
 
