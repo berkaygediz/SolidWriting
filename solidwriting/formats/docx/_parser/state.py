@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from dataclasses import field as dc_field
 
 from unified_libs.ooxml.chart_writer import ChartPayload
-from unified_libs.ooxml.diagram import DiagramPayload
+from unified_libs.ooxml.diagrams import DiagramPayload
 from unified_libs.unicode_text.utf16 import u16_len
 from unified_libs.xml.entities import XML_WS_CLASS as _XML_WS_CLASS
 

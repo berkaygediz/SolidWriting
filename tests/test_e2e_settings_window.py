@@ -218,9 +218,11 @@ def test_settings_window_rows_are_horizontal_and_accessible(build: Any) -> None:
             "Theme: Classic 98",
             "Theme: Luna",
             "Theme: Aqua",
+            "Theme: System",
         ]
         assert [button.property("aria_checked") for button in row.buttons] == [
             "true",
+            "false",
             "false",
             "false",
             "false",
@@ -266,6 +268,7 @@ def test_picking_dark_restyles_the_chrome_the_canvas_and_the_settings_window(
             "Classic 98",
             "Luna",
             "Aqua",
+            "System",
         ]
         assert handle.row("appearance.palette") is None
         assert editor.window.styleSheet() == "", "the shell window wears a sheet"

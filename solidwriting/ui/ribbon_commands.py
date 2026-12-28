@@ -119,6 +119,7 @@ from solidwriting.ui.ribbon_chrome import OverflowMixin, PaletteShortcutMixin, Q
 from solidwriting.ui.ribbon_tab_chart import ChartTabMixin
 from solidwriting.ui.ribbon_tab_collapse import CollapseMixin
 from solidwriting.ui.ribbon_tab_design import DesignTabMixin
+from solidwriting.ui.ribbon_tab_diagram import DiagramTabMixin
 from solidwriting.ui.ribbon_tab_equation import EquationTabMixin
 from solidwriting.ui.ribbon_tab_extra import (
     DrawTabMixin,
@@ -137,7 +138,6 @@ from solidwriting.ui.ribbon_tab_misc import (
 )
 from solidwriting.ui.ribbon_tab_references import ReferencesTabMixin
 from solidwriting.ui.ribbon_tab_review import ReviewTabMixin
-from solidwriting.ui.ribbon_tab_diagram import DiagramTabMixin
 from solidwriting.ui.ribbon_tab_zoom import ZoomMixin
 from solidwriting.ui.ribbon_widgets import (
     _CAT_FONT_PX,
@@ -2398,7 +2398,11 @@ class RibbonController(
                     label=tl("Theme"),
                     hint=tl("Colours for the whole app."),
                     options=THEME_OPTIONS,
-                    get=lambda: normalize_theme_value(self.app.theme_name),
+                    get=lambda: (
+                        "system"
+                        if preference_store().get_item("sw-theme") == "system"
+                        else normalize_theme_value(self.app.theme_name)
+                    ),
                     set=self.set_theme_row_pref,
                 )
             )
@@ -3237,8 +3241,9 @@ class RibbonController(
     def set_theme_row_pref(self, value: str) -> None:
         from solidwriting.ui.native_theme import resolve_theme_name
 
-        theme = resolve_theme_name(normalize_theme_value(value))
-        preference_store().set_item("sw-theme", theme)
+        canonical = normalize_theme_value(value)
+        theme = resolve_theme_name(canonical)
+        preference_store().set_item("sw-theme", "system" if canonical == "system" else theme)
         handle = self._settings_dlg
         self.app.set_theme(theme)
         if isinstance(handle, SettingsWindowHandle):
@@ -3860,23 +3865,35 @@ class RibbonController(
         self.build_layout_tab(layout)
         self.build_references_tab(self.tab("references", "References"))
         self.build_review_tab(self.tab("review", "Review"))
+        view = self.tab("view", "View")
+        self.build_view_tab(view)
+        if self.app.config.develop:
+            self.build_developer_tab(self.tab("developer", "Developer"))
+        self.build_help_tab(self.tab("help", "Help"))
+        # Contextual tabs live together on the right end of the ribbon after Help,
+        # with Shape Tools immediately to the left of Chart Design / Diagram Design.
         table_design = self.tab("table-design", "Table Design", None, lambda f: f.in_table)
         self.build_table_design_tab(table_design)
         table = self.tab("table", "Table Layout", None, lambda f: f.in_table)
         self.build_table_tab(table)
         equation = self.tab("equation", "Equation Tools", None, lambda f: f.in_equation)
         self.build_equation_tab(equation)
+        self.tab("picture", "Picture Tools", contextual=lambda f: f.image_selected)
+        self.tab(
+            "shape",
+            "Shape Tools",
+            contextual=lambda f: (
+                f.shape_selected or f.multiple_shapes_selected or f.group_selected
+            ),
+        )
+        self._build_picture_tab()
+        self._build_shape_tab()
         chart_design = self.tab("chart-design", "Chart Design", None, lambda f: f.in_chart)
         self.build_chart_tab(chart_design)
         diagram_design = self.tab(
             "diagram-design", "Diagram Design", None, lambda f: f.in_diagram
         )
         self.build_diagram_tab(diagram_design)
-        view = self.tab("view", "View")
-        self.build_view_tab(view)
-        if self.app.config.develop:
-            self.build_developer_tab(self.tab("developer", "Developer"))
-        self.build_help_tab(self.tab("help", "Help"))
         self.build_overflow()  
         self.build_qat()  
         self.build_view_zoom(view)  

@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from unified_libs.ooxml.chart_writer import ChartPayload
-from unified_libs.ooxml.diagram import DiagramPayload
+from unified_libs.ooxml.diagrams import DiagramPayload
 
 from solidwriting.formats.docx._parser.blocks import walk_blocks
 from solidwriting.formats.docx._parser.section import parse_section

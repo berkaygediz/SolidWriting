@@ -13,7 +13,6 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QDoubleSpinBox, QGridLayout, QLabel, QWidget
 
 from solidwriting.editor.commands import (
@@ -63,7 +62,6 @@ from solidwriting.model.document import (
 from solidwriting.model.ops import SetTableStyleRefOp
 from solidwriting.model.units import pt_to_px, px_to_pt
 from solidwriting.ui.icons import ICONS
-from solidwriting.ui.native_theme import palette_with
 from solidwriting.ui.ribbon_widgets import GRID_SPACINGS, ONLINE, MenuItem, _class_with, text_value
 from solidwriting.ui.table_formula_dialog import (
     TableFormulaDialogOptions,
@@ -80,7 +78,6 @@ from solidwriting.ui.table_split_dialog import (
     TableSplitDialogOptions,
     show_table_split_dialog,
 )
-from solidwriting.ui.ui_tokens import tokens_for
 from solidwriting.ui.units import cm_to_px, px_to_cm
 
 
@@ -444,16 +441,14 @@ class LayoutTabMixin:
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(6)
         grid.setVerticalSpacing(2)
-        theme = self.app.theme_name
-        muted = tokens_for(theme).ink_muted
 
         def make_header(text: str) -> QLabel:
             lbl = QLabel(text, grid_host)
+            lbl.setObjectName("rib-label")
             font = lbl.font()
             font.setPixelSize(10)
             font.setBold(True)
             lbl.setFont(font)
-            lbl.setPalette(palette_with(theme, {QPalette.ColorRole.WindowText: muted}))
             return lbl
 
         def make_field_lbl(text: str) -> QLabel:

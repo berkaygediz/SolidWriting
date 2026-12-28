@@ -8,7 +8,7 @@ import math
 from typing import Any
 
 from unified_libs.ooxml.chart_writer import ChartPayload, parse_chartex_xml
-from unified_libs.ooxml.diagram import (
+from unified_libs.ooxml.diagrams import (
     DiagramPayload,
     emit_diagram_parts,
     parse_diagram_data_xml,
@@ -67,8 +67,21 @@ def parse_drawing(drawing: XmlNode, ctx: ParseCtx) -> IRInline | None:
                 else (ctx.part_resolver(chart_rid) if ctx.part_resolver is not None else None)
             )
             if chart_xml:
+                theme_items = tuple(sorted(ctx.theme.colors.items()))
                 if chart_payload is None:
-                    chart_payload = ChartPayload(chart_xml=chart_xml)
+                    chart_payload = ChartPayload(
+                        chart_xml=chart_xml,
+                        theme_colors=theme_items,
+                    )
+                elif not chart_payload.theme_colors and theme_items:
+                    chart_payload = ChartPayload(
+                        chart_xml=chart_payload.chart_xml,
+                        style_xml=chart_payload.style_xml,
+                        colors_xml=chart_payload.colors_xml,
+                        xlsx_bytes=chart_payload.xlsx_bytes,
+                        chart_id=chart_payload.chart_id,
+                        theme_colors=theme_items,
+                    )
                 if is_chartex:
                     spec = parse_chartex_xml(chart_xml, theme=ctx.theme)
                     chart_shape = (

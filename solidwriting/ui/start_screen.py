@@ -5155,22 +5155,25 @@ class BackstageView(QWidget):
         if self._recent_list is not None:
             self._recent_list.setMinimumHeight(96 if want_compact else 180)
             self._recent_list.setVerticalScrollBarPolicy(
-                Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-                if want_compact
-                else Qt.ScrollBarPolicy.ScrollBarAsNeeded
+                Qt.ScrollBarPolicy.ScrollBarAsNeeded
+            )
+            self._recent_list.verticalScrollBar().setStyleSheet(
+                _compact_rail_scrollbar_qss(self._theme) if want_compact else ""
             )
         if self._open_list is not None:
             self._open_list.setVerticalScrollBarPolicy(
-                Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-                if want_compact
-                else Qt.ScrollBarPolicy.ScrollBarAsNeeded
+                Qt.ScrollBarPolicy.ScrollBarAsNeeded
+            )
+            self._open_list.verticalScrollBar().setStyleSheet(
+                _compact_rail_scrollbar_qss(self._theme) if want_compact else ""
             )
         for slider in self._template_sliders:
             slider.set_compact(want_compact)
         self._scroll.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-            if want_compact
-            else Qt.ScrollBarPolicy.ScrollBarAsNeeded
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        self._scroll.verticalScrollBar().setStyleSheet(
+            _compact_rail_scrollbar_qss(self._theme) if want_compact else ""
         )
         if self._open_sel_btn is not None:
             if self._open_sel_btn.text() != tl("Open"):
@@ -5234,7 +5237,7 @@ class BackstageView(QWidget):
                 self._rail_scroll.setMaximumHeight(16777215)
                 self._rail_scroll.setFixedWidth(216)
                 self._rail_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-                self._rail_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+                self._rail_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
                 self._rail_layout.setContentsMargins(SPACE_MD, SPACE_LG, SPACE_MD, SPACE_LG)
                 self._rail_div.setVisible(True)
         self._update_stack_size()

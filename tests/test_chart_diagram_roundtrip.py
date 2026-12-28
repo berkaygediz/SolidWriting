@@ -18,7 +18,7 @@ from unified_libs.ooxml.chart_writer import (
     update_chart_spec_from_xlsx,
 )
 from unified_libs.ooxml.charts import ChartSeries, ChartSpec, parse_chart_xml
-from unified_libs.ooxml.diagram import DiagramNode, parse_diagram_data_xml
+from unified_libs.ooxml.diagrams import DiagramNode, parse_diagram_data_xml
 
 from solidwriting.editor.commands import (
     default_chart_spec,
@@ -51,8 +51,8 @@ from solidwriting.ui.chart_data_dialog import (
     CHART_KINDS,
     DIAGRAM_LAYOUTS,
     chart_spec_from_table_grid,
-    outline_from_diagram_spec,
     diagram_spec_from_outline,
+    outline_from_diagram_spec,
     table_grid_from_chart_spec,
 )
 
@@ -341,3 +341,124 @@ def test_chart_and_diagram_only_doc_allows_caret_placement_and_typing(qapp: Any)
     finally:
         editor.destroy()
         editor.window.hide()
+
+
+def test_chart_and_diagram_edits_preserve_theme_colors_and_style() -> None:
+    """Data/label edits on themed charts and diagrams never reset their palette."""
+    from unified_libs.ooxml.chart_writer import ChartPayload
+    from unified_libs.ooxml.diagrams import DiagramSpec
+
+    from solidwriting.formats.docx._parser.charts import (
+        build_live_chart_shape_block,
+        build_live_diagram_shape_block,
+        chart_spec_for_payload,
+        diagram_spec_for_block,
+    )
+    from solidwriting.model.document import ShapeFillSolid
+
+    themed_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"'
+        ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+        ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<c:style val="102"/><c:chart><c:plotArea><c:barChart>'
+        '<c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>'
+        '<c:ser><c:idx val="0"/><c:order val="0"/>'
+        '<c:tx><c:strRef><c:f>Sheet1!$B$1</c:f>'
+        '<c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Seri 1</c:v></c:pt></c:strCache>'
+        "</c:strRef></c:tx>"
+        '<c:spPr><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></c:spPr>'
+        '<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$3</c:f>'
+        '<c:strCache><c:ptCount val="2"/><c:pt idx="0"><c:v>A</c:v></c:pt>'
+        '<c:pt idx="1"><c:v>B</c:v></c:pt></c:strCache></c:strRef></c:cat>'
+        '<c:val><c:numRef><c:f>Sheet1!$B$2:$B$3</c:f>'
+        '<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="2"/>'
+        '<c:pt idx="0"><c:v>4.3</c:v></c:pt><c:pt idx="1"><c:v>2.5</c:v></c:pt>'
+        "</c:numCache></c:numRef></c:val></c:ser>"
+        '<c:gapWidth val="219"/><c:overlap val="-27"/>'
+        '<c:axId val="1001"/><c:axId val="1002"/></c:barChart>'
+        '<c:catAx><c:axId val="1001"/><c:scaling><c:orientation val="minMax"/></c:scaling>'
+        '<c:delete val="0"/><c:axPos val="b"/><c:crossAx val="1002"/></c:catAx>'
+        '<c:valAx><c:axId val="1002"/><c:scaling><c:orientation val="minMax"/></c:scaling>'
+        '<c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/>'
+        '<c:crossAx val="1001"/></c:valAx>'
+        '</c:plotArea><c:legend><c:legendPos val="b"/></c:legend></c:chart></c:chartSpace>'
+    )
+    payload = ChartPayload(
+        chart_xml=themed_xml,
+        theme_colors=(("accent1", "156082"), ("accent2", "E97132"), ("accent3", "196B24")),
+    )
+    spec = chart_spec_for_payload(payload)
+    assert spec is not None
+    assert spec.series[0].fill_color == "#156082"
+
+    initial = replace(
+        build_live_chart_shape_block(spec, 480.0, 288.0, "c_themed"),
+        chart=payload,
+    )
+    edited_spec = replace(spec, show_data_labels=True, legend_pos="r")
+    updated = build_live_chart_shape_block(
+        edited_spec, 480.0, 288.0, "c_themed", existing=initial
+    )
+    assert updated.chart is not None
+    assert updated.chart.theme_colors == payload.theme_colors
+    assert 'schemeClr val="accent1"' in updated.chart.chart_xml
+    assert 'gapWidth val="219"' in updated.chart.chart_xml
+    reparsed = chart_spec_for_payload(updated.chart)
+    assert reparsed is not None
+    assert reparsed.series[0].fill_color == "#156082"
+    assert reparsed.show_data_labels is True
+    assert reparsed.legend_pos == "r"
+
+    # Diagram: editing node text keeps imported petrol-blue palette (#156082).
+    sa_spec = DiagramSpec(
+        layout="list",
+        nodes=(DiagramNode(id="n1", text="One"), DiagramNode(id="n2", text="Two")),
+        palette=("#156082",),
+    )
+    sa_blk = build_live_diagram_shape_block(sa_spec, 480.0, 260.0, "sa_themed")
+    loaded_sa = diagram_spec_for_block(sa_blk)
+    assert loaded_sa is not None
+    assert loaded_sa.palette == ("#156082",)
+    sa_edited = build_live_diagram_shape_block(
+        replace(loaded_sa, nodes=(*loaded_sa.nodes, DiagramNode(id="n3", text="Three"))),
+        480.0,
+        260.0,
+        "sa_themed",
+        existing=sa_blk,
+    )
+    assert sa_edited.group is not None
+    fills = {
+        ch.shape.fill.color.lower()
+        for ch in sa_edited.group.children
+        if isinstance(ch.shape.fill, ShapeFillSolid) and ch.shape.fill.color
+    }
+    assert "#156082" in fills
+    assert "#4472c4" not in fills
+
+
+def test_first_run_defaults_use_os_author_and_system_theme(monkeypatch: Any) -> None:
+    """Fresh profiles never hardcode a developer name and default to OS system theme."""
+    import getpass
+
+    from solidwriting.__main__ import _preferred_theme_name
+    from solidwriting.ui.settings_support import (
+        DEFAULT_AUTHOR_FALLBACK,
+        DEFAULT_AUTHOR_NAME,
+        detect_default_author_name,
+        resolve_author_name,
+    )
+
+    assert "Berkay Gediz" not in DEFAULT_AUTHOR_NAME
+    monkeypatch.setattr(getpass, "getuser", lambda: "alice")
+    assert detect_default_author_name() == "alice"
+    assert resolve_author_name(None) == "alice"
+
+    def _boom() -> str:
+        raise OSError("unavailable")
+
+    monkeypatch.setattr(getpass, "getuser", _boom)
+    assert detect_default_author_name() == ""
+    assert resolve_author_name(None) == DEFAULT_AUTHOR_FALLBACK
+    assert resolve_author_name("Custom Author") == "Custom Author"
+    assert _preferred_theme_name(None, None) in ("light", "dark")

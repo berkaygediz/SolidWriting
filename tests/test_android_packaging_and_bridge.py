@@ -723,7 +723,7 @@ def test_mobile_ribbon_phone_tabs_and_bodies_scroll_without_overlap(
         qapp.processEvents()
         assert editor.toolbar.mobile_back_btn.isVisibleTo(editor.window) is False
         assert editor.toolbar._bodies_scroll.horizontalScrollBarPolicy() == (
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
         )
     finally:
         editor.destroy()

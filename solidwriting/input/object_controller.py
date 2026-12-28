@@ -780,20 +780,22 @@ class ObjectFrame:
         if source_host is not None and self._frame_host is not source_host:
             self._view.mount_frame(source_host)
             self._frame_host = source_host
-        # Paint the ghost box strictly over the target footprint so the drag path
-        # never washes out surrounding document text.
-        self._view.ghost_box(
-            BoxPx(
-                left=pending.x * z,
-                top=pending.y * z,
-                width=pending.width * z,
-                height=pending.height * z,
-            ),
-            0.0,
-            0.0,
-            pending.width * z,
-            pending.height * z,
-        )
+        # Paint the bitmap ghost only for image objects that carry a ghost_src.
+        # Shapes, charts, and diagrams have no bitmap src, so showing _GhostItem
+        # would paint an opaque page-coloured rectangle over them during drag.
+        if self._ghost_src is not None:
+            self._view.ghost_box(
+                BoxPx(
+                    left=pending.x * z,
+                    top=pending.y * z,
+                    width=pending.width * z,
+                    height=pending.height * z,
+                ),
+                0.0,
+                0.0,
+                pending.width * z,
+                pending.height * z,
+            )
         self._view.frame_box(
             BoxPx(
                 left=pending.x * z - 2,

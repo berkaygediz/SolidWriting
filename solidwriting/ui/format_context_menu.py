@@ -880,23 +880,62 @@ def object_context_entries(
 
     rows: list[MenuEntry] = []
     if shp_loc is not None and shp_loc.block.chart is not None:
+        edit_data_items: list[MenuEntry] = [
+            MenuItem(
+                kind="item",
+                label="Edit Data",
+                icon=ICONS["table"],
+                on_click=_act(app, lambda: app.open_chart_inline_data_editor(block_id)),
+            ),
+            MenuItem(
+                kind="item",
+                label="Edit Data in SolidSheets",
+                icon=ICONS["externalLink"],
+                on_click=_act(app, lambda: app.open_chart_in_solidsheets(block_id)),
+            ),
+            MenuItem(
+                kind="item",
+                label="Chart Data Dialog\u2026",
+                on_click=_act(app, lambda: app.open_chart_data_editor(block_id)),
+            ),
+        ]
+        select_elem_items: list[MenuEntry] = [
+            MenuItem(
+                kind="item",
+                label="Chart Area",
+                on_click=_act(app, lambda: app.select_chart_sub_element("chart_area")),
+            ),
+            MenuItem(
+                kind="item",
+                label="Plot Area",
+                on_click=_act(app, lambda: app.select_chart_sub_element("plot_area")),
+            ),
+            MenuItem(
+                kind="item",
+                label="Chart Title",
+                on_click=_act(app, lambda: app.select_chart_sub_element("title")),
+            ),
+            MenuItem(
+                kind="item",
+                label="Legend",
+                on_click=_act(app, lambda: app.select_chart_sub_element("legend")),
+            ),
+            MenuItem(
+                kind="item",
+                label="Axes",
+                on_click=_act(app, lambda: app.select_chart_sub_element("axis")),
+            ),
+            MenuItem(
+                kind="item",
+                label="Data Series",
+                on_click=_act(app, lambda: app.select_chart_sub_element("series")),
+            ),
+        ]
         rows.extend(
             [
-                MenuItem(
-                    kind="item",
-                    label="Edit Data\u2026",
-                    icon=ICONS["table"],
-                    on_click=_act(
-                        app, lambda: app.open_chart_data_editor(block_id)
-                    ),
-                ),
-                MenuItem(
-                    kind="item",
-                    label="Edit in SolidSheets",
-                    icon=ICONS["externalLink"],
-                    on_click=_act(
-                        app, lambda: app.open_chart_in_solidsheets(block_id)
-                    ),
+                MenuSubmenu(kind="submenu", label="Edit Data", items=tuple(edit_data_items)),
+                MenuSubmenu(
+                    kind="submenu", label="Select Element", items=tuple(select_elem_items)
                 ),
                 MenuItem(
                     kind="item",
@@ -916,6 +955,13 @@ def object_context_entries(
                 MenuItem(kind="item", label="Bring to Front", on_click=order_click(True)),
                 MenuItem(kind="item", label="Send to Back", on_click=order_click(False)),
                 MenuSeparator(kind="sep"),
+                MenuItem(
+                    kind="item",
+                    label="Format Plot Area\u2026",
+                    on_click=_act(
+                        app, lambda: app.open_format_object_pane(block_id, "plot_area")
+                    ),
+                ),
                 MenuItem(
                     kind="item",
                     label="Format Legend\u2026",
@@ -982,24 +1028,52 @@ def object_context_entries(
         )
         return rows
 
-    # Crop is the front door the crop session was
-    # written for (it had no caller), and Reset Crop only appears when the
-    # image carries a crop. Images only - a shape has no crop field.
-    rows = [MenuSubmenu(kind="submenu", label="Wrap Text", items=wrap_items)]
+    rows = []
+    if shp_loc is not None:
+        is_tb = shp_loc.block.text is not None
+
+        def _edit_shape_text() -> None:
+            ctl = app._ribbon_ctl
+            if ctl is not None:
+                ctl._add_or_edit_shape_text()
+
+        rows.append(
+            MenuItem(
+                kind="item",
+                label="Edit Text" if is_tb else "Add / Edit Text",
+                icon=ICONS["shapeTextBox"],
+                on_click=_act(app, _edit_shape_text),
+            )
+        )
+        rows.append(MenuSeparator(kind="sep"))
+    rows.append(MenuSubmenu(kind="submenu", label="Wrap Text", items=wrap_items))
     if img_loc is not None:
         rows.append(MenuItem(kind="item", label="Crop", on_click=crop_click()))
         if img_loc.image.crop is not None:
             rows.append(MenuItem(kind="item", label="Reset Crop", on_click=reset_crop_click()))
     rows.append(MenuItem(kind="item", label="Bring to Front", on_click=order_click(True)))
     rows.append(MenuItem(kind="item", label="Send to Back", on_click=order_click(False)))
-    if shp_loc is not None:
-        rows.append(MenuSeparator(kind="sep"))
+    rows.append(MenuSeparator(kind="sep"))
+    if img_loc is not None:
         rows.append(
             MenuItem(
                 kind="item",
-                label="Format Shape\u2026",
+                label="Format Picture\u2026",
                 on_click=_act(
-                    app, lambda: app.open_format_object_pane(block_id, "shape")
+                    app, lambda: app.open_format_object_pane(block_id, "image")
+                ),
+            )
+        )
+    elif shp_loc is not None:
+        is_tb = shp_loc.block.text is not None
+        sec_target = "textbox" if is_tb else "shape"
+        rows.append(
+            MenuItem(
+                kind="item",
+                label="Format Text Box\u2026" if is_tb else "Format Shape\u2026",
+                on_click=_act(
+                    app,
+                    lambda: app.open_format_object_pane(block_id, sec_target),
                 ),
             )
         )

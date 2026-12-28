@@ -34,7 +34,7 @@ from unified_libs.ooxml.charts import (
     ChartSpec,
     LegendPosition,
 )
-from unified_libs.ooxml.diagram import (
+from unified_libs.ooxml.diagrams import (
     DEFAULT_DIAGRAM_PALETTE,
     DiagramLayoutKind,
     DiagramNode,
@@ -74,6 +74,14 @@ def apply_dialog_theme(widget: QWidget, theme: ThemeName | str) -> ThemeName:
     widget.setStyleSheet(
         f"QDialog, QFrame {{ background-color: {tok.surface_window}; color: {tok.ink_primary}; }}"
         f"QLabel, QCheckBox, QRadioButton {{ color: {tok.ink_primary}; background: transparent; }}"
+        f"QCheckBox::indicator {{ width: 14px; height: 14px; border-radius: 3px;"
+        f"  border: 1.5px solid {tok.border_strong}; background-color: {tok.surface_card}; }}"
+        f"QCheckBox::indicator:checked {{ background-color: {tok.accent_fill};"
+        f"  border-color: {tok.accent_fill}; }}"
+        f"QRadioButton::indicator {{ width: 14px; height: 14px; border-radius: 7px;"
+        f"  border: 1.5px solid {tok.border_strong}; background-color: {tok.surface_card}; }}"
+        f"QRadioButton::indicator:checked {{ background-color: {tok.accent_fill};"
+        f"  border-color: {tok.accent_fill}; }}"
         f"QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit,"
         f" QListWidget, QTableWidget, QTreeWidget {{"
         f"  background-color: {tok.surface_card}; color: {tok.ink_primary};"
@@ -240,6 +248,11 @@ def chart_spec_from_table_grid(
                 x_values=x_vals,
                 fill_color=col_hex,
                 stroke_color=col_hex,
+                point_colors=(
+                    prev.point_colors
+                    if (prev is not None and palette is None)
+                    else ()
+                ),
             )
         )
     val_axis = (

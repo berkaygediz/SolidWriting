@@ -21,7 +21,7 @@ from unified_libs.ooxml.charts import (
     ChartSeries,
     ChartSpec,
 )
-from unified_libs.ooxml.diagram import (
+from unified_libs.ooxml.diagrams import (
     DEFAULT_DIAGRAM_PALETTE,
     DiagramLayoutKind,
     DiagramNode,
@@ -6450,6 +6450,7 @@ def move_anchored_image(
     offset_x_px: float,
     offset_y_px: float,
     origin: TransactionOrigin = "command",
+    rel_from: tuple[RelFromH, RelFromV] | None = None,
 ) -> Command:
     """
     Reposition an anchored image to absolute anchor offsets (drag-move). Pass
@@ -6463,7 +6464,16 @@ def move_anchored_image(
         # Only anchored (out-of-flow) images move.
         if loc is None or loc.image.anchor is None:
             return None
-        anchor = replace(loc.image.anchor, offset_x_px=offset_x_px, offset_y_px=offset_y_px)
+        anchor = loc.image.anchor
+        if rel_from is not None:
+            anchor = replace(anchor, rel_from_h=rel_from[0], rel_from_v=rel_from[1])
+        anchor = replace(
+            anchor,
+            offset_x_px=offset_x_px,
+            offset_y_px=offset_y_px,
+            align=None,
+            valign=None,
+        )
         return tr(
             [SetImagePropsOp(block_id=block_id, patch=ImagePropsPatch(anchor=anchor))],
             state.selection,
@@ -6520,7 +6530,11 @@ def move_anchored_object_to_index(
             if rel_from is not None:
                 anchor = replace(anchor, rel_from_h=rel_from[0], rel_from_v=rel_from[1])
             anchor = replace(
-                anchor, offset_x_px=offset_x_px, offset_y_px=offset_y_px
+                anchor,
+                offset_x_px=offset_x_px,
+                offset_y_px=offset_y_px,
+                align=None,
+                valign=None,
             )
             ops.append(SetImagePropsOp(block_id=block_id, patch=ImagePropsPatch(anchor=anchor)))
         elif shp_loc is not None and shp_loc.block.anchor is not None:
@@ -6528,7 +6542,11 @@ def move_anchored_object_to_index(
             if rel_from is not None:
                 anchor = replace(anchor, rel_from_h=rel_from[0], rel_from_v=rel_from[1])
             anchor = replace(
-                anchor, offset_x_px=offset_x_px, offset_y_px=offset_y_px
+                anchor,
+                offset_x_px=offset_x_px,
+                offset_y_px=offset_y_px,
+                align=None,
+                valign=None,
             )
             ops.append(SetShapePropsOp(block_id=block_id, patch=ShapePropsPatch(anchor=anchor)))
         if not ops:
@@ -6743,6 +6761,7 @@ def move_anchored_shape(
     offset_x_px: float,
     offset_y_px: float,
     origin: TransactionOrigin = "command",
+    rel_from: tuple[RelFromH, RelFromV] | None = None,
 ) -> Command:
     """
     Reposition an anchored shape to absolute anchor offsets (drag-move). Pass
@@ -6758,7 +6777,16 @@ def move_anchored_shape(
         # Only anchored (out-of-flow) shapes move.
         if loc is None or loc.block.anchor is None:
             return None
-        anchor = replace(loc.block.anchor, offset_x_px=offset_x_px, offset_y_px=offset_y_px)
+        anchor = loc.block.anchor
+        if rel_from is not None:
+            anchor = replace(anchor, rel_from_h=rel_from[0], rel_from_v=rel_from[1])
+        anchor = replace(
+            anchor,
+            offset_x_px=offset_x_px,
+            offset_y_px=offset_y_px,
+            align=None,
+            valign=None,
+        )
         return tr(
             [SetShapePropsOp(block_id=block_id, patch=ShapePropsPatch(anchor=anchor))],
             state.selection,

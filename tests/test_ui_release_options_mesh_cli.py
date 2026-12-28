@@ -460,6 +460,7 @@ def test_ui_release_proofing_save_and_high_contrast_consolidation(
             "win98",
             "luna",
             "aqua",
+            "system",
         ]
         assert handle.row("sw-high-contrast") is None
     finally:

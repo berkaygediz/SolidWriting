@@ -8,14 +8,15 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from PySide6.QtWidgets import QDialog, QWidget
-from unified_libs.ooxml.chart_writer import parse_chartex_xml
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QToolButton, QWidget
 from unified_libs.ooxml.charts import (
     ChartAxis,
     ChartKind,
+    ChartSeries,
     ChartSpec,
     LegendPosition,
-    parse_chart_xml,
 )
 
 from solidwriting.editor.commands import (
@@ -38,6 +39,47 @@ from solidwriting.ui.ribbon_widgets import MenuItem
 __all__ = ["ChartTabMixin"]
 
 
+def _chart_style_thumb(preset_idx: int) -> QIcon:
+    """Paint a 46x34 mini-chart preview icon for the Chart Styles ribbon gallery."""
+    pix = QPixmap(46, 34)
+    pix.fill(QColor("#ffffff"))
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    p.setPen(QPen(QColor("#cbd5e1"), 1.0))
+    p.drawRect(0, 0, 45, 33)
+    if preset_idx in (0, 1, 3):
+        p.setPen(QPen(QColor("#e2e8f0"), 1.0))
+        for y in (9, 16, 23):
+            p.drawLine(4, y, 42, y)
+    bars = (
+        (7, 13, "#156082"),
+        (13, 19, "#e97132"),
+        (19, 10, "#196b24"),
+        (27, 16, "#156082"),
+        (33, 12, "#e97132"),
+    )
+    for x, h, col in bars:
+        p.fillRect(x, 26 - h, 5, h, QColor(col))
+        if preset_idx in (1, 3):
+            p.fillRect(x + 1, 26 - h - 3, 3, 2, QColor("#334155"))
+    if preset_idx == 0:
+        # Bottom legend bar
+        p.fillRect(12, 29, 6, 2, QColor("#156082"))
+        p.fillRect(20, 29, 6, 2, QColor("#e97132"))
+        p.fillRect(28, 29, 6, 2, QColor("#196b24"))
+    elif preset_idx == 1:
+        # Top legend bar
+        p.fillRect(12, 3, 6, 2, QColor("#156082"))
+        p.fillRect(20, 3, 6, 2, QColor("#e97132"))
+    elif preset_idx == 3:
+        # Right legend dots
+        p.fillRect(40, 8, 3, 3, QColor("#156082"))
+        p.fillRect(40, 13, 3, 3, QColor("#e97132"))
+        p.fillRect(40, 18, 3, 3, QColor("#196b24"))
+    p.end()
+    return QIcon(pix)
+
+
 class ChartTabMixin:
     """Insert Chart gallery and contextual Chart Design ribbon tab."""
 
@@ -51,12 +93,9 @@ class ChartTabMixin:
         return None
 
     def _chart_spec_of(self: Any, blk: ShapeBlock) -> ChartSpec | None:
-        if blk.chart is None:
-            return None
-        spec = parse_chart_xml(blk.chart.chart_xml)
-        if spec is None:
-            spec = parse_chartex_xml(blk.chart.chart_xml)
-        return spec
+        from solidwriting.formats.docx._parser.charts import chart_spec_for_payload
+
+        return chart_spec_for_payload(blk.chart)
 
     def _insert_chart(self: Any, kind: ChartKind) -> None:
         self.close_pop()
@@ -183,6 +222,10 @@ class ChartTabMixin:
         blk = self._selected_chart_block()
         if blk is None:
             return
+        opener = getattr(self.app, "open_chart_inline_data_editor", None)
+        if callable(opener):
+            opener(blk.id)
+            return
         spec = self._chart_spec_of(blk)
         if spec is None:
             return
@@ -194,12 +237,81 @@ class ChartTabMixin:
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self._dispatch(update_chart_cmd(blk.id, dlg.result_spec()))
 
+    def _switch_chart_row_col(self: Any) -> None:
+        blk = self._selected_chart_block()
+        if blk is None:
+            return
+        spec = self._chart_spec_of(blk)
+        if spec is None or not spec.series:
+            return
+        old_cats = list(spec.categories)
+        n_cats = max(len(old_cats), max((len(s.values) for s in spec.series), default=0))
+        if n_cats == 0:
+            return
+        while len(old_cats) < n_cats:
+            old_cats.append(f"Category {len(old_cats) + 1}")
+        new_cats = tuple(s.name or f"Series {i + 1}" for i, s in enumerate(spec.series))
+        new_series = tuple(
+            ChartSeries(
+                name=old_cats[ci],
+                values=tuple(
+                    s.values[ci] if ci < len(s.values) else None for s in spec.series
+                ),
+                fill_color=(
+                    spec.series[ci % len(spec.series)].fill_color
+                    if spec.series
+                    else None
+                ),
+                stroke_color=(
+                    spec.series[ci % len(spec.series)].stroke_color
+                    if spec.series
+                    else None
+                ),
+            )
+            for ci in range(n_cats)
+        )
+        self._dispatch(
+            update_chart_cmd(blk.id, replace(spec, categories=new_cats, series=new_series))
+        )
+
+    def _apply_chart_style_preset(
+        self: Any,
+        show_labels: bool,
+        show_grid: bool,
+        legend_pos: LegendPosition,
+    ) -> None:
+        blk = self._selected_chart_block()
+        if blk is None:
+            return
+        spec = self._chart_spec_of(blk)
+        if spec is None:
+            return
+        val_ax = replace(
+            spec.val_axis or ChartAxis(kind="val", position="l"),
+            show_gridlines=show_grid,
+        )
+        self._dispatch(
+            update_chart_cmd(
+                blk.id,
+                replace(
+                    spec,
+                    show_data_labels=show_labels,
+                    legend_pos=legend_pos,
+                    val_axis=val_ax,
+                ),
+            )
+        )
+
     def _open_chart_in_solidsheets(self: Any) -> None:
         blk = self._selected_chart_block()
         if blk is None or blk.chart is None:
             return
+        opener = getattr(self._app, "open_chart_in_solidsheets", None)
+        if callable(opener):
+            opener(blk.id)
+            return
         from solidwriting.integrations.meshranium.client import (
-            send_edit_embedded_chart,
+            send_edit_embedded_chart_or_launch,
         )
 
         xlsx = blk.chart.xlsx_bytes
@@ -212,20 +324,15 @@ class ChartTabMixin:
         if not xlsx:
             self._flash("No workbook data available for this chart.")
             return
-        try:
-            resp = send_edit_embedded_chart(
-                block_id=blk.id,
-                xlsx_bytes=xlsx,
-                title=blk.alt_text or "Chart Data",
-            )
-            if resp.status == "ok":
-                self._flash("Opened chart data in SolidSheets.")
-                return
-            self._flash(
-                resp.message or "SolidSheets could not open the chart; using built-in editor."
-            )
-        except OSError:
-            self._flash("SolidSheets is not running; opening built-in Chart Data Editor.")
+        resp = send_edit_embedded_chart_or_launch(
+            block_id=blk.id,
+            xlsx_bytes=xlsx,
+            title=blk.alt_text or "Chart Data",
+        )
+        if resp is not None and resp.status == "ok":
+            self._flash("Opened chart data in SolidSheets.")
+            return
+        self._flash("SolidSheets unavailable; opening inline Chart Data sheet.")
         self._open_chart_data_dialog()
 
     def _remove_selected_chart(self: Any) -> None:
@@ -239,7 +346,7 @@ class ChartTabMixin:
         ctl.big_btn(
             ICONS["table"],
             "Edit Data",
-            "Edit chart categories, series, and values",
+            "Edit chart categories, series, and values inline",
             self._open_chart_data_dialog,
         )
         ctl.big_btn(
@@ -247,6 +354,12 @@ class ChartTabMixin:
             "SolidSheets",
             "Open embedded chart workbook live in SolidSheets",
             self._open_chart_in_solidsheets,
+        )
+        ctl.small_btn(
+            ICONS["columns"],
+            "Switch Row/Col",
+            "Swap chart categories and series",
+            self._switch_chart_row_col,
         )
 
         ctl.group(panel, "Type")
@@ -330,6 +443,33 @@ class ChartTabMixin:
             open_palette_menu,
             caret=True,
         )
+
+        # Visual Chart Styles thumbnail strip (4 mini-chart QPainter cards)
+        gallery = QWidget(panel)
+        gallery.setObjectName("sw-chart-style-gallery")
+        g_lay = QHBoxLayout(gallery)
+        g_lay.setContentsMargins(2, 2, 2, 2)
+        g_lay.setSpacing(4)
+        presets: tuple[tuple[str, bool, bool, LegendPosition], ...] = (
+            ("Classic (Bottom Legend)", False, True, "b"),
+            ("Data Labels (Top Legend)", True, True, "t"),
+            ("Clean Minimal (No Grid)", False, False, "b"),
+            ("Executive (Right Legend + Labels)", True, True, "r"),
+        )
+        for p_idx, (tip, sl, sg, lp) in enumerate(presets):
+            tb = QToolButton(gallery)
+            tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            tb.setIcon(_chart_style_thumb(p_idx))
+            tb.setIconSize(QSize(46, 34))
+            tb.setFixedSize(52, 40)
+            tb.setToolTip(tip)
+            tb.setAccessibleName(tip)
+            tb.clicked.connect(
+                lambda _c=False, a=sl, b=sg, c=lp: self._apply_chart_style_preset(a, b, c)
+            )
+            g_lay.addWidget(tb)
+        ctl._append(gallery)
+
         ctl.big_btn(
             ICONS["settings"],
             "Format Pane",

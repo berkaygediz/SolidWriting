@@ -193,7 +193,11 @@ def test_the_move_ghost_follows_the_landing_on_the_vertical_axis_too() -> None:
     along the drag path; the preview box lands strictly on the target footprint.
     """
     frame, view = _frame_and_view()
-    frame.show(Rect(page_index=0, x=100.0, y=100.0, width=50.0, height=40.0), max_width=600)
+    frame.show(
+        Rect(page_index=0, x=100.0, y=100.0, width=50.0, height=40.0),
+        max_width=600,
+        src="data:image/png;base64,",
+    )
     frame.begin_move(Rect(page_index=0, x=100.0, y=100.0, width=50.0, height=40.0))
     # Straight 80px drop: x never changes, y goes 100 -> 180.
     frame.move_preview(Rect(page_index=0, x=100.0, y=180.0, width=50.0, height=40.0))

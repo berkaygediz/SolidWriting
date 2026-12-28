@@ -136,6 +136,7 @@ def test_wave5_phase3_five_themes_options_and_six_tab_about_guide() -> None:
                 "Classic 98",
                 "Luna",
                 "Aqua",
+                "System",
             ]
             assert settings.row("appearance.palette") is None
             cli_nav = next(

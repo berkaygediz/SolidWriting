@@ -55,7 +55,7 @@ __all__ = [
     "show_settings_dialog",
 ]
 
-#: The seven workspace palettes, in the order the Theme picker offers them.
+#: The workspace palettes, in the order the Theme picker offers them.
 THEME_OPTIONS: tuple[tuple[str, str], ...] = (
     ("light", "Light"),
     ("dark", "Dark"),
@@ -64,11 +64,14 @@ THEME_OPTIONS: tuple[tuple[str, str], ...] = (
     ("win98", "Classic 98"),
     ("luna", "Luna"),
     ("aqua", "Aqua"),
+    ("system", "System"),
 )
 
 #: Legacy spellings/aliases accepted by the Theme preference and migrated to a
 #: canonical palette key.  Row ids from older settings builds are accepted too.
 _LEGACY_THEME_VALUES: dict[str, str] = {
+    "system": "system",
+    "auto": "system",
     "light": "light",
     "dark": "dark",
     "warm_paper": "light",

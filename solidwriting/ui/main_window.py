@@ -6258,6 +6258,8 @@ class EditorApp(QObject):
         self._seam_refresh_decorations()
         self._seam_refresh_review_decorations()  # empty review ⇒ empty overlay
         self.schedule_context_toolbars()  # the floating bars follow the new doc
+        self._sync_object_overlays()
+        QTimer.singleShot(0, self._position_chart_and_diagram_overlays)
         # - the outgoing document's in-place save target dies with it
         # (``open_docx`` re-sets it for the incoming file right after this).
         self._save_path = None
@@ -6427,6 +6429,20 @@ class EditorApp(QObject):
         for pane in (self._navigator, self._inspector_body, self._review_body):
             if pane is not None:
                 _theme_pane_controls(pane, theme)
+        for ov_attr in (
+            "_chart_floating_toolbar",
+            "_chart_inline_data",
+            "_diagram_text_pane",
+            "_diagram_toggle_handle",
+            "_format_object_pane",
+        ):
+            ov = getattr(self, ov_attr, None)
+            if ov is not None and shiboken6.isValid(ov) and hasattr(ov, "apply_theme"):
+                ov.apply_theme(theme)
+        mgr = getattr(self, "_context_toolbars", None)
+        if mgr is not None and hasattr(mgr, "set_theme"):
+            mgr.set_theme(theme)
+        self._position_chart_and_diagram_overlays()
 
     def set_ruler_visible(self, on: bool) -> bool:
         if self.show_h_ruler == bool(on):
@@ -6769,22 +6785,17 @@ class EditorApp(QObject):
 
     def apply_embedded_chart_update(self, block_id: str, xlsx_bytes: bytes) -> bool:
         """Apply live edited chart workbook bytes back onto a chart block."""
-        from unified_libs.ooxml.chart_writer import (
-            parse_chartex_xml,
-            update_chart_spec_from_xlsx,
-        )
-        from unified_libs.ooxml.charts import parse_chart_xml
+        from unified_libs.ooxml.chart_writer import update_chart_spec_from_xlsx
 
         from solidwriting.editor.commands import update_chart_cmd
+        from solidwriting.formats.docx._parser.charts import chart_spec_for_payload
         from solidwriting.model.document import ShapeBlock
         from solidwriting.model.query import get_block_by_id
 
         blk = get_block_by_id(self.runtime.doc, block_id)
         if not isinstance(blk, ShapeBlock) or blk.chart is None:
             return False
-        spec = parse_chart_xml(blk.chart.chart_xml)
-        if spec is None:
-            spec = parse_chartex_xml(blk.chart.chart_xml)
+        spec = chart_spec_for_payload(blk.chart)
         if spec is None:
             return False
         updated_spec = update_chart_spec_from_xlsx(spec, xlsx_bytes)
@@ -9323,6 +9334,7 @@ The print pipeline IS the PDF export - a real
         from solidwriting.ui.ribbon_commands import build_ribbon
 
         self._ribbon_ctl = build_ribbon(self, self.customize_ribbon)
+        self.toolbar.set_theme(self.theme_name)
         self.apply_interface_language(self.setting_value("sw-interface-language", "en"))
         # The font/size/style/mode combos must stay out of Qt's focus
         # chain, or a click on them takes the keyboard from the view and the
@@ -9451,6 +9463,8 @@ The print pipeline IS the PDF export - a real
         self._set_pane_open(self.inspector, open_)
         if self._inspector_body is not None:
             self._inspector_body.set_open(open_)
+        QTimer.singleShot(0, self._resync_selected_object_overlays)
+        QTimer.singleShot(0, self._position_chart_and_diagram_overlays)
 
     def set_review_open(self, open_: bool) -> None:
         if open_:
@@ -16749,12 +16763,19 @@ The print pipeline IS the PDF export - a real
         # from its own frame, so subtract that frame to get back to storage.
         if target == rect.page_index:
             # Same page, so the block stays exactly where it is in the body.
-            # Re-sequencing anyway would move it: an anchor framed on the
-            # paragraph takes its y from the flow, so an earlier slot jumps it.
-            nx = page_x - flow_x
-            ny = page_y - flow_y
+            # When the anchor used align/valign keywords, convert cleanly to
+            # page coordinates so clearing align/valign never jumps the object.
+            rel_from_same: tuple[RelFromH, RelFromV] | None = None
+            if anchor.align is not None or anchor.valign is not None:
+                nx, ny = page_x, page_y
+                rel_from_same = ("page", "page")
+            else:
+                nx = page_x - flow_x
+                ny = page_y - flow_y
             move = move_anchored_shape if shp_loc is not None else move_anchored_image
-            self.runtime.dispatch(move(block_id, nx, ny, "command"))
+            self.runtime.dispatch(
+                move(block_id, nx, ny, "command", rel_from=rel_from_same)
+            )
             if shp_loc is not None:
                 announce_politely(self.view, describe_shape_moved(shp_loc.block, nx, ny))
             return True
@@ -16899,21 +16920,17 @@ The print pipeline IS the PDF export - a real
                 landing_page = pages[target]
                 page_x = max(0.0, min(landing_page.width_px - rect.width, flow_x + x))
                 page_y = max(0.0, min(landing_page.height_px - rect.height, page_y))
-                ox = page_x - flow_x
-                oy = page_y - flow_y
+                if anchor.align is not None or anchor.valign is not None:
+                    # Keywords (align="center" / valign="top") override offsets in
+                    # layout; convert cleanly to page-relative offsets on drag drop.
+                    ox, oy = page_x, page_y
+                    rel_from = ("page", "page")
+                else:
+                    ox = page_x - flow_x
+                    oy = page_y - flow_y
                 if target != rect.page_index:
-                    # Re-sequence ONLY on a real page change: an anchor framed
-                    # on the paragraph takes its y from the flow, so shuffling
-                    # the block on a same-page drop would jump the object. A
-                    # flow-framed anchor cannot simply be carried to the new
-                    # page either - its offset would re-place it at flow+offset
-                    # somewhere nobody chose (measured: 4160px past the bottom
-                    # of the page it moved to) - so the drop lifts it to a page
-                    # frame AT the landing, as OOXML does on a cross-page drop.
-                    # A lifted anchor takes the LANDING as its offset, which for
-                    # a page-framed one is the same number minus the page corner.
                     to_index = self._document_index_for_page(target, block_id)
-                    if anchor.rel_from_v in ("paragraph", "line"):
+                    if anchor.rel_from_v in ("paragraph", "line") and rel_from is None:
                         rel_from = (anchor.rel_from_h, "page")
                         ox, oy = page_x, page_y
         if to_index is not None:
@@ -16925,7 +16942,13 @@ The print pipeline IS the PDF export - a real
         else:
             move = move_anchored_shape if shp is not None else move_anchored_image
             self.runtime.dispatch(
-                move(block_id, ox, oy, "transient" if transient else "command")
+                move(
+                    block_id,
+                    ox,
+                    oy,
+                    "transient" if transient else "command",
+                    rel_from=rel_from,
+                )
             )
         # Announce once on the move COMMIT (never on a transient preview),
         # only for an anchored shape, and always the CLAMPED final position.
@@ -16933,6 +16956,8 @@ The print pipeline IS the PDF export - a real
             announce_politely(self.view, describe_shape_moved(shp, ox, oy))
         if not transient and shp is not None:
             self._resync_connected_shapes(block_id)
+        if not transient:
+            self._position_chart_and_diagram_overlays()
 
     # --- object move PREVIEW (overlay-only; the model changes only on drop) --
     # A drag would dispatch a transient move per mousemove (each a full
@@ -16945,6 +16970,14 @@ The print pipeline IS the PDF export - a real
         flyout = getattr(self, "_layout_flyout", None)
         if flyout is not None:
             flyout.hide_all()
+        for ov_attr in (
+            "_chart_floating_toolbar",
+            "_diagram_toggle_handle",
+            "_object_detail_overlay",
+        ):
+            ov = getattr(self, ov_attr, None)
+            if ov is not None and shiboken6.isValid(ov):
+                ov.hide()
         rect = object_rect(self.tree, block_id)
         if rect is not None:
             self.object_frame.begin_move(rect)
@@ -17219,19 +17252,25 @@ The print pipeline IS the PDF export - a real
     ) -> None:
         """Keep Layout Options flyout, Paragraph Anchor glyph, and Inspector synced."""
         wrap_mode, fixed_pos = self._current_wrap_mode_for(block_id)
+        loc_shp = locate_shape(self.runtime.doc, block_id)
+        is_chart = loc_shp is not None and loc_shp.block.chart is not None
         flyout = getattr(self, "_layout_flyout", None)
         if flyout is not None:
-            top_right = self._page_to_viewport_xy(
-                rect.page_index, rect.x + rect.width, rect.y
-            )
-            if top_right is not None:
-                flyout.sync_and_place(
-                    int(top_right[0]),
-                    int(top_right[1]),
-                    wrap_mode=wrap_mode,
-                    fixed_position=fixed_pos,
-                    theme_mode=self.theme_name,
+            if is_chart:
+                flyout.hide_all()
+            else:
+                top_right = self._page_to_viewport_xy(
+                    rect.page_index, rect.x + rect.width, rect.y
                 )
+                if top_right is not None:
+                    flyout.sync_and_place(
+                        int(top_right[0]),
+                        int(top_right[1]),
+                        wrap_mode=wrap_mode,
+                        fixed_position=fixed_pos,
+                        theme_mode=self.theme_name,
+                    )
+        self._position_chart_and_diagram_overlays()
         if scroll_only:
             return
         # Paragraph anchor glyph in left margin for floating objects
@@ -17378,11 +17417,38 @@ The print pipeline IS the PDF export - a real
         target_rel_v: Any = "page" if fixed else "paragraph"
         if obj.anchor.rel_from_v == target_rel_v:
             return
+        if fixed:
+            new_off_y = rect.y if rect is not None else obj.anchor.offset_y_px
+        else:
+            # Preserve exact visual Y when switching to paragraph-relative vertical framing.
+            para_y = float(doc.section.margin_px.top)
+            obj_idx = next((i for i, b in enumerate(doc.blocks) if b.id == block_id), -1)
+            prev_para_blk = (
+                next(
+                    (b for b in reversed(doc.blocks[:obj_idx]) if isinstance(b, Paragraph)),
+                    None,
+                )
+                if obj_idx >= 0
+                else None
+            )
+            if prev_para_blk is not None and rect is not None:
+                pg = (
+                    self.tree.pages[rect.page_index]
+                    if 0 <= rect.page_index < len(self.tree.pages)
+                    else None
+                )
+                if pg is not None:
+                    pb = next((b for b in pg.blocks if b.block_id == prev_para_blk.id), None)
+                    if pb is not None:
+                        lines_h = sum(float(ln.height) for ln in pb.lines)
+                        para_y = float(pb.y) + lines_h + float(prev_para_blk.style.space_after_px)
+            new_off_y = (rect.y - para_y) if rect is not None else obj.anchor.offset_y_px
         new_anchor = _dc_replace(
             obj.anchor,
             rel_from_v=target_rel_v,
             offset_x_px=rect.x if fixed and rect is not None else obj.anchor.offset_x_px,
-            offset_y_px=rect.y if fixed and rect is not None else obj.anchor.offset_y_px,
+            offset_y_px=new_off_y,
+            valign=None,
         )
         if shp_loc is not None:
             self.runtime.dispatch(set_shape_props(block_id, ShapePropsPatch(anchor=new_anchor)))
@@ -18272,17 +18338,264 @@ The print pipeline IS the PDF export - a real
         return self._tree_inspector_pane
 
     def _chart_spec_for_block(self, block_id: str) -> Any:
-        from unified_libs.ooxml.chart_writer import parse_chartex_xml
-        from unified_libs.ooxml.charts import parse_chart_xml
+        from solidwriting.formats.docx._parser.charts import chart_spec_for_payload
 
         loc = locate_shape(self.runtime.doc, block_id)
         if loc is None or loc.block.chart is None:
             return None
-        spec = parse_chart_xml(loc.block.chart.chart_xml)
-        return spec if spec is not None else parse_chartex_xml(loc.block.chart.chart_xml)
+        return chart_spec_for_payload(loc.block.chart)
+
+    def _chart_sub_element_rect_vp(
+        self,
+        obj_r: Rect,
+        section: str,
+        spec: Any,
+    ) -> Any:
+        from PySide6.QtCore import QRectF
+
+        tl = self._page_to_viewport_xy(obj_r.page_index, obj_r.x, obj_r.y)
+        br = self._page_to_viewport_xy(
+            obj_r.page_index, obj_r.x + obj_r.width, obj_r.y + obj_r.height
+        )
+        if tl is None or br is None:
+            return None
+        x0, y0 = float(tl[0]), float(tl[1])
+        w = max(1.0, float(br[0]) - x0)
+        h = max(1.0, float(br[1]) - y0)
+        if section == "plot_area":
+            return QRectF(x0 + w * 0.07, y0 + h * 0.16, w * 0.89, h * 0.66)
+        if section == "title":
+            return QRectF(x0 + w * 0.25, y0 + h * 0.03, w * 0.50, h * 0.12)
+        if section == "legend":
+            leg = getattr(spec, "legend_pos", "b")
+            if leg == "t":
+                return QRectF(x0 + w * 0.22, y0 + h * 0.12, w * 0.56, h * 0.10)
+            if leg == "r":
+                return QRectF(x0 + w * 0.78, y0 + h * 0.25, w * 0.20, h * 0.45)
+            if leg == "l":
+                return QRectF(x0 + w * 0.02, y0 + h * 0.25, w * 0.20, h * 0.45)
+            return QRectF(x0 + w * 0.22, y0 + h * 0.86, w * 0.56, h * 0.11)
+        if section == "axis":
+            return QRectF(x0 + w * 0.02, y0 + h * 0.16, w * 0.08, h * 0.66)
+        if section == "series":
+            return QRectF(x0 + w * 0.12, y0 + h * 0.24, w * 0.78, h * 0.56)
+        return None
+
+    def select_chart_sub_element(self, section: str = "chart_area") -> None:
+        """Select a sub-element inside the active chart and sync overlay + Inspector."""
+        self._selected_chart_element = section
+        self._position_chart_and_diagram_overlays()
+        insp = getattr(self, "_inspector_body", None)
+        if insp is not None and insp.is_open():
+            self.open_format_object_pane(self._selected_object, section)
+
+    def select_diagram_node(self, index: int | None) -> None:
+        """Highlight an individual node inside the active diagram."""
+        self._selected_diagram_node = index
+        self._position_chart_and_diagram_overlays()
+        pane = getattr(self, "_diagram_text_pane", None)
+        if pane is not None and index is not None and shiboken6.isValid(pane):
+            pane.select_node(index)
+
+    def _position_chart_and_diagram_overlays(self) -> None:
+        """Keep viewport-hosted chart/diagram overlays glued to their document objects."""
+        from PySide6.QtCore import QRectF
+
+        from solidwriting.model.document import ShapeBlock, ShapeFillSolid
+        from solidwriting.model.text import text_of_runs
+        from solidwriting.ui.chart_overlay import ObjectDetailOverlay
+        from solidwriting.ui.i18n import tl
+
+        if not shiboken6.isValid(self.view):
+            return
+        vp = self.view.viewport()
+        if vp is None or not hasattr(vp, "width"):
+            return
+        vp_w = max(120, vp.width())
+        vp_h = max(120, vp.height())
+
+        # 1. Edit-only [Text]/[Metin] placeholders for visible diagrams + sub-element frame.
+        placeholders: list[tuple[QRectF, str, str]] = []
+        placeholder_txt = tl("[Text]") or "[Text]"
+        for blk in self.runtime.doc.blocks:
+            if not isinstance(blk, ShapeBlock) or blk.diagram is None or blk.group is None:
+                continue
+            r_diag = object_rect(self.tree, blk.id)
+            if r_diag is None:
+                continue
+            ext_x = max(1.0, float(blk.group.child_extent_x_px))
+            ext_y = max(1.0, float(blk.group.child_extent_y_px))
+            off_x = float(blk.group.child_offset_x_px)
+            off_y = float(blk.group.child_offset_y_px)
+            for ch in blk.group.children:
+                if ch.shape.width_px < 24.0 or ch.shape.height_px < 18.0:
+                    continue
+                preset_name = (ch.shape.geometry.preset or "").lower()
+                if "arrow" in preset_name or "connector" in preset_name or preset_name == "line":
+                    continue
+                if not isinstance(ch.shape.fill, ShapeFillSolid):
+                    continue
+                has_txt = False
+                if ch.shape.text is not None:
+                    for tb in ch.shape.text.blocks:
+                        if isinstance(tb, Paragraph) and text_of_runs(tb.runs).strip():
+                            has_txt = True
+                            break
+                if has_txt:
+                    continue
+                px0 = r_diag.x + ((ch.x_px - off_x) / ext_x) * r_diag.width
+                py0 = r_diag.y + ((ch.y_px - off_y) / ext_y) * r_diag.height
+                px1 = px0 + (ch.shape.width_px / ext_x) * r_diag.width
+                py1 = py0 + (ch.shape.height_px / ext_y) * r_diag.height
+                tl_pt = self._page_to_viewport_xy(r_diag.page_index, px0, py0)
+                br_pt = self._page_to_viewport_xy(r_diag.page_index, px1, py1)
+                if tl_pt is not None and br_pt is not None:
+                    rect_vp = QRectF(
+                        float(tl_pt[0]),
+                        float(tl_pt[1]),
+                        max(1.0, float(br_pt[0]) - float(tl_pt[0])),
+                        max(1.0, float(br_pt[1]) - float(tl_pt[1])),
+                    )
+                    placeholders.append((rect_vp, placeholder_txt, "#ffffff"))
+
+        bid = self._selected_object
+        loc = locate_shape(self.runtime.doc, bid) if bid is not None else None
+        obj_r = object_rect(self.tree, bid) if bid is not None else None
+        is_chart = loc is not None and loc.block.chart is not None
+        is_diagram = loc is not None and loc.block.diagram is not None
+
+        sub_rect: QRectF | None = None
+        sub_dashed = False
+        sub_rotate = False
+        if is_chart and bid is not None and obj_r is not None:
+            sec = getattr(self, "_selected_chart_element", "chart_area")
+            if sec and sec != "chart_area":
+                sub_rect = self._chart_sub_element_rect_vp(
+                    obj_r, sec, self._chart_spec_for_block(bid)
+                )
+        elif is_diagram and loc is not None and loc.block.group is not None and obj_r is not None:
+            node_idx = getattr(self, "_selected_diagram_node", None)
+            solid_kids = [
+                ch
+                for ch in loc.block.group.children
+                if isinstance(ch.shape.fill, ShapeFillSolid)
+                and ch.shape.width_px >= 24.0
+                and ch.shape.height_px >= 18.0
+            ]
+            if node_idx is not None and 0 <= node_idx < len(solid_kids):
+                ch = solid_kids[node_idx]
+                ext_x = max(1.0, float(loc.block.group.child_extent_x_px))
+                ext_y = max(1.0, float(loc.block.group.child_extent_y_px))
+                off_x = float(loc.block.group.child_offset_x_px)
+                off_y = float(loc.block.group.child_offset_y_px)
+                px0 = obj_r.x + ((ch.x_px - off_x) / ext_x) * obj_r.width
+                py0 = obj_r.y + ((ch.y_px - off_y) / ext_y) * obj_r.height
+                px1 = px0 + (ch.shape.width_px / ext_x) * obj_r.width
+                py1 = py0 + (ch.shape.height_px / ext_y) * obj_r.height
+                tl_pt = self._page_to_viewport_xy(obj_r.page_index, px0, py0)
+                br_pt = self._page_to_viewport_xy(obj_r.page_index, px1, py1)
+                if tl_pt is not None and br_pt is not None:
+                    sub_rect = QRectF(
+                        float(tl_pt[0]),
+                        float(tl_pt[1]),
+                        max(1.0, float(br_pt[0]) - float(tl_pt[0])),
+                        max(1.0, float(br_pt[1]) - float(tl_pt[1])),
+                    )
+                    sub_dashed = True
+                    sub_rotate = True
+
+        detail_ov = getattr(self, "_object_detail_overlay", None)
+        if detail_ov is None and (placeholders or sub_rect is not None):
+            detail_ov = ObjectDetailOverlay(vp)
+            self._object_detail_overlay = detail_ov
+        if detail_ov is not None and shiboken6.isValid(detail_ov):
+            detail_ov.set_state(
+                placeholders=placeholders,
+                sub_rect=sub_rect,
+                sub_dashed=sub_dashed,
+                sub_rotate=sub_rotate,
+                accent=tokens_for(self.theme_name).accent_fill,
+            )
+
+        # 2. Reposition Chart 4-icon floating toolbar inside viewport beside top-right.
+        bar = getattr(self, "_chart_floating_toolbar", None)
+        if bar is not None and shiboken6.isValid(bar):
+            if is_chart and obj_r is not None:
+                tr_pt = self._page_to_viewport_xy(
+                    obj_r.page_index, obj_r.x + obj_r.width, obj_r.y
+                )
+                if tr_pt is not None:
+                    ax = max(6, min(vp_w - bar.width() - 6, int(tr_pt[0]) + 8))
+                    ay = max(6, min(vp_h - bar.height() - 6, int(tr_pt[1])))
+                    bar.move(ax, ay)
+                    bar.show()
+                    bar.raise_()
+            else:
+                bar.hide()
+
+        # 3. Reposition inline chart mini-spreadsheet right beneath chart, matching chart width.
+        inline_sheet = getattr(self, "_chart_inline_data", None)
+        sheet_visible = (
+            inline_sheet is not None
+            and shiboken6.isValid(inline_sheet)
+            and not inline_sheet.isHidden()
+        )
+        if sheet_visible and inline_sheet is not None:
+            if is_chart and obj_r is not None:
+                bl_pt = self._page_to_viewport_xy(
+                    obj_r.page_index, obj_r.x, obj_r.y + obj_r.height
+                )
+                br_pt = self._page_to_viewport_xy(
+                    obj_r.page_index, obj_r.x + obj_r.width, obj_r.y + obj_r.height
+                )
+                if bl_pt is not None and br_pt is not None:
+                    chart_w = max(360, min(vp_w - 16, int(round(br_pt[0] - bl_pt[0]))))
+                    sh_h = max(152, inline_sheet.height())
+                    sx = max(8, min(vp_w - chart_w - 8, int(round(bl_pt[0]))))
+                    sy = max(8, min(vp_h - sh_h - 8, int(round(bl_pt[1])) + 10))
+                    inline_sheet.setGeometry(sx, sy, chart_w, sh_h)
+                    inline_sheet.raise_()
+            else:
+                inline_sheet.hide()
+
+        # 4. Reposition Diagram '<' / '>' left toggle handle & Diagram Text Pane.
+        handle = getattr(self, "_diagram_toggle_handle", None)
+        diag_pane = getattr(self, "_diagram_text_pane", None)
+        diag_visible = (
+            diag_pane is not None
+            and shiboken6.isValid(diag_pane)
+            and not diag_pane.isHidden()
+        )
+        if is_diagram and obj_r is not None:
+            ml_pt = self._page_to_viewport_xy(
+                obj_r.page_index, obj_r.x, obj_r.y + obj_r.height / 2.0
+            )
+            tl_pt = self._page_to_viewport_xy(obj_r.page_index, obj_r.x, obj_r.y)
+            if handle is not None and shiboken6.isValid(handle) and ml_pt is not None:
+                hx = max(4, min(vp_w - handle.width() - 4, int(ml_pt[0]) - handle.width() - 4))
+                hy = max(6, min(vp_h - handle.height() - 6, int(ml_pt[1]) - handle.height() // 2))
+                handle.move(hx, hy)
+                handle.set_expanded(diag_visible)
+                handle.show()
+                handle.raise_()
+            if diag_visible and diag_pane is not None and tl_pt is not None:
+                dh = max(235, min(360, vp_h - 32))
+                avail_left = int(tl_pt[0]) - 24
+                dw = max(168, min(228, avail_left - 6)) if avail_left >= 174 else 185
+                dx = max(6, min(vp_w - dw - 6, int(tl_pt[0]) - dw - 22))
+                dy = max(6, min(vp_h - dh - 6, int(tl_pt[1])))
+                diag_pane.setGeometry(dx, dy, dw, dh)
+                diag_pane.raise_()
+                if handle is not None and shiboken6.isValid(handle):
+                    handle.raise_()
+        else:
+            if handle is not None and shiboken6.isValid(handle):
+                handle.hide()
+            if diag_pane is not None and shiboken6.isValid(diag_pane):
+                diag_pane.hide()
 
     def _sync_object_overlays(self) -> None:
-        """Show/hide floating Chart buttons and Diagram Text Pane for the selected object."""
+        """Show/hide floating Chart buttons, Diagram handle/Text Pane, and Inspector."""
         from solidwriting.ui.chart_overlay import (
             ChartElementsPopover,
             ChartFiltersPopover,
@@ -18290,14 +18603,24 @@ The print pipeline IS the PDF export - a real
             ChartLayoutPopover,
             ChartStyleColorPopover,
         )
+        from solidwriting.ui.diagram_overlay import DiagramToggleHandle
 
         bid = self._selected_object
         loc = locate_shape(self.runtime.doc, bid) if bid is not None else None
         is_chart = loc is not None and loc.block.chart is not None
         is_diagram = loc is not None and loc.block.diagram is not None
+        vp = self.view.viewport()
+
+        if not is_chart:
+            self._selected_chart_element = "chart_area"
+        if not is_diagram:
+            self._selected_diagram_node = None
 
         bar = getattr(self, "_chart_floating_toolbar", None)
         if is_chart and bid is not None:
+            flyout = getattr(self, "_layout_flyout", None)
+            if flyout is not None:
+                flyout.hide_all()
             if bar is None:
                 def _on_layout(anchor: Any) -> None:
                     cur_bid = self._selected_object
@@ -18370,14 +18693,14 @@ The print pipeline IS the PDF export - a real
                         spec,
                         self.theme_name,
                         on_apply=lambda sp: self.runtime.dispatch(update_chart_cmd(cur_bid, sp)),
-                        on_select_data=lambda: self.open_chart_data_editor(cur_bid),
+                        on_select_data=lambda: self.open_chart_inline_data_editor(cur_bid),
                         parent=self.window,
                     )
                     self._active_chart_pop = pop
                     pop.show_beside(anchor)
 
                 bar = ChartFloatingToolbar(
-                    self.window,
+                    vp,
                     on_layout=_on_layout,
                     on_elements=_on_elements,
                     on_styles=_on_styles,
@@ -18385,48 +18708,56 @@ The print pipeline IS the PDF export - a real
                 )
                 self._chart_floating_toolbar = bar
             bar.apply_theme(self.theme_name)
-            x = max(12, self.window.width() - bar.width() - 28)
-            y = min(max(130, self.window.height() // 4), max(130, self.window.height() - 180))
-            bar.move(x, y)
-            bar.show()
-            bar.raise_()
         elif bar is not None:
             bar.hide()
 
-        diag_pane = getattr(self, "_diagram_text_pane", None)
-        if diag_pane is not None and not is_diagram:
-            diag_pane.hide()
+        handle = getattr(self, "_diagram_toggle_handle", None)
+        if is_diagram and bid is not None:
+            if handle is None:
+                handle = DiagramToggleHandle(
+                    vp,
+                    on_toggle=lambda: self.toggle_diagram_text_pane(self._selected_object),
+                )
+                self._diagram_toggle_handle = handle
+            handle.apply_theme(self.theme_name)
+        elif handle is not None:
+            handle.hide()
 
-        fmt_pane = getattr(self, "_format_object_pane", None)
-        if fmt_pane is not None and fmt_pane.isVisible():
-            if bid is None or loc is None:
-                fmt_pane.hide()
-            else:
-                self.open_format_object_pane(bid, "chart_area" if is_chart else "shape")
+        self._position_chart_and_diagram_overlays()
 
-    def open_format_object_pane(
-        self,
-        block_id: str | None = None,
-        section: str = "chart_area",
-    ) -> Any:
-        """Open the right-hand Format Object pane for the selected chart, diagram, or shape."""
+        insp = getattr(self, "_inspector_body", None)
+        if insp is not None and insp.is_open():
+            insp.rebuild()
+
+    def _prepare_inspector_object_format_widget(self) -> Any:
+        """Create or refresh FormatObjectPane for native embedding inside InspectorPane."""
         from solidwriting.editor.commands import update_chart_cmd
         from solidwriting.ui.format_object_pane import FormatObjectPane
 
-        bid = block_id or self._selected_object
+        bid = self._selected_object
         if not bid:
             return None
         loc = locate_shape(self.runtime.doc, bid)
-        if loc is None:
+        img_loc = locate_image(self.runtime.doc, bid) if loc is None else None
+        if loc is None and img_loc is None:
             return None
+        inspector = self._inspector_body
+        parent_w: QWidget = inspector.body if inspector is not None else self.window
         pane = getattr(self, "_format_object_pane", None)
-        if pane is None:
+        if pane is None or not shiboken6.isValid(pane):
             def _on_resize(target_id: str, w_px: float, h_px: float) -> None:
-                self.runtime.dispatch(
-                    set_shape_props(
-                        target_id, ShapePropsPatch(width_px=w_px, height_px=h_px)
+                if locate_image(self.runtime.doc, target_id) is not None:
+                    self.runtime.dispatch(
+                        set_image_props(
+                            target_id, ImagePropsPatch(width_px=w_px, height_px=h_px)
+                        )
                     )
-                )
+                else:
+                    self.runtime.dispatch(
+                        set_shape_props(
+                            target_id, ShapePropsPatch(width_px=w_px, height_px=h_px)
+                        )
+                    )
 
             def _on_alt(target_id: str, txt: str) -> None:
                 self._object_alt_texts[target_id] = txt
@@ -18434,6 +18765,8 @@ The print pipeline IS the PDF export - a real
             def _on_fill_stroke(
                 target_id: str, fill: str | None, stroke: str | None
             ) -> None:
+                if locate_shape(self.runtime.doc, target_id) is None:
+                    return
                 from solidwriting.model.document import (
                     ShapeFillNone,
                     ShapeFillSolid,
@@ -18456,15 +18789,40 @@ The print pipeline IS the PDF export - a real
                 )
 
             pane = FormatObjectPane(
-                self.window,
+                parent_w,
                 on_update_chart=lambda tid, sp: self.runtime.dispatch(update_chart_cmd(tid, sp)),
                 on_resize_object=_on_resize,
                 on_set_alt_text=_on_alt,
                 on_set_fill_stroke=_on_fill_stroke,
+                on_section_changed=self.select_chart_sub_element,
             )
+            pane.set_embedded_mode(True)
             self._format_object_pane = pane
-        spec = self._chart_spec_for_block(bid) if loc.block.chart is not None else None
         pane.apply_theme(self.theme_name)
+        if img_loc is not None:
+            img = img_loc.image
+            pane.load_object(
+                bid,
+                section="image",
+                chart_spec=None,
+                width_px=float(img.width_px or 240.0),
+                height_px=float(img.height_px or 180.0),
+                alt_text=self._object_alt_texts.get(bid, img.alt_text or ""),
+                fill_color=None,
+                stroke_color=None,
+            )
+            return pane
+        assert loc is not None
+        is_chart = loc.block.chart is not None
+        if is_chart:
+            section = getattr(self, "_selected_chart_element", "chart_area")
+        elif loc.block.diagram is not None:
+            section = "diagram"
+        elif loc.block.text is not None:
+            section = "textbox"
+        else:
+            section = "shape"
+        spec = self._chart_spec_for_block(bid) if is_chart else None
         pane.load_object(
             bid,
             section=section,  # type: ignore[arg-type]
@@ -18475,19 +18833,61 @@ The print pipeline IS the PDF export - a real
             fill_color=getattr(loc.block.fill, "color", None),
             stroke_color=getattr(loc.block.stroke, "color", None),
         )
-        w = max(290, min(330, self.window.width() // 3))
-        h = max(340, self.window.height() - 120)
-        pane.setGeometry(max(0, self.window.width() - w - 8), 96, w, h)
-        pane.show()
-        pane.raise_()
-        self._reposition_side_overlays()
         return pane
+
+    def open_format_object_pane(
+        self,
+        block_id: str | None = None,
+        section: str = "chart_area",
+    ) -> Any:
+        """Open the right-hand Inspector focused on the Format Object section."""
+        bid = block_id or self._selected_object
+        if not bid:
+            return None
+        loc = locate_shape(self.runtime.doc, bid)
+        img_loc = locate_image(self.runtime.doc, bid) if loc is None else None
+        if loc is None and img_loc is None:
+            return None
+        if loc is not None and loc.block.chart is not None:
+            self._selected_chart_element = section
+        self.set_inspector_open(True)
+        inspector = self.ensure_inspector()
+        pane = self._prepare_inspector_object_format_widget()
+        if inspector is not None and pane is not None:
+            inspector.set_object_format_widget(pane)
+            inspector.rebuild()
+        self._position_chart_and_diagram_overlays()
+        return pane
+
+    def open_chart_inline_data_editor(self, block_id: str | None = None) -> Any:
+        """Open the compact floating mini-spreadsheet right beneath the selected chart."""
+        from solidwriting.editor.commands import update_chart_cmd
+        from solidwriting.ui.chart_overlay import ChartInlineDataOverlay
+
+        bid = block_id or self._selected_object
+        if not bid:
+            return None
+        spec = self._chart_spec_for_block(bid)
+        if spec is None:
+            return None
+        sheet = getattr(self, "_chart_inline_data", None)
+        if sheet is None or not shiboken6.isValid(sheet):
+            sheet = ChartInlineDataOverlay(
+                self.view.viewport(),
+                on_update_chart=lambda tid, sp: self.runtime.dispatch(update_chart_cmd(tid, sp)),
+                on_open_in_solidsheets=self.open_chart_in_solidsheets,
+            )
+            self._chart_inline_data = sheet
+        sheet.apply_theme(self.theme_name)
+        sheet.load_chart(bid, spec)
+        sheet.show()
+        self._position_chart_and_diagram_overlays()
+        return sheet
 
     def toggle_diagram_text_pane(self, block_id: str | None = None) -> Any:
         """Toggle the floating live Diagram Text Pane ('Type your text here')."""
-        from unified_libs.ooxml.diagram import parse_diagram_data_xml
-
         from solidwriting.editor.commands import default_diagram_spec, update_diagram_cmd
+        from solidwriting.formats.docx._parser.charts import diagram_spec_for_block
         from solidwriting.ui.diagram_overlay import DiagramTextPaneOverlay
 
         bid = block_id or self._selected_object
@@ -18497,27 +18897,25 @@ The print pipeline IS the PDF export - a real
         if loc is None or loc.block.diagram is None:
             return None
         pane = getattr(self, "_diagram_text_pane", None)
-        if pane is None:
+        if pane is None or not shiboken6.isValid(pane):
             pane = DiagramTextPaneOverlay(
-                self.window,
+                self.view.viewport(),
                 on_update_diagram=lambda tid, sp: self.runtime.dispatch(
                     update_diagram_cmd(tid, sp)
                 ),
+                on_select_node=self.select_diagram_node,
             )
             self._diagram_text_pane = pane
         if pane.isVisible() and getattr(pane, "_block_id", None) == bid:
             pane.hide()
+            self._position_chart_and_diagram_overlays()
             return pane
-        spec = (
-            parse_diagram_data_xml(loc.block.diagram.data_xml)
-            if loc.block.diagram.data_xml
-            else None
-        ) or default_diagram_spec("process")
+        spec = diagram_spec_for_block(loc.block) or default_diagram_spec("process")
         pane.apply_theme(self.theme_name)
         pane.load_diagram(bid, spec)
-        pane.setGeometry(14, 136, 250, max(280, min(420, self.window.height() - 200)))
         pane.show()
-        pane.raise_()
+        self._selected_diagram_node = 0
+        self._position_chart_and_diagram_overlays()
         return pane
 
     def open_chart_data_editor(self, block_id: str | None = None) -> None:
@@ -18541,7 +18939,9 @@ The print pipeline IS the PDF export - a real
     def open_chart_in_solidsheets(self, block_id: str | None = None) -> None:
         from unified_libs.ooxml.chart_writer import build_embedded_chart_xlsx
 
-        from solidwriting.integrations.meshranium.client import send_edit_embedded_chart
+        from solidwriting.integrations.meshranium.client import (
+            send_edit_embedded_chart_or_launch,
+        )
 
         bid = block_id or self._selected_object
         if not bid:
@@ -18556,18 +18956,16 @@ The print pipeline IS the PDF export - a real
                 xlsx = build_embedded_chart_xlsx(spec)
         if not xlsx:
             return
-        try:
-            resp = send_edit_embedded_chart(
-                block_id=bid,
-                xlsx_bytes=xlsx,
-                title=loc.block.alt_text or "Chart Data",
-            )
-            if resp.status == "ok":
-                self.flash_status("Opened chart data in SolidSheets.")
-                return
-        except OSError:
-            pass
-        self.open_chart_data_editor(bid)
+        resp = send_edit_embedded_chart_or_launch(
+            block_id=bid,
+            xlsx_bytes=xlsx,
+            title=loc.block.alt_text or "Chart Data",
+        )
+        if resp is not None and resp.status == "ok":
+            self.flash_status("Opened chart data in SolidSheets.")
+            return
+        self.flash_status("SolidSheets unavailable; opening inline Chart Data sheet.")
+        self.open_chart_inline_data_editor(bid)
 
     def toggle_chart_data_labels(self, block_id: str | None = None) -> None:
         from solidwriting.editor.commands import update_chart_cmd
@@ -18582,9 +18980,8 @@ The print pipeline IS the PDF export - a real
             )
 
     def open_diagram_editor(self, block_id: str | None = None) -> None:
-        from unified_libs.ooxml.diagram import parse_diagram_data_xml
-
         from solidwriting.editor.commands import default_diagram_spec, update_diagram_cmd
+        from solidwriting.formats.docx._parser.charts import diagram_spec_for_block
         from solidwriting.ui.chart_data_dialog import DiagramEditorDialog
 
         bid = block_id or self._selected_object
@@ -18593,19 +18990,16 @@ The print pipeline IS the PDF export - a real
         loc = locate_shape(self.runtime.doc, bid)
         if loc is None or loc.block.diagram is None:
             return
-        spec = (
-            parse_diagram_data_xml(loc.block.diagram.data_xml)
-            if loc.block.diagram.data_xml
-            else None
-        ) or default_diagram_spec("process")
+        spec = diagram_spec_for_block(loc.block) or default_diagram_spec("process")
         dlg = DiagramEditorDialog(spec, self.window)
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self.runtime.dispatch(update_diagram_cmd(bid, dlg.result_spec()))
 
     def add_diagram_shape(self, block_id: str | None = None) -> None:
-        from unified_libs.ooxml.diagram import DiagramNode, parse_diagram_data_xml
+        from unified_libs.ooxml.diagrams import DiagramNode
 
         from solidwriting.editor.commands import default_diagram_spec, update_diagram_cmd
+        from solidwriting.formats.docx._parser.charts import diagram_spec_for_block
 
         bid = block_id or self._selected_object
         if not bid:
@@ -18613,11 +19007,7 @@ The print pipeline IS the PDF export - a real
         loc = locate_shape(self.runtime.doc, bid)
         if loc is None or loc.block.diagram is None:
             return
-        spec = (
-            parse_diagram_data_xml(loc.block.diagram.data_xml)
-            if loc.block.diagram.data_xml
-            else None
-        ) or default_diagram_spec("process")
+        spec = diagram_spec_for_block(loc.block) or default_diagram_spec("process")
         nxt = len(spec.nodes) + 1
         self.runtime.dispatch(
             update_diagram_cmd(
@@ -18627,9 +19017,10 @@ The print pipeline IS the PDF export - a real
         )
 
     def reset_diagram_graphic(self, block_id: str | None = None) -> None:
-        from unified_libs.ooxml.diagram import DEFAULT_DIAGRAM_PALETTE, parse_diagram_data_xml
+        from unified_libs.ooxml.diagrams import DEFAULT_DIAGRAM_PALETTE
 
         from solidwriting.editor.commands import default_diagram_spec, update_diagram_cmd
+        from solidwriting.formats.docx._parser.charts import diagram_spec_for_block
 
         bid = block_id or self._selected_object
         if not bid:
@@ -18637,11 +19028,7 @@ The print pipeline IS the PDF export - a real
         loc = locate_shape(self.runtime.doc, bid)
         if loc is None or loc.block.diagram is None:
             return
-        spec = (
-            parse_diagram_data_xml(loc.block.diagram.data_xml)
-            if loc.block.diagram.data_xml
-            else None
-        ) or default_diagram_spec("process")
+        spec = diagram_spec_for_block(loc.block) or default_diagram_spec("process")
         self.runtime.dispatch(
             update_diagram_cmd(bid, replace(spec, palette=DEFAULT_DIAGRAM_PALETTE))
         )
@@ -19629,18 +20016,10 @@ The print pipeline IS the PDF export - a real
             toolbar.fit_narrow_tabs(width if (narrow or is_ultra_slim) else None)
             if mobile:
                 toolbar.set_mobile_body_scroll(True)
-                toolbar._bodies_scroll.setHorizontalScrollBarPolicy(
-                    Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-                )
-                toolbar._bodies_scroll.setVerticalScrollBarPolicy(
-                    Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-                )
             else:
                 toolbar.set_mobile_body_scroll(False)
                 toolbar._bodies_scroll.setHorizontalScrollBarPolicy(
-                    Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-                    if (narrow or state.touch_mode)
-                    else Qt.ScrollBarPolicy.ScrollBarAsNeeded
+                    Qt.ScrollBarPolicy.ScrollBarAsNeeded
                 )
                 toolbar._bodies_scroll.setVerticalScrollBarPolicy(
                     Qt.ScrollBarPolicy.ScrollBarAlwaysOff

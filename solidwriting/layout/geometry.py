@@ -853,7 +853,7 @@ def _tree_index(tree: LayoutTree) -> _TreeIndex:
                 for block_id, local in nc.by_block.items():
                     previous = prev_idx.by_block[block_id]
                     shifted = tuple(i + start for i in local)
-                    if previous[0] < start or previous[-1] >= end:
+                    if previous and (previous[0] < start or previous[-1] >= end):
                         first = bisect.bisect_left(previous, start)
                         last = bisect.bisect_left(previous, end, lo=first)
                         shifted = previous[:first] + shifted + previous[last:]

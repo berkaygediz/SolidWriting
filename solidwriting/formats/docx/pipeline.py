@@ -12,7 +12,7 @@ from typing import Any, Final, Literal
 from unified_libs.cfb.cfb import CfbError
 from unified_libs.msdoc.errors import DocError, EncryptedDocError
 from unified_libs.ooxml.chart_writer import ChartPayload
-from unified_libs.ooxml.diagram import DiagramPayload
+from unified_libs.ooxml.diagrams import DiagramPayload
 from unified_libs.ooxml_crypto import (
     EncryptedDocumentError,
     EncryptionIntegrityError,

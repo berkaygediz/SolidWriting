@@ -34,10 +34,9 @@ New Python files use the project license header:
 
 ## Commits
 
-Use one clear imperative sentence of about 72 characters, without emoji,
-emoji, or tag prefixes. A short body may explain the
-reason, the change, and the gate results. Push, tags, signing, and publishing
-are separate owner-approved actions.
+Use one clear imperative sentence of about 72 characters, without emoji or
+tag prefixes. A short body may explain the reason, the change, and the gate
+results. Push, tags, signing, and publishing are separate owner-approved actions.
 
 ## License
 

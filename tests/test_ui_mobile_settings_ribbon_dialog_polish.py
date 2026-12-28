@@ -70,6 +70,7 @@ def test_settings_theme_is_one_seven_palette_picker_and_migrates_legacy_key(
             "Classic 98",
             "Luna",
             "Aqua",
+            "System",
         ]
         # Legacy spelling/row id migrated to the canonical key and applied.
         assert preference_store().get_item("sw-theme") == "light"

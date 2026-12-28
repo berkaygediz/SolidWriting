@@ -26,10 +26,10 @@ if TYPE_CHECKING:  # noqa: E402 - after the bootstrap, annotation-only import
 
 
 def _preferred_theme_name(saved_theme: str | None, cli_theme: str | None) -> ThemeName:
-    """Resolve the startup palette: explicit CLI pick, saved palette, then light."""
+    """Resolve the startup palette: explicit CLI pick, saved palette, then OS system theme."""
     from solidwriting.ui.native_theme import resolve_theme_name
 
-    return resolve_theme_name(cli_theme or saved_theme or "light")
+    return resolve_theme_name(cli_theme or saved_theme or "system")
 
 
 def _load_document(path: Path) -> tuple[Document, dict[str, bytes]]:
@@ -148,8 +148,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--theme",
         default=None,
-        choices=THEME_NAMES,
-        help="editor theme (default: last saved theme or light)",
+        choices=(*THEME_NAMES, "system"),
+        help="editor theme (default: last saved theme or OS system theme)",
     )
     parser.add_argument(
         "--no-start",

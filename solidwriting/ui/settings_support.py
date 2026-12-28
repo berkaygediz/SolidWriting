@@ -4,11 +4,13 @@
 
 from __future__ import annotations
 
+import getpass
 import os
 from pathlib import Path
 from typing import Final
 
 __all__ = [
+    "DEFAULT_AUTHOR_FALLBACK",
     "DEFAULT_AUTHOR_NAME",
     "DEFAULT_PAGE_SIZE",
     "DEFAULT_PAGE_SIZE_OPTIONS",
@@ -20,6 +22,7 @@ __all__ = [
     "UI_SCALE_MIN",
     "UI_SCALE_PRESETS",
     "create_directory",
+    "detect_default_author_name",
     "ensure_templates_folder",
     "normalize_ui_scale",
     "open_directory",
@@ -31,8 +34,24 @@ __all__ = [
     "ui_scale_options",
 ]
 
-#: The editable default author name offered on fresh profiles.
-DEFAULT_AUTHOR_NAME: Final[str] = "Berkay Gediz"
+#: Neutral fallback used for document metadata/comments when no author name is available.
+DEFAULT_AUTHOR_FALLBACK: Final[str] = "Author"
+_IGNORED_OS_USERS: Final[frozenset[str]] = frozenset({"", "unknown", "root", "system"})
+
+
+def detect_default_author_name() -> str:
+    """Detect the current OS account name for fresh profiles, or ``""`` if unavailable."""
+    try:
+        raw = (getpass.getuser() or "").strip()
+    except Exception:
+        return ""
+    if raw.lower() in _IGNORED_OS_USERS:
+        return ""
+    return raw
+
+
+#: The editable default author name offered on fresh profiles (detected from the OS).
+DEFAULT_AUTHOR_NAME: Final[str] = detect_default_author_name()
 
 UI_SCALE_MIN: Final[int] = 50
 UI_SCALE_MAX: Final[int] = 200
@@ -81,9 +100,12 @@ TEMPLATES_FOLDER_KEY: Final[str] = "sw-templates-folder"
 
 
 def resolve_author_name(raw: str | None) -> str:
-    """Return ``raw`` trimmed, or the project default author when empty."""
+    """Return ``raw`` trimmed, else the detected OS user, else ``"Author"``."""
     cleaned = (raw or "").strip()
-    return cleaned if cleaned else DEFAULT_AUTHOR_NAME
+    if cleaned:
+        return cleaned
+    detected = detect_default_author_name()
+    return detected if detected else DEFAULT_AUTHOR_FALLBACK
 
 
 def normalize_ui_scale(raw: str | None) -> str:

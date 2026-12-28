@@ -255,6 +255,14 @@ class ContextToolbarManager:
             self._active.hide()
             self._active = None
 
+    def set_theme(self, theme: Any) -> None:
+        for toolbar in self._toolbars:
+            setter = getattr(toolbar, "set_theme", None)
+            if callable(setter):
+                setter(theme)
+        if self._active is not None:
+            self.schedule_refresh()
+
     def destroy(self) -> None:
         timer = self._timer
         if timer is not None:
@@ -897,12 +905,22 @@ def register_context_toolbars(app: EditorApp) -> ContextToolbarManager | None:
             get_theme=get_theme,
         )
     )
+    def _resolve_plain_shape() -> AnchorRect | None:
+        sel_id = app.selected_object_id()
+        if sel_id:
+            loc = locate_shape(app.runtime.doc, sel_id)
+            if loc is not None and (
+                loc.block.chart is not None or loc.block.diagram is not None
+            ):
+                return None
+        return resolve_shape(shape_deps)
+
     manager.register(
         create_overlay_action_toolbar(
             bar_id="shape",
             priority=31,
             aria_label="Shape",
-            resolve=partial(resolve_shape, shape_deps),
+            resolve=_resolve_plain_shape,
             items=(
                 OverlayActionItem(
                     "wrap_square", "Wrap square", lambda: _shape_wrap("square"), "wrapSquare"

@@ -1014,18 +1014,6 @@ class InsertTabMixin:
         )
         self.end_col(prev)
 
-        # Contextual tabs revealed by sync_toolbar.
-        self.tab("picture", "Picture Tools", contextual=lambda f: f.image_selected)
-        self.tab(
-            "shape",
-            "Shape Tools",
-            contextual=lambda f: (
-                f.shape_selected or f.multiple_shapes_selected or f.group_selected
-            ),
-        )
-        self._build_picture_tab()
-        self._build_shape_tab()
-
         self.group(panel, "Links")
         prev = self.begin_col()
 

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from unified_libs.ooxml.chart_writer import ChartPayload
+from unified_libs.ooxml.diagrams import DiagramPayload
 from unified_libs.ooxml.shapes import (
     PathClose,
     PathCubicBezierTo,
@@ -16,7 +17,6 @@ from unified_libs.ooxml.shapes import (
     ShapePath,
     ShapePathSegment,
 )
-from unified_libs.ooxml.diagram import DiagramPayload
 
 from solidwriting.model.missing import MISSING, MissingType
 from solidwriting.model.units import pt_to_px

@@ -89,8 +89,8 @@ EXPECTED_TALLY: dict[str, dict[str, int]] = {
     "table-design": {"enabled": 9, "dispatched": 6, "disabled": 0},
     "table": {"enabled": 21, "dispatched": 13, "disabled": 0},
     "equation": {"enabled": 5, "dispatched": 0, "disabled": 0},
-    "chart-design": {"enabled": 10, "dispatched": 0, "disabled": 0},
-    "diagram-design": {"enabled": 7, "dispatched": 0, "disabled": 0},
+    "chart-design": {"enabled": 11, "dispatched": 0, "disabled": 0},
+    "diagram-design": {"enabled": 9, "dispatched": 0, "disabled": 0},
     "view": {"enabled": 19, "dispatched": 0, "disabled": 0},
     "help": {"enabled": 5, "dispatched": 0, "disabled": 0},
 }
@@ -206,7 +206,7 @@ def test_a_full_sweep_of_every_enabled_ribbon_button_raises_nothing(
     # column-break button (see EXPECTED_TALLY above). 88 -> 89 enabled, 16 -> 18 disabled,
     # dispatched unchanged at 42 - the References tab takes the four Insert buttons across
     # (net +1 live) and gates Edit/Update field off until the caret sits on a field (see
-    assert result.enabled == 179 and result.disabled == 39
+    assert result.enabled == 182 and result.disabled == 39
     # 42 -> 41 - the TOC insert previews before it dispatches now (see EXPECTED_TALLY above),
     # so one blocked click not reaches Runtime.dispatch. 42 -> 44 - Edit the header and Edit
     # the footer both seed a band paragraph on the heading-less sweep fixture (see

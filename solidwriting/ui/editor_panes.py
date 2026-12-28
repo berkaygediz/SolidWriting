@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, Final, Literal
 
+import shiboken6
 from PySide6.QtCore import (
     QAbstractListModel,
     QModelIndex,
@@ -81,6 +82,7 @@ from solidwriting.model.document import (
     Paragraph,
     RowHeight,
     Run,
+    ShapeBlock,
     TableBlock,
     TableCell,
     TablePreferredWidth,
@@ -1594,9 +1596,18 @@ class NavigatorPane(QWidget):
         # reveals hidden bookmarks whose names start with "_".
         self._bm_by_location = False
         self._bm_hidden = False
+        self._bm_filter_text = ""
         self._bm_render_key: tuple[object, ...] | None = None
         self._bm_names_key: tuple[object, ...] | None = None
         self._bm_names: list[str] = []
+        self.bm_filter_input = QLineEdit(marks)
+        self.bm_filter_input.setObjectName("sw-bm-filter-input")
+        self.bm_filter_input.setPlaceholderText(tl("Filter bookmarks\u2026"))
+        self.bm_filter_input.setAccessibleName(tl("Filter bookmarks"))
+        self.bm_filter_input.setClearButtonEnabled(True)
+        self.bm_filter_input.setMinimumHeight(30)
+        self.bm_filter_input.textChanged.connect(self._on_bm_filter_changed)
+        marks_layout.addWidget(self.bm_filter_input)
         bm_opts = QWidget(marks)
         bm_opts_layout = QVBoxLayout(bm_opts)
         bm_opts_layout.setContentsMargins(0, 0, 0, 0)
@@ -1672,6 +1683,7 @@ class NavigatorPane(QWidget):
             "padding: 4px 8px; font-size: 12px; }"
             f"QLineEdit:focus {{ border-color: {t.focus_ring}; }}"
         )
+        self.bm_filter_input.setStyleSheet(self.filter_input.styleSheet())
         self.add_bookmark_btn.setStyleSheet(
             f"QToolButton {{ background: {t.accent_fill}; color: {t.accent_ink}; "
             f"border: 1px solid {t.accent_fill}; border-radius: {RADIUS_SM}px; "
@@ -2485,14 +2497,10 @@ class NavigatorPane(QWidget):
             )
             self._bm_names_key = names_key
         names = self._bm_names
-        # Selection changes re-run this seam on every press/move/key
-        # (set_selection -> _seam_notify_change), yet the Marks list depends
-        # only on the document's bookmark set, the two toggles and the theme.
-        # Rebuilding thousands of rows + their icons on each keystroke cost
-        # seconds on a large document (measured: ~17s per press on the 2739-
-        # bookmark schema sample), so a matching key skips the widget churn.
-        # A failure mid-rebuild leaves the old key unset and retries next time.
-        render_key: tuple[object, ...] = (names_key, self._app.theme_name)
+        bm_query = self._bm_filter_text.strip().casefold()
+        if bm_query:
+            names = [n for n in names if bm_query in n.casefold()]
+        render_key: tuple[object, ...] = (names_key, bm_query, self._app.theme_name)
         if self._bm_render_key == render_key:
             return
         layout = self.marks_layout
@@ -2507,12 +2515,18 @@ class NavigatorPane(QWidget):
         self.marks_scroll.show()
         _clear(layout)
         if not names:
-            empty = _empty_label(
-                "No bookmarks. Select text (or place the caret) and press + to add one."
-                if self._bm_hidden
-                else 'No bookmarks to show. Enable "Hidden bookmarks" to include hidden entries.',
-                self.marks_host,
-            )
+            has_any_bookmarks = bool(doc.bookmarks)
+            if bm_query:
+                msg = tl("No matching bookmarks.")
+            elif not has_any_bookmarks or self._bm_hidden:
+                msg = tl(
+                    "No bookmarks. Select text (or place the caret) and press + to add one."
+                )
+            else:
+                msg = tl(
+                    'No visible bookmarks. Enable "Hidden bookmarks" to include hidden entries.'
+                )
+            empty = _empty_label(msg, self.marks_host)
             layout.addWidget(empty)
             self._bm_render_key = render_key
             return
@@ -2526,22 +2540,54 @@ class NavigatorPane(QWidget):
         )
         go_qss = (
             f"QPushButton {{ background: transparent; color: {t.ink_primary}; "
-            "border: none; text-align: left; padding: 5px 4px; font-size: 12px; }"
+            "border: none; text-align: left; padding: 4px 4px; font-size: 12px; }"
         )
+        badge_qss = (
+            f"QLabel {{ background: {t.surface_subtle}; color: {t.ink_muted}; "
+            f"border: 1px solid {t.border_subtle}; border-radius: 3px; "
+            "padding: 1px 5px; font-size: 10px; font-weight: 600; }"
+        )
+        bookmarks_map = doc.bookmarks or {}
         for name in names:
+            mark = bookmarks_map.get(name)
+            page_no: int | None = None
+            snippet = ""
+            if mark is not None:
+                p_idx = self._app.block_page(mark.start.block_id)
+                if p_idx is not None:
+                    page_no = p_idx
+                blk = get_block_by_id(doc, mark.start.block_id)
+                if isinstance(blk, Paragraph):
+                    raw_txt = "".join(r.text for r in blk.runs).strip()
+                    if raw_txt:
+                        snippet = raw_txt[:42] + ("\u2026" if len(raw_txt) > 42 else "")
             row = QFrame(self.marks_host)
             row.setObjectName("sw-nav-bm-row")
             row.setStyleSheet(row_qss)
+            row.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            row.customContextMenuRequested.connect(
+                lambda pos, key=name, widget=row: self._open_bookmark_context_menu(
+                    widget.mapToGlobal(pos), key
+                )
+            )
             row_layout = QHBoxLayout(row)
             row_layout.setContentsMargins(6, 2, 4, 2)
-            row_layout.setSpacing(3)
+            row_layout.setSpacing(4)
             go = QPushButton(name, row)
             go.setCursor(Qt.CursorShape.PointingHandCursor)
-            go.setToolTip(f'Go to "{name}"')
+            tip = f'Go to "{name}"'
+            if snippet:
+                tip = f'{tip} — {snippet}'
+            go.setToolTip(tip)
             go.setStyleSheet(go_qss)
             set_control_icon(go, ICONS["bookmark"], 13, ink=t.accent_text)
             go.clicked.connect(lambda _=False, key=name: self._reveal_bookmark(key))
             row_layout.addWidget(go, 1)
+            if page_no is not None:
+                pg = QLabel(f"p. {page_no}", row)
+                pg.setObjectName("sw-nav-bm-page")
+                pg.setStyleSheet(badge_qss)
+                row_layout.addWidget(pg, 0)
             row_layout.addWidget(
                 self._mark_button(
                     row,
@@ -2713,6 +2759,28 @@ class NavigatorPane(QWidget):
     def _on_bm_hidden_toggled(self, checked: bool) -> None:
         self._bm_hidden = checked
         self.refresh_bookmarks()
+
+    def _on_bm_filter_changed(self, text: str) -> None:
+        self._bm_filter_text = text
+        self.refresh_bookmarks()
+
+    def _open_bookmark_context_menu(self, global_pos: QPoint, name: str) -> None:
+        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtWidgets import QMenu
+
+        menu = QMenu(self)
+        menu.addAction(tl("Go to"), lambda: self._reveal_bookmark(name))
+        menu.addAction(tl("Rename\u2026"), lambda: self._rename_bookmark(name))
+
+        def _copy_link() -> None:
+            cb = QGuiApplication.clipboard()
+            if cb is not None:
+                cb.setText(f"#{name}")
+
+        menu.addAction(tl("Copy bookmark link"), _copy_link)
+        menu.addSeparator()
+        menu.addAction(tl("Delete"), lambda: self._delete_bookmark(name))
+        menu.exec(global_pos)
 
 
 class _PanesOrganizeHost:
@@ -3289,6 +3357,7 @@ class InspectorPane(QWidget):
         )
         self._tightest = "Page"
         self._sections: dict[str, QWidget] = {}
+        self._object_format_host: QWidget | None = None
         self._last_rebuild_sig: Any = None
 
         root = QVBoxLayout(self)
@@ -3331,6 +3400,30 @@ class InspectorPane(QWidget):
     def is_open(self) -> bool:
         return self._open
 
+    def set_object_format_widget(self, widget: QWidget | None) -> None:
+        """Embed or clear a Chart/Diagram/Shape format widget inside the Inspector pane."""
+        if self._object_format_host is not None and self._object_format_host is not widget:
+            if shiboken6.isValid(self._object_format_host):
+                self.body_layout.removeWidget(self._object_format_host)
+                self._object_format_host.hide()
+            self._object_format_host = None
+        if widget is not None:
+            if hasattr(widget, "set_embedded_mode"):
+                widget.set_embedded_mode(True)
+            if widget.parent() is not self.body:
+                widget.setParent(self.body)
+            self._object_format_host = widget
+            if self.body_layout.indexOf(widget) < 0:
+                self.body_layout.addWidget(widget, 1)
+            widget.show()
+            if hasattr(widget, "current_section_title"):
+                self.title.setText(widget.current_section_title())
+
+    def apply_theme(self, theme: ThemeName) -> None:
+        host = self._object_format_host
+        if host is not None and shiboken6.isValid(host) and hasattr(host, "apply_theme"):
+            host.apply_theme(theme)
+
     def refresh_inspector(self) -> None:
         if not self._open:
             return
@@ -3364,26 +3457,39 @@ class InspectorPane(QWidget):
             scope,
             fmt,
             sel_key,
+            app.selected_object_id(),
+            getattr(app, "_selected_chart_element", None),
             id(app.runtime.doc),
             page_key,
             app.theme_name,
             tuple(sorted(self._overrides.items())),
         )
-        if sig == self._last_rebuild_sig and self._sections:
+        has_content = bool(self._sections or self._object_format_host is not None)
+        if sig == self._last_rebuild_sig and has_content:
             return
         self._last_rebuild_sig = sig
         self._tightest = tightest_section(scope, fmt)
-        self.title.setText(
-            ( "Shape" if fmt.shape_selected else "Image" )
-            if scope == "object"
-            else "Inspector"
-        )
+        obj_label = self._selected_object_label(fmt)
+        self.title.setText(obj_label if scope == "object" else "Inspector")
+        # Detach any embedded FormatObjectPane BEFORE _clear() so deleteLater() never destroys it.
+        preserved_host = self._object_format_host
+        if preserved_host is not None and shiboken6.isValid(preserved_host):
+            self.body_layout.removeWidget(preserved_host)
+            preserved_host.hide()
+        else:
+            self._object_format_host = None
         _clear(self.body_layout)
         self._sections.clear()
         self.body_layout.setContentsMargins(8, 6, 8, 8)
         self.body_layout.setSpacing(6)
         self._build_breadcrumb(scope, fmt, selection)
         if scope == "object":
+            builder = getattr(app, "_prepare_inspector_object_format_widget", None)
+            obj_widget = builder() if callable(builder) else None
+            if obj_widget is not None:
+                self.set_object_format_widget(obj_widget)
+                _theme_pane_controls(self, self._app.theme_name)
+                return
             self._empty(
                 "Use the object's floating toolbar or right-click menu to work "
                 "with this selection."
@@ -3419,7 +3525,7 @@ class InspectorPane(QWidget):
         )
         crumbs: list[tuple[str, Callable[[], None] | None]] = []
         if scope == "object":
-            crumbs.append((("Shape" if fmt.shape_selected else "Image"), None))
+            crumbs.append((self._selected_object_label(fmt), None))
         else:
             crumbs.append(("Page", lambda: self._app.set_selection(None)))
             if scope == "table" and focus is not None:
@@ -3473,6 +3579,25 @@ class InspectorPane(QWidget):
             row_layout.addWidget(button)
         row_layout.addStretch(1)
         self.body_layout.addWidget(row)
+
+    def _selected_object_label(self, fmt: CurrentFormat) -> str:
+        """Return the specific display label for the currently selected page object."""
+        if getattr(fmt, "in_chart", False):
+            return tl("Chart")
+        if getattr(fmt, "in_diagram", False):
+            return tl("Diagram")
+        bid = self._app.selected_object_id()
+        if bid:
+            blk = get_block_by_id(self._app.runtime.doc, bid)
+            if isinstance(blk, ShapeBlock):
+                if blk.chart is not None:
+                    return tl("Chart")
+                if blk.diagram is not None:
+                    return tl("Diagram")
+                if blk.text is not None:
+                    return tl("Text Box")
+                return tl("Shape")
+        return tl("Shape") if fmt.shape_selected else tl("Image")
 
     def _crumb(self, action: Callable[[], None]) -> None:
         action()
@@ -3921,7 +4046,7 @@ class InspectorPane(QWidget):
             return "Custom"
 
         margin_options: list[tuple[str, str]] = [
-            (key, "Classic Default" if key == "Classic" else key)
+            (key, key)
             for key in PL_MARGINS
         ] + [("Custom", "Custom")]
         self._row(

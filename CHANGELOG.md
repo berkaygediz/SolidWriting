@@ -11,7 +11,7 @@ All notable changes to SolidWriting are documented here. The format follows
 - Bundled 42 permissive open-licensed font clones (15 license files) with
   HarfBuzz GPOS/GSUB shaping and deterministic cross-platform metric resolution
   across desktop, Android, and Web builds.
-- Vector layout rendering for DrawingML charts, Diagram diagram drawings, and
+- Vector layout rendering for DrawingML charts, DrawingML diagrams, and
   WMF/EMF metafiles (`metafile_shapes`) shared identically across the editor
   canvas and PDF export.
 - Multi-metric PDF rendering parity analysis utilities (`tools/render_parity_metrics.py`)

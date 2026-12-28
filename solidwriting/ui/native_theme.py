@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
 from PySide6.QtCore import QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QPalette, QWheelEvent
+from PySide6.QtGui import QColor, QGuiApplication, QMouseEvent, QPalette, QWheelEvent
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractScrollArea,
@@ -47,6 +47,7 @@ __all__ = [
     "clear_rest_face",
     "colors_for",
     "contrast_ratio",
+    "detect_system_theme",
     "format_shortcut",
     "install_drag_scroll",
     "install_hover_deep",
@@ -111,9 +112,22 @@ def is_dark_theme(theme: str) -> bool:
     return theme in DARK_THEMES
 
 
+def detect_system_theme() -> ThemeName:
+    """Return ``"dark"`` when the OS colour scheme is dark, else ``"light"``."""
+    try:
+        hints = QGuiApplication.styleHints()
+        if hints is not None and hints.colorScheme() == Qt.ColorScheme.Dark:
+            return "dark"
+    except Exception:
+        pass
+    return "light"
+
+
 def resolve_theme_name(name: str) -> ThemeName:
-    """Resolve an arbitrary theme string to a valid :data:`ThemeName`."""
+    """Resolve an arbitrary theme string (including ``"system"``) to a :data:`ThemeName`."""
     raw = name.strip().lower() if name else ""
+    if raw in ("system", "auto", "system (auto)"):
+        return detect_system_theme()
     key = raw.replace("_", " ")
     if raw in THEME_NAMES:
         return cast(ThemeName, raw)

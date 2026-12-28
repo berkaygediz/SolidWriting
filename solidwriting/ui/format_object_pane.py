@@ -43,6 +43,9 @@ FormatSection = Literal[
     "axis",
     "series",
     "shape",
+    "image",
+    "diagram",
+    "textbox",
 ]
 
 _SECTION_TITLES: dict[FormatSection, str] = {
@@ -53,6 +56,9 @@ _SECTION_TITLES: dict[FormatSection, str] = {
     "axis": "Format Axis",
     "series": "Format Data Series",
     "shape": "Format Shape",
+    "image": "Format Picture",
+    "diagram": "Format Diagram",
+    "textbox": "Format Text Box",
 }
 
 _PX_PER_CM = 96.0 / 2.54
@@ -69,39 +75,45 @@ class FormatObjectPane(QFrame):
         on_resize_object: Callable[[str, float, float], None] | None = None,
         on_set_alt_text: Callable[[str, str], None] | None = None,
         on_set_fill_stroke: Callable[[str, str | None, str | None], None] | None = None,
+        on_section_changed: Callable[[FormatSection], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("sw-format-object-pane")
         self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setMinimumWidth(290)
+        self.setMinimumWidth(250)
         self._theme: ThemeName = "light"
         self._block_id: str | None = None
         self._chart_spec: ChartSpec | None = None
         self._section: FormatSection = "chart_area"
         self._syncing = False
+        self._embedded = False
         self._on_update_chart = on_update_chart
         self._on_resize_object = on_resize_object
         self._on_set_alt_text = on_set_alt_text
         self._on_set_fill_stroke = on_set_fill_stroke
+        self._on_section_changed = on_section_changed
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
+        self._root_layout = root
 
-        # Header row
-        hdr = QHBoxLayout()
-        self._heading = QLabel("Format Chart Area", self)
+        # Header row (hidden when natively embedded inside InspectorPane)
+        self._header_widget = QWidget(self)
+        hdr = QHBoxLayout(self._header_widget)
+        hdr.setContentsMargins(0, 0, 0, 0)
+        self._heading = QLabel("Format Chart Area", self._header_widget)
         hf = self._heading.font()
         hf.setBold(True)
         hf.setPixelSize(15)
         self._heading.setFont(hf)
         hdr.addWidget(self._heading, 1)
-        self._close_btn = QPushButton("x", self)
+        self._close_btn = QPushButton("x", self._header_widget)
         self._close_btn.setFixedSize(24, 24)
         self._close_btn.setAccessibleName("Close format pane")
         self._close_btn.clicked.connect(self.hide)
         hdr.addWidget(self._close_btn)
-        root.addLayout(hdr)
+        root.addWidget(self._header_widget)
 
         # Element selector dropdown (Chart Area / Plot Area / Legend / Title / Axis / Series)
         self._element_combo = QComboBox(self)
@@ -113,6 +125,9 @@ class FormatObjectPane(QFrame):
             ("axis", "Axis Options"),
             ("series", "Series Options"),
             ("shape", "Shape Options"),
+            ("image", "Picture Options"),
+            ("diagram", "Diagram Options"),
+            ("textbox", "Text Box Options"),
         ):
             self._element_combo.addItem(label, sec_key)
         self._element_combo.currentIndexChanged.connect(self._on_element_changed)
@@ -291,6 +306,23 @@ class FormatObjectPane(QFrame):
         for i, btn in enumerate(self._tab_buttons):
             btn.setChecked(i == idx)
 
+    def set_embedded_mode(self, embedded: bool) -> None:
+        """Toggle compact embedded presentation when hosted inside InspectorPane."""
+        self._embedded = bool(embedded)
+        self._header_widget.setVisible(not self._embedded)
+        self.setFrameShape(
+            QFrame.Shape.NoFrame if self._embedded else QFrame.Shape.StyledPanel
+        )
+        self._root_layout.setContentsMargins(
+            0 if self._embedded else 10,
+            4 if self._embedded else 10,
+            0 if self._embedded else 10,
+            4 if self._embedded else 10,
+        )
+
+    def current_section_title(self) -> str:
+        return _SECTION_TITLES.get(self._section, "Format Object")
+
     def _on_element_changed(self) -> None:
         sec = cast(FormatSection, self._element_combo.currentData() or "chart_area")
         self._section = sec
@@ -301,6 +333,8 @@ class FormatObjectPane(QFrame):
             self._select_tab(1)
         elif sec == "shape":
             self._select_tab(0)
+        if not self._syncing and self._on_section_changed is not None:
+            self._on_section_changed(sec)
 
     def apply_theme(self, theme: ThemeName | str) -> None:
         self._theme = resolve_theme_name(theme)
@@ -325,6 +359,8 @@ class FormatObjectPane(QFrame):
             self._chart_spec = chart_spec
             self._section = section
             self._heading.setText(_SECTION_TITLES.get(section, "Format Object"))
+            self._element_combo.setVisible(chart_spec is not None)
+            self._tab_buttons[3].setVisible(chart_spec is not None)
             sec_idx = self._element_combo.findData(section)
             if sec_idx >= 0:
                 self._element_combo.setCurrentIndex(sec_idx)
@@ -349,6 +385,8 @@ class FormatObjectPane(QFrame):
                     else True
                 )
                 self._select_tab(3 if section in ("legend", "title", "axis", "series") else 0)
+            elif section == "image":
+                self._select_tab(2)
             else:
                 self._select_tab(0)
         finally:
@@ -394,7 +432,11 @@ class FormatObjectPane(QFrame):
         if not pal:
             return
         updated_series = tuple(
-            replace(s, fill_color=pal[i % len(pal)])
+            replace(
+                s,
+                fill_color=pal[i % len(pal)],
+                stroke_color=pal[i % len(pal)],
+            )
             for i, s in enumerate(self._chart_spec.series)
         )
         updated = replace(self._chart_spec, series=updated_series)

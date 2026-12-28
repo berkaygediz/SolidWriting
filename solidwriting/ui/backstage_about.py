@@ -72,6 +72,7 @@ LICENSE_URL: Final[str] = "https://www.apache.org/licenses/LICENSE-2.0"
 
 THIRD_PARTY_LIBRARIES: Final[tuple[tuple[str, str, str], ...]] = (
     ("PySide6-Essentials (Qt)", "LGPL-3.0", "UI framework, canvas painting, PDF"),
+    ("unified-libs", "Apache-2.0", "Stdlib XML, OOXML, ODF, math, and text libs"),
     ("fontTools", "MIT", "OpenType metrics and glyph table parsing"),
     ("ReportLab", "BSD", "PDF layout and font embedding"),
     ("Pillow", "MIT-CMU", "Image support for PDF export"),
@@ -83,7 +84,7 @@ THIRD_PARTY_LIBRARIES: Final[tuple[tuple[str, str, str], ...]] = (
     ("Unicode Character Database", "Unicode-3.0", "Segmentation and bidi tables"),
     (
         "Bundled fonts (15 families)",
-        "OFL-1.1 / Bitstream Vera",
+        "OFL-1.1 / Bitstream Vera / GUST",
         "PDF export and UI fonts; see THIRD_PARTY_NOTICES.md",
     ),
     (

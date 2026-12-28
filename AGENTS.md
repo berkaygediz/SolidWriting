@@ -24,8 +24,8 @@ This file is the entry point for contributors.
    way to handle load-sensitive wall-clock tests.
 6. Adopting or replacing a third-party library requires a measurement report
    before approval.
-7. Commit messages are one clear imperative sentence without emoji,
-   emoji, or tag prefixes.
+7. Commit messages are one clear imperative sentence without emoji or tag
+   prefixes.
 8. Identifiers are snake_case, packages and modules are lowercase, and docstrings
    describe the code in plain English.
 

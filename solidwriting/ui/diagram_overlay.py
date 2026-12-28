@@ -15,22 +15,58 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
-from unified_libs.ooxml.diagram import DiagramSpec
+from unified_libs.ooxml.diagrams import DiagramSpec
 
 from solidwriting.ui.chart_data_dialog import (
     DIAGRAM_LAYOUTS,
     apply_dialog_theme,
-    outline_from_diagram_spec,
     diagram_spec_from_outline,
+    outline_from_diagram_spec,
 )
+from solidwriting.ui.i18n import tl
 from solidwriting.ui.native_theme import ThemeName, resolve_theme_name
 
-__all__ = ["DiagramTextPaneOverlay"]
+__all__ = ["DiagramTextPaneOverlay", "DiagramToggleHandle"]
 
 _LAYOUT_LABELS: dict[str, str] = dict(DIAGRAM_LAYOUTS)
+
+
+class DiagramToggleHandle(QToolButton):
+    """Small '<' / '>' chevron handle pinned to a selected diagram's left edge."""
+
+    def __init__(self, parent: QWidget, *, on_toggle: Callable[[], None]) -> None:
+        super().__init__(parent)
+        self.setObjectName("sw-diagram-toggle-handle")
+        self.setFixedSize(16, 28)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setToolTip(tl("Show / Hide Text Pane"))
+        self.setAccessibleName(tl("Show / Hide Text Pane"))
+        self._expanded = False
+        self.setText(">")
+        self.clicked.connect(on_toggle)
+        self.apply_theme("light")
+        self.hide()
+
+    def set_expanded(self, expanded: bool) -> None:
+        self._expanded = bool(expanded)
+        self.setText("<" if self._expanded else ">")
+
+    def apply_theme(self, theme: ThemeName | str) -> None:
+        from solidwriting.ui.ui_tokens import tokens_for
+
+        resolved = resolve_theme_name(theme)
+        tok = tokens_for(resolved)
+        self.setStyleSheet(
+            f"QToolButton {{ background-color: {tok.surface_card}; color: {tok.ink_primary};"
+            f"  border: 1px solid {tok.border_strong}; border-radius: 3px;"
+            "  font-weight: 700; padding: 0px; }"
+            f"QToolButton:hover {{ background-color: {tok.surface_hover};"
+            f"  border-color: {tok.accent_fill}; }}"
+        )
 
 
 class _OutlineListWidget(QListWidget):
@@ -79,17 +115,21 @@ class DiagramTextPaneOverlay(QFrame):
         parent: QWidget | None = None,
         *,
         on_update_diagram: Callable[[str, DiagramSpec], None] | None = None,
+        on_select_node: Callable[[int], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("sw-diagram-text-pane")
         self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setFixedWidth(250)
-        self.setMinimumHeight(260)
+        self.setMinimumWidth(165)
+        self.setMaximumWidth(240)
+        self.resize(210, 290)
+        self.setMinimumHeight(230)
         self._block_id: str | None = None
         self._spec: DiagramSpec | None = None
         self._items: list[tuple[int, str]] = []
         self._syncing = False
         self._on_update_diagram = on_update_diagram
+        self._on_select_node = on_select_node
         self._theme: ThemeName = "light"
 
         root = QVBoxLayout(self)
@@ -97,15 +137,17 @@ class DiagramTextPaneOverlay(QFrame):
         root.setSpacing(6)
 
         hdr = QHBoxLayout()
-        title = QLabel("Type your text here", self)
+        title = QLabel(tl("Type your text here"), self)
         tf = title.font()
         tf.setBold(True)
         title.setFont(tf)
         hdr.addWidget(title, 1)
-        close_btn = QPushButton("x", self)
+        close_btn = QToolButton(self)
+        close_btn.setText("\u00d7")
         close_btn.setFixedSize(22, 22)
         close_btn.setAccessibleName("Close diagram text pane")
         close_btn.clicked.connect(self.hide)
+        self._close_btn = close_btn
         hdr.addWidget(close_btn)
         root.addLayout(hdr)
 
@@ -116,6 +158,7 @@ class DiagramTextPaneOverlay(QFrame):
             on_add_after=self.add_shape_after,
         )
         self._list.itemChanged.connect(self._on_item_edited)
+        self._list.currentRowChanged.connect(self._on_row_selected)
         root.addWidget(self._list, 1)
 
         btn_row = QHBoxLayout()
@@ -131,6 +174,8 @@ class DiagramTextPaneOverlay(QFrame):
             b = QPushButton(lbl, self)
             b.setToolTip(tip)
             b.setFixedHeight(24)
+            b.setMinimumWidth(24)
+            b.setStyleSheet("padding: 0px 4px;")
             b.clicked.connect(cb)
             btn_row.addWidget(b)
         root.addLayout(btn_row)
@@ -144,6 +189,7 @@ class DiagramTextPaneOverlay(QFrame):
     def apply_theme(self, theme: ThemeName | str) -> None:
         self._theme = resolve_theme_name(theme)
         apply_dialog_theme(self, self._theme)
+        self._close_btn.setStyleSheet("padding: 0px; font-weight: 700;")
 
     def load_diagram(self, block_id: str, spec: DiagramSpec) -> None:
         """Load `spec` into the live outline pane."""
@@ -153,13 +199,31 @@ class DiagramTextPaneOverlay(QFrame):
         self._layout_footer.setText(_LAYOUT_LABELS.get(spec.layout, spec.layout.title()))
         self._rebuild_list(select_row=0)
 
+    def _placeholder_text(self) -> str:
+        translated = tl("[Text]")
+        return translated if translated else "[Text]"
+
+    def select_node(self, index: int) -> None:
+        if 0 <= index < self._list.count() and self._list.currentRow() != index:
+            self._syncing = True
+            try:
+                self._list.setCurrentRow(index)
+            finally:
+                self._syncing = False
+
+    def _on_row_selected(self, row: int) -> None:
+        if not self._syncing and row >= 0 and self._on_select_node is not None:
+            self._on_select_node(row)
+
     def _rebuild_list(self, *, select_row: int = 0) -> None:
         self._syncing = True
+        placeholder = self._placeholder_text()
         try:
             self._list.clear()
             for depth, text in self._items:
                 prefix = ("  " * depth) + "\u2022 "
-                item = QListWidgetItem(f"{prefix}{text}")
+                display = text if text.strip() else placeholder
+                item = QListWidgetItem(f"{prefix}{display}")
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
                 self._list.addItem(item)
             if self._items:
@@ -186,11 +250,13 @@ class DiagramTextPaneOverlay(QFrame):
         if not (0 <= row < len(self._items)):
             return
         depth, _old = self._items[row]
-        cleaned = item.text().lstrip(" \t\u2022").strip() or f"Item {row + 1}"
+        placeholder = self._placeholder_text()
+        raw_clean = item.text().lstrip(" \t\u2022").strip()
+        cleaned = "" if raw_clean in ("", placeholder, "[Text]", "[Metin]") else raw_clean
         self._items[row] = (depth, cleaned)
         self._syncing = True
         try:
-            item.setText(("  " * depth) + "\u2022 " + cleaned)
+            item.setText(("  " * depth) + "\u2022 " + (cleaned or placeholder))
         finally:
             self._syncing = False
         self._emit_live_update()

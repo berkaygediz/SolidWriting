@@ -8,15 +8,19 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Literal
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPaintEvent, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QPushButton,
     QScrollArea,
+    QTableWidget,
+    QTableWidgetItem,
     QTabWidget,
     QToolButton,
     QVBoxLayout,
@@ -24,15 +28,22 @@ from PySide6.QtWidgets import (
 )
 from unified_libs.ooxml.charts import ChartAxis, ChartSpec
 
-from solidwriting.ui.chart_data_dialog import CHART_PALETTES, apply_dialog_theme
+from solidwriting.ui.chart_data_dialog import (
+    CHART_PALETTES,
+    apply_dialog_theme,
+    chart_spec_from_table_grid,
+    table_grid_from_chart_spec,
+)
 from solidwriting.ui.native_theme import ThemeName, resolve_theme_name
 
 __all__ = [
     "ChartElementsPopover",
     "ChartFiltersPopover",
     "ChartFloatingToolbar",
+    "ChartInlineDataOverlay",
     "ChartLayoutPopover",
     "ChartStyleColorPopover",
+    "ObjectDetailOverlay",
 ]
 
 WrapAction = Literal["block", "square", "front", "behind"]
@@ -383,8 +394,65 @@ class ChartFiltersPopover(_OverlayPopover):
         self.close()
 
 
+def _chart_btn_icon(kind: str, ink_hex: str, accent_hex: str, bg_hex: str = "#ffffff") -> QIcon:
+    """Render a crisp 20x20 vector icon for the 4 floating chart buttons."""
+    pix = QPixmap(20, 20)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    ink = QColor(ink_hex)
+    accent = QColor(accent_hex)
+    if kind == "layout":
+        # Text-wrap arch + horizontal text lines
+        p.setPen(QPen(accent, 1.5))
+        for y in (4, 8, 12, 16):
+            p.drawLine(3, y, 17, y)
+        p.setBrush(QColor(bg_hex))
+        p.setPen(QPen(ink, 1.8))
+        p.drawArc(QRectF(6, 7, 8, 8), 0, 180 * 16)
+    elif kind == "elements":
+        # Crisp '+' sign
+        p.setPen(QPen(QColor("#16a34a"), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(10, 4, 10, 16)
+        p.drawLine(4, 10, 16, 10)
+    elif kind == "styles":
+        # Paintbrush icon
+        p.setPen(QPen(ink, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(15.5, 4.5), QPointF(9.0, 11.0))
+        path = QPainterPath()
+        path.moveTo(9.0, 11.0)
+        path.quadTo(6.0, 12.0, 4.5, 15.5)
+        path.quadTo(8.5, 15.0, 10.0, 12.0)
+        path.closeSubpath()
+        p.setBrush(accent)
+        p.setPen(QPen(accent, 1.1))
+        p.drawPath(path)
+    else:
+        # Funnel filter icon
+        path = QPainterPath()
+        path.moveTo(3.5, 4.5)
+        path.lineTo(16.5, 4.5)
+        path.lineTo(11.5, 10.5)
+        path.lineTo(11.5, 16.0)
+        path.lineTo(8.5, 14.5)
+        path.lineTo(8.5, 10.5)
+        path.closeSubpath()
+        p.setPen(
+            QPen(
+                ink,
+                1.5,
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+                Qt.PenJoinStyle.RoundJoin,
+            )
+        )
+        p.drawPath(path)
+    p.end()
+    return QIcon(pix)
+
+
 class ChartFloatingToolbar(QFrame):
-    """4 vertical floating buttons beside a selected chart: Layout, Elements +, Styles, Filters."""
+    """4 vertical icon buttons beside a selected chart: Layout, Elements +, Styles, Filters."""
 
     def __init__(
         self,
@@ -401,29 +469,314 @@ class ChartFloatingToolbar(QFrame):
         lay.setContentsMargins(2, 2, 2, 2)
         lay.setSpacing(4)
 
-        self.layout_btn = self._make_btn("Layout", "Layout Options", on_layout)
-        self.elements_btn = self._make_btn("+", "Chart Elements", on_elements)
-        self.styles_btn = self._make_btn("Style", "Chart Styles & Colors", on_styles)
-        self.filters_btn = self._make_btn("Filter", "Chart Filters", on_filters)
+        self.layout_btn = self._make_btn("Layout Options", on_layout)
+        self.elements_btn = self._make_btn("Chart Elements", on_elements)
+        self.styles_btn = self._make_btn("Chart Styles & Colors", on_styles)
+        self.filters_btn = self._make_btn("Chart Filters", on_filters)
         for btn in (self.layout_btn, self.elements_btn, self.styles_btn, self.filters_btn):
             lay.addWidget(btn)
+        self.apply_theme("light")
         self.adjustSize()
         self.hide()
 
     def _make_btn(
         self,
-        text: str,
         tooltip: str,
         cb: Callable[[QWidget], None],
     ) -> QToolButton:
         btn = QToolButton(self)
-        btn.setText(text)
+        btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        btn.setIconSize(QSize(18, 18))
         btn.setToolTip(tooltip)
         btn.setAccessibleName(tooltip)
-        btn.setFixedSize(34, 28)
+        btn.setFixedSize(28, 28)
         btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn.clicked.connect(lambda _c=False, b=btn: cb(b))
         return btn
 
     def apply_theme(self, theme: ThemeName | str) -> None:
-        apply_dialog_theme(self, theme)
+        from solidwriting.ui.ui_tokens import tokens_for
+
+        resolved = resolve_theme_name(theme)
+        tok = tokens_for(resolved)
+        self.setProperty("sw_theme", resolved)
+        self.setStyleSheet(
+            "QFrame#sw-chart-floating-toolbar { background: transparent; border: none; }"
+            f"QToolButton {{ background-color: {tok.surface_card}; color: {tok.ink_primary};"
+            f"  border: 1px solid {tok.border_strong}; border-radius: 3px; padding: 3px; }}"
+            f"QToolButton:hover {{ background-color: {tok.surface_hover};"
+            f"  border-color: {tok.accent_fill}; }}"
+            f"QToolButton:pressed {{ background-color: {tok.accent_subtle};"
+            f"  border-color: {tok.accent_fill}; }}"
+        )
+        self.layout_btn.setIcon(
+            _chart_btn_icon("layout", tok.ink_primary, tok.accent_fill, tok.surface_card)
+        )
+        self.elements_btn.setIcon(
+            _chart_btn_icon("elements", tok.ink_primary, tok.accent_fill, tok.surface_card)
+        )
+        self.styles_btn.setIcon(
+            _chart_btn_icon("styles", tok.ink_primary, tok.accent_fill, tok.surface_card)
+        )
+        self.filters_btn.setIcon(
+            _chart_btn_icon("filters", tok.ink_primary, tok.accent_fill, tok.surface_card)
+        )
+
+
+class ChartInlineDataOverlay(QFrame):
+    """Compact live mini-spreadsheet anchored beneath a selected chart."""
+
+    def __init__(
+        self,
+        parent: QWidget,
+        *,
+        on_update_chart: Callable[[str, ChartSpec], None],
+        on_open_in_solidsheets: Callable[[str], None] | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("sw-chart-inline-data")
+        self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setMinimumSize(380, 152)
+        self.resize(430, 162)
+        self._block_id: str | None = None
+        self._spec: ChartSpec | None = None
+        self._syncing = False
+        self._on_update_chart = on_update_chart
+        self._on_open_in_solidsheets = on_open_in_solidsheets
+        self._theme: ThemeName = "light"
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(6, 6, 6, 6)
+        root.setSpacing(5)
+
+        hdr = QHBoxLayout()
+        hdr.setSpacing(4)
+        self._title_lbl = QLabel("Chart Data", self)
+        tf = self._title_lbl.font()
+        tf.setBold(True)
+        self._title_lbl.setFont(tf)
+        hdr.addWidget(self._title_lbl, 1)
+
+        add_row_btn = QPushButton("+ Row", self)
+        add_row_btn.setFixedHeight(22)
+        add_row_btn.clicked.connect(self._add_row)
+        hdr.addWidget(add_row_btn)
+
+        add_col_btn = QPushButton("+ Series", self)
+        add_col_btn.setFixedHeight(22)
+        add_col_btn.clicked.connect(self._add_col)
+        hdr.addWidget(add_col_btn)
+
+        if on_open_in_solidsheets is not None:
+            ss_btn = QPushButton("SolidSheets", self)
+            ss_btn.setFixedHeight(22)
+            ss_btn.setToolTip("Edit chart data in SolidSheets")
+            ss_btn.clicked.connect(self._open_in_sheets)
+            hdr.addWidget(ss_btn)
+
+        close_btn = QToolButton(self)
+        close_btn.setText("\u00d7")
+        close_btn.setFixedSize(22, 22)
+        close_btn.setAccessibleName("Close inline chart data sheet")
+        close_btn.clicked.connect(self.hide)
+        self._close_btn = close_btn
+        hdr.addWidget(close_btn)
+        root.addLayout(hdr)
+
+        self._table = QTableWidget(self)
+        self._table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self._table.verticalHeader().setDefaultSectionSize(22)
+        self._table.itemChanged.connect(self._on_cell_changed)
+        root.addWidget(self._table, 1)
+
+        self.apply_theme("light")
+        self.hide()
+
+    def apply_theme(self, theme: ThemeName | str) -> None:
+        self._theme = apply_dialog_theme(self, theme)
+        self._close_btn.setStyleSheet("padding: 0px; font-weight: 700;")
+
+    def load_chart(self, block_id: str, spec: ChartSpec) -> None:
+        self._syncing = True
+        try:
+            self._block_id = block_id
+            self._spec = spec
+            headers, rows = table_grid_from_chart_spec(spec)
+            n_cols = max(2, len(headers))
+            n_rows = max(2, len(rows) + 1)
+            self._table.setColumnCount(n_cols)
+            self._table.setRowCount(n_rows)
+            self._table.setHorizontalHeaderLabels(
+                [chr(ord("A") + i) for i in range(n_cols)]
+            )
+            for ci, h in enumerate(headers):
+                self._table.setItem(0, ci, QTableWidgetItem("" if ci == 0 else h))
+            for ri, row in enumerate(rows):
+                for ci in range(n_cols):
+                    val = row[ci] if ci < len(row) else ""
+                    self._table.setItem(ri + 1, ci, QTableWidgetItem(val))
+        finally:
+            self._syncing = False
+
+    def _add_row(self) -> None:
+        self._syncing = True
+        try:
+            r = self._table.rowCount()
+            self._table.insertRow(r)
+            self._table.setItem(r, 0, QTableWidgetItem(f"Category {r}"))
+            for c in range(1, self._table.columnCount()):
+                self._table.setItem(r, c, QTableWidgetItem("1"))
+        finally:
+            self._syncing = False
+        self._emit_live_update()
+
+    def _add_col(self) -> None:
+        self._syncing = True
+        try:
+            c = self._table.columnCount()
+            self._table.insertColumn(c)
+            self._table.setHorizontalHeaderItem(
+                c, QTableWidgetItem(chr(ord("A") + min(25, c)))
+            )
+            self._table.setItem(0, c, QTableWidgetItem(f"Series {c}"))
+            for r in range(1, self._table.rowCount()):
+                self._table.setItem(r, c, QTableWidgetItem("1"))
+        finally:
+            self._syncing = False
+        self._emit_live_update()
+
+    def _open_in_sheets(self) -> None:
+        if self._block_id and self._on_open_in_solidsheets is not None:
+            self._on_open_in_solidsheets(self._block_id)
+
+    def _on_cell_changed(self, _item: QTableWidgetItem) -> None:
+        if not self._syncing:
+            self._emit_live_update()
+
+    def _emit_live_update(self) -> None:
+        if self._block_id is None or self._spec is None:
+            return
+        n_cols = self._table.columnCount()
+        n_rows = self._table.rowCount()
+        headers = ["Category"]
+        for c in range(1, n_cols):
+            it = self._table.item(0, c)
+            headers.append((it.text().strip() if it else "") or f"Series {c}")
+        rows: list[list[str]] = []
+        for r in range(1, n_rows):
+            row: list[str] = []
+            for c in range(n_cols):
+                it = self._table.item(r, c)
+                row.append(it.text().strip() if it else "")
+            rows.append(row)
+        has_grid = (
+            self._spec.val_axis.show_gridlines
+            if self._spec.val_axis is not None
+            else True
+        )
+        updated = chart_spec_from_table_grid(
+            self._spec,
+            title=self._spec.title or "",
+            kind=self._spec.kind,
+            legend_pos=self._spec.legend_pos,
+            show_data_labels=self._spec.show_data_labels,
+            show_gridlines=has_grid,
+            headers=headers,
+            rows=rows,
+            palette=None,
+        )
+        self._spec = updated
+        self._on_update_chart(self._block_id, updated)
+
+
+class ObjectDetailOverlay(QWidget):
+    """Viewport overlay painting edit-only diagram placeholders and sub-element frames.
+
+    Does not touch the canvas painting pipeline and never leaks placeholder text
+    into PDF or DOCX exports.
+    """
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setObjectName("sw-object-detail-overlay")
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self._placeholders: list[tuple[QRectF, str, str]] = []
+        self._sub_rect: QRectF | None = None
+        self._sub_dashed: bool = False
+        self._sub_rotate: bool = False
+        self._accent: str = "#1d4ed8"
+        self.hide()
+
+    def set_state(
+        self,
+        *,
+        placeholders: list[tuple[QRectF, str, str]] | None = None,
+        sub_rect: QRectF | None = None,
+        sub_dashed: bool = False,
+        sub_rotate: bool = False,
+        accent: str = "#1d4ed8",
+    ) -> None:
+        self._placeholders = list(placeholders or ())
+        self._sub_rect = sub_rect
+        self._sub_dashed = sub_dashed
+        self._sub_rotate = sub_rotate
+        self._accent = accent
+        if self._placeholders or self._sub_rect is not None:
+            pw = self.parentWidget()
+            if pw is not None:
+                self.setGeometry(pw.rect())
+            self.show()
+            self.raise_()
+            self.update()
+        else:
+            self.hide()
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 - Qt API
+        del event
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        for rect, label, ink_hex in self._placeholders:
+            if rect.width() < 18 or rect.height() < 12:
+                continue
+            font = QFont("Calibri")
+            px = max(10, min(22, int(rect.height() * 0.28)))
+            font.setPixelSize(px)
+            p.setFont(font)
+            p.setPen(QColor(ink_hex))
+            p.drawText(rect, Qt.AlignmentFlag.AlignCenter, label)
+
+        sub = self._sub_rect
+        if sub is not None and sub.width() > 4 and sub.height() > 4:
+            r = sub
+            pen = QPen(
+                QColor("#595959" if not self._sub_dashed else "#475569"),
+                1.2,
+                Qt.PenStyle.DashLine if self._sub_dashed else Qt.PenStyle.SolidLine,
+            )
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(r)
+
+            # 8 hollow white handles matching standard object sub-selection chrome.
+            handle_r = 3.5
+            pts = (
+                QPointF(r.left(), r.top()),
+                QPointF(r.center().x(), r.top()),
+                QPointF(r.right(), r.top()),
+                QPointF(r.right(), r.center().y()),
+                QPointF(r.right(), r.bottom()),
+                QPointF(r.center().x(), r.bottom()),
+                QPointF(r.left(), r.bottom()),
+                QPointF(r.left(), r.center().y()),
+            )
+            p.setPen(QPen(QColor("#4b5563"), 1.3))
+            p.setBrush(QColor("#ffffff"))
+            for pt in pts:
+                p.drawEllipse(pt, handle_r, handle_r)
+            if self._sub_rotate:
+                top_mid = QPointF(r.center().x(), r.top())
+                rot_pt = QPointF(r.center().x(), r.top() - 16.0)
+                p.drawLine(top_mid, rot_pt)
+                p.drawEllipse(rot_pt, 4.5, 4.5)
+        p.end()

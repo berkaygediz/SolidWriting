@@ -180,6 +180,7 @@ def test_the_wrap_and_layer_rows_appear_for_a_selected_image(build: Callable[...
         "Crop",
         "Bring to Front",
         "Send to Back",
+        "Format Picture\u2026",
     ]
 
     # The wiring: the full right-click menu leads with the clipboard rows, then
@@ -187,7 +188,13 @@ def test_the_wrap_and_layer_rows_appear_for_a_selected_image(build: Callable[...
     put_caret(editor)
     full = context_menu_entries(editor)
     assert labels(full)[:3] == ["Cut", "Copy", "Paste"]
-    assert labels(full)[3:7] == ["Wrap Text", "Crop", "Bring to Front", "Send to Back"]
+    assert labels(full)[3:8] == [
+        "Wrap Text",
+        "Crop",
+        "Bring to Front",
+        "Send to Back",
+        "Format Picture\u2026",
+    ]
 
 
 def test_the_wrap_and_layer_rows_appear_for_a_selected_shape(build: Callable[..., Any]) -> None:

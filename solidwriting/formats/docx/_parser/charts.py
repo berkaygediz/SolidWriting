@@ -11,11 +11,19 @@ from unified_libs.ooxml.chart_writer import (
     ChartPayload,
     build_embedded_chart_xlsx,
     emit_chart_xml,
+    parse_chartex_xml,
+    patch_chart_xml,
 )
 from unified_libs.ooxml.charts import (
     DEFAULT_CHART_PALETTE,
     ChartSpec,
     parse_chart_xml,
+)
+from unified_libs.ooxml.diagrams import (
+    DiagramPayload,
+    DiagramSpec,
+    emit_diagram_parts,
+    parse_diagram_data_xml,
 )
 from unified_libs.ooxml.shapes import (
     PathClose,
@@ -24,11 +32,7 @@ from unified_libs.ooxml.shapes import (
     PathMoveTo,
     ShapePath,
 )
-from unified_libs.ooxml.diagram import (
-    DiagramPayload,
-    DiagramSpec,
-    emit_diagram_parts,
-)
+from unified_libs.ooxml.theme import EMPTY_THEME, Theme
 
 from solidwriting.formats.docx._parser.shapes import (
     apply_drawing_ids,
@@ -87,9 +91,11 @@ __all__ = [
     "build_chart_shape",
     "build_live_chart_shape_block",
     "build_live_diagram_shape_block",
+    "chart_spec_for_payload",
     "chart_spec_to_shape_block",
     "parse_chart_drawing",
     "parse_diagram_drawing",
+    "diagram_spec_for_block",
 ]
 
 _EMU_PER_PT = 12700.0
@@ -623,6 +629,68 @@ def chart_spec_to_shape_block(
     )
 
 
+def chart_spec_for_payload(payload: ChartPayload | None) -> ChartSpec | None:
+    """Parse a :class:`ChartPayload` using its preserved document theme colours."""
+    if payload is None or not payload.chart_xml:
+        return None
+    theme = Theme(colors=dict(payload.theme_colors)) if payload.theme_colors else EMPTY_THEME
+    spec = parse_chart_xml(payload.chart_xml, theme=theme)
+    if spec is None:
+        spec = parse_chartex_xml(payload.chart_xml, theme=theme)
+    return spec
+
+
+def _chart_colors_changed(old_spec: ChartSpec | None, new_spec: ChartSpec) -> bool:
+    if old_spec is None:
+        return True
+    if (
+        old_spec.plot_fill != new_spec.plot_fill
+        or old_spec.plot_stroke != new_spec.plot_stroke
+        or old_spec.chart_fill != new_spec.chart_fill
+        or old_spec.chart_stroke != new_spec.chart_stroke
+    ):
+        return True
+    for old_s, new_s in zip(old_spec.series, new_spec.series, strict=False):
+        if (
+            (old_s.fill_color or "").lower() != (new_s.fill_color or "").lower()
+            or (old_s.stroke_color or "").lower() != (new_s.stroke_color or "").lower()
+            or old_s.point_colors != new_s.point_colors
+        ):
+            return True
+    return False
+
+
+def _extract_group_palette(block: ShapeBlock) -> tuple[str, ...]:
+    """Read the visible solid fill colours from an imported diagram's vector shapes."""
+    if block.group is None:
+        return ()
+    seen: list[str] = []
+    for child in block.group.children:
+        fill = child.shape.fill
+        if isinstance(fill, ShapeFillSolid) and fill.color:
+            col = fill.color.lower()
+            if col not in ("#ffffff", "#000000", "#f2f2f2", "#d9d9d9") and col not in seen:
+                seen.append(col)
+    return tuple(seen)
+
+
+def diagram_spec_for_block(block: ShapeBlock | None) -> DiagramSpec | None:
+    """Parse a diagram block's ``DiagramSpec`` while preserving its visible palette."""
+    if block is None or block.diagram is None or not block.diagram.data_xml:
+        return None
+    parsed = parse_diagram_data_xml(block.diagram.data_xml)
+    if parsed is None:
+        return None
+    live_palette = _extract_group_palette(block)
+    if live_palette:
+        return DiagramSpec(
+            layout=parsed.layout,
+            nodes=parsed.nodes,
+            palette=live_palette,
+        )
+    return parsed
+
+
 def build_live_chart_shape_block(
     spec: ChartSpec,
     width_px: float,
@@ -639,13 +707,26 @@ def build_live_chart_shape_block(
     """Build a live chart ``ShapeBlock`` carrying both vector layout and OOXML payload."""
     base = chart_spec_to_shape_block(spec, width_px, height_px, block_id)
     wb_bytes = xlsx_bytes if xlsx_bytes is not None else build_embedded_chart_xlsx(spec)
-    chart_xml = emit_chart_xml(spec, external_data_rid="rId1")
+    old_chart = existing.chart if existing is not None else None
+    if old_chart is not None and old_chart.chart_xml:
+        old_spec = chart_spec_for_payload(old_chart)
+        colors_changed = _chart_colors_changed(old_spec, spec)
+        chart_xml = patch_chart_xml(
+            old_chart.chart_xml,
+            spec,
+            external_data_rid="rId1",
+            preserve_style=True,
+            explicit_colors=colors_changed,
+        )
+    else:
+        chart_xml = emit_chart_xml(spec, external_data_rid="rId1")
     payload = ChartPayload(
         chart_xml=chart_xml,
         style_xml=style_xml,
         colors_xml=colors_xml,
         xlsx_bytes=wb_bytes,
-        chart_id=chart_id or (existing.chart.chart_id if existing and existing.chart else None),
+        chart_id=chart_id or (old_chart.chart_id if old_chart else None),
+        theme_colors=old_chart.theme_colors if old_chart else (),
     )
     return ShapeBlock(
         id=existing.id if existing is not None else base.id,
@@ -685,11 +766,24 @@ def build_live_diagram_shape_block(
     w_emu = int(round(w_px * emu_per_px))
     h_emu = int(round(h_px * emu_per_px))
     parts = emit_diagram_parts(spec, width_emu=w_emu, height_emu=h_emu)
+    old_sa = existing.diagram if existing is not None else None
+    same_palette = (
+        existing is not None
+        and _extract_group_palette(existing) == spec.palette
+    )
     payload = DiagramPayload(
         data_xml=parts["data"],
         layout_xml=parts["layout"],
-        quick_style_xml=parts["quickStyle"],
-        colors_xml=parts["colors"],
+        quick_style_xml=(
+            old_sa.quick_style_xml
+            if (same_palette and old_sa is not None and old_sa.quick_style_xml)
+            else parts["quickStyle"]
+        ),
+        colors_xml=(
+            old_sa.colors_xml
+            if (same_palette and old_sa is not None and old_sa.colors_xml)
+            else parts["colors"]
+        ),
         drawing_xml=parts["drawing"],
     )
     ctx = _new_ctx(WarningSink(), False, {}, False)

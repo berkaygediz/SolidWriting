@@ -8,12 +8,13 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from PySide6.QtWidgets import QDialog, QWidget
-from unified_libs.ooxml.diagram import (
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QToolButton, QWidget
+from unified_libs.ooxml.diagrams import (
     DiagramLayoutKind,
     DiagramNode,
     DiagramSpec,
-    parse_diagram_data_xml,
 )
 
 from solidwriting.editor.commands import (
@@ -36,6 +37,52 @@ from solidwriting.ui.ribbon_widgets import MenuItem
 __all__ = ["DiagramTabMixin"]
 
 
+def _diagram_layout_thumb(layout: DiagramLayoutKind) -> QIcon:
+    """Paint a 44x32 mini-diagram preview icon for the Diagram Layouts ribbon gallery."""
+    pix = QPixmap(44, 32)
+    pix.fill(QColor("#ffffff"))
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    p.setPen(QPen(QColor("#cbd5e1"), 1.0))
+    p.drawRect(0, 0, 43, 31)
+    fill = QColor("#156082")
+    accent = QColor("#2b7a9b")
+    p.setPen(QPen(QColor("#0f4c68"), 0.8))
+    if layout == "list":
+        for x, y in ((4, 5), (17, 5), (30, 5), (10, 17), (24, 17)):
+            p.fillRect(x, y, 10, 9, fill)
+    elif layout == "process":
+        for x in (4, 17, 30):
+            p.fillRect(x, 10, 10, 12, fill)
+        p.setPen(QPen(QColor("#64748b"), 1.5))
+        p.drawLine(14, 16, 17, 16)
+        p.drawLine(27, 16, 30, 16)
+    elif layout == "cycle":
+        p.setBrush(fill)
+        for cx, cy in ((22, 7), (32, 19), (12, 19)):
+            p.drawEllipse(cx - 5, cy - 4, 10, 8)
+    elif layout == "hierarchy":
+        p.fillRect(16, 4, 12, 7, fill)
+        p.fillRect(5, 19, 10, 7, accent)
+        p.fillRect(17, 19, 10, 7, accent)
+        p.fillRect(29, 19, 10, 7, accent)
+        p.setPen(QPen(QColor("#64748b"), 1.0))
+        p.drawLine(22, 11, 22, 19)
+        p.drawLine(10, 15, 34, 15)
+    elif layout == "pyramid":
+        p.fillRect(16, 5, 12, 6, accent)
+        p.fillRect(11, 13, 22, 6, fill)
+        p.fillRect(6, 21, 32, 6, QColor("#0f4c68"))
+    else:  # radial / matrix / venn
+        p.setBrush(fill)
+        p.drawEllipse(17, 11, 10, 10)
+        p.setBrush(accent)
+        for cx, cy in ((8, 8), (32, 8), (8, 22), (32, 22)):
+            p.drawEllipse(cx - 3, cy - 3, 6, 6)
+    p.end()
+    return QIcon(pix)
+
+
 class DiagramTabMixin:
     """Insert Diagram gallery and contextual Diagram Design ribbon tab."""
 
@@ -49,10 +96,11 @@ class DiagramTabMixin:
         return None
 
     def _diagram_spec_of(self: Any, blk: ShapeBlock) -> DiagramSpec:
-        if blk.diagram is not None and blk.diagram.data_xml:
-            parsed = parse_diagram_data_xml(blk.diagram.data_xml)
-            if parsed is not None:
-                return parsed
+        from solidwriting.formats.docx._parser.charts import diagram_spec_for_block
+
+        parsed = diagram_spec_for_block(blk)
+        if parsed is not None:
+            return parsed
         return default_diagram_spec("process")
 
     def _insert_diagram(self: Any, layout: DiagramLayoutKind) -> None:
@@ -126,6 +174,35 @@ class DiagramTabMixin:
         new_nodes = (*spec.nodes, DiagramNode(id=f"n{nxt}", text=f"Item {nxt}"))
         self._dispatch(update_diagram_cmd(blk.id, replace(spec, nodes=new_nodes)))
 
+    def _demote_diagram_item(self: Any) -> None:
+        """Demote the last top-level diagram node under its preceding sibling."""
+        blk = self._selected_diagram_block()
+        if blk is None:
+            return
+        spec = self._diagram_spec_of(blk)
+        if len(spec.nodes) < 2:
+            return
+        parent = spec.nodes[-2]
+        child = spec.nodes[-1]
+        updated_parent = replace(parent, children=(*parent.children, child))
+        new_nodes = (*spec.nodes[:-2], updated_parent)
+        self._dispatch(update_diagram_cmd(blk.id, replace(spec, nodes=new_nodes)))
+
+    def _promote_diagram_item(self: Any) -> None:
+        """Promote the last nested child node back to top-level."""
+        blk = self._selected_diagram_block()
+        if blk is None:
+            return
+        spec = self._diagram_spec_of(blk)
+        nodes = list(spec.nodes)
+        for idx in range(len(nodes) - 1, -1, -1):
+            if nodes[idx].children:
+                promoted = nodes[idx].children[-1]
+                nodes[idx] = replace(nodes[idx], children=nodes[idx].children[:-1])
+                nodes.insert(idx + 1, promoted)
+                self._dispatch(update_diagram_cmd(blk.id, replace(spec, nodes=tuple(nodes))))
+                return
+
     def _switch_diagram_layout(self: Any, layout: DiagramLayoutKind) -> None:
         blk = self._selected_diagram_block()
         if blk is None:
@@ -160,6 +237,20 @@ class DiagramTabMixin:
             "Append an item to the selected diagram",
             self._add_diagram_item,
         )
+        prev_col = ctl.begin_col(spacing=2)
+        ctl.small_btn(
+            ICONS["indentDecrease"],
+            "Promote",
+            "Promote nested diagram item one level up",
+            self._promote_diagram_item,
+        )
+        ctl.small_btn(
+            ICONS["indentIncrease"],
+            "Demote",
+            "Demote last diagram item under previous item",
+            self._demote_diagram_item,
+        )
+        ctl.end_col(prev_col)
 
         ctl.group(panel, "Layouts")
 
@@ -187,6 +278,26 @@ class DiagramTabMixin:
             open_layout_menu,
             caret=True,
         )
+
+        # Visual Layouts thumbnail strip (6 mini-diagram QPainter cards)
+        gallery = QWidget(panel)
+        gallery.setObjectName("sw-diagram-layout-gallery")
+        g_lay = QHBoxLayout(gallery)
+        g_lay.setContentsMargins(2, 2, 2, 2)
+        g_lay.setSpacing(4)
+        for lay_kind, lay_label in DIAGRAM_LAYOUTS[:6]:
+            tb = QToolButton(gallery)
+            tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            tb.setIcon(_diagram_layout_thumb(lay_kind))
+            tb.setIconSize(QSize(44, 32))
+            tb.setFixedSize(50, 38)
+            tb.setToolTip(f"{lay_label} layout")
+            tb.setAccessibleName(f"{lay_label} layout")
+            tb.clicked.connect(
+                lambda _c=False, k=lay_kind: self._switch_diagram_layout(k)
+            )
+            g_lay.addWidget(tb)
+        ctl._append(gallery)
 
         ctl.group(panel, "Style")
 

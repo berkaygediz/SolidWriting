@@ -7,10 +7,15 @@ from __future__ import annotations
 import base64
 import http.client
 import json
+import os
+import shutil
 import socket
 import struct
+import subprocess
 import sys
+import time
 from dataclasses import replace
+from pathlib import Path
 from time import monotonic
 from typing import Any, cast
 from uuid import uuid4
@@ -39,7 +44,9 @@ from solidwriting.integrations.meshranium.relay import (
 __all__ = [
     "build_outgoing_envelope",
     "default_connect_endpoint",
+    "find_solidsheets_command",
     "send_edit_embedded_chart",
+    "send_edit_embedded_chart_or_launch",
     "send_envelope_sync",
     "send_to_relay_http",
 ]
@@ -142,6 +149,92 @@ def send_edit_embedded_chart(
         timeout=timeout,
         auth_token=auth_token,
     )
+
+
+def find_solidsheets_command() -> list[str] | None:
+    """Locate a desktop SolidSheets executable or local checkout launcher, if installed."""
+    if (
+        sys.platform == "emscripten"
+        or os.environ.get("ANDROID_ROOT")
+        or os.environ.get("PYSIDE_ANDROID_BUNDLE_DIR")
+    ):
+        return None
+    override = os.environ.get("SOLIDSHEETS_EXECUTABLE", "").strip()
+    if override and Path(override).is_file():
+        return [override]
+    on_path = shutil.which("solidsheets")
+    if on_path:
+        return [on_path]
+    # Check sibling repo checkout next to the SolidWriting workspace
+    repo_root = Path(__file__).resolve().parents[3]
+    for candidate_dir in (repo_root.parent / "SolidSheets", repo_root.parent / "solidsheets"):
+        if sys.platform == "win32":
+            py = candidate_dir / ".venv" / "Scripts" / "python.exe"
+        else:
+            py = candidate_dir / ".venv" / "bin" / "python"
+        if py.is_file() and (candidate_dir / "src" / "solidsheets").is_dir():
+            return [str(py), "-m", "solidsheets"]
+    return None
+
+
+def send_edit_embedded_chart_or_launch(
+    block_id: str,
+    xlsx_bytes: bytes,
+    *,
+    title: str = "Chart Data",
+    endpoint: str | None = None,
+    timeout: float = 5.0,
+    launch_wait_seconds: float = 3.0,
+    auth_token: str | None = None,
+) -> MeshraniumResponse | None:
+    """Send an embedded chart to SolidSheets, auto-launching SolidSheets if not yet running."""
+    try:
+        return send_edit_embedded_chart(
+            block_id=block_id,
+            xlsx_bytes=xlsx_bytes,
+            title=title,
+            endpoint=endpoint,
+            timeout=timeout,
+            auth_token=auth_token,
+        )
+    except OSError:
+        pass
+
+    cmd = find_solidsheets_command()
+    if not cmd:
+        return None
+    try:
+        popen_kwargs: dict[str, Any] = {
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if sys.platform == "win32":
+            popen_kwargs["creationflags"] = (
+                getattr(subprocess, "DETACHED_PROCESS", 0)
+                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            )
+        else:
+            popen_kwargs["start_new_session"] = True
+        subprocess.Popen(cmd, **popen_kwargs)
+    except OSError:
+        return None
+
+    deadline = monotonic() + max(0.3, float(launch_wait_seconds))
+    while monotonic() < deadline:
+        time.sleep(0.15)
+        try:
+            return send_edit_embedded_chart(
+                block_id=block_id,
+                xlsx_bytes=xlsx_bytes,
+                title=title,
+                endpoint=endpoint,
+                timeout=min(1.0, timeout),
+                auth_token=auth_token,
+            )
+        except OSError:
+            continue
+    return None
 
 
 def send_to_relay_http(

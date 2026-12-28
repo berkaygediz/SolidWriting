@@ -25,7 +25,6 @@ DEFERRED_PHRASES = (
     "automatic updates",
     "auto-update",
     "thesaurus",
-    "diagram",
 )
 
 
