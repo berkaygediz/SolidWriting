@@ -30,7 +30,7 @@ from solidwriting.formats.odt._import_impl.xml_helpers import (
     _in_namespace,
     _is,
 )
-from solidwriting.formats.odt._namespaces import _DRAW, _STYLE, _TEXT, _XLINK
+from solidwriting.formats.odt._namespaces import _DRAW, _OFFICE, _STYLE, _TEXT, _XLINK
 from solidwriting.model.document import (
     SOFT_LINE_BREAK,
     CharStyle,
@@ -157,6 +157,10 @@ def _paragraph(
                     "\uFFFC",
                     replace(current, inline_image=inline_image),
                 )
+            return
+        if _is(child, _OFFICE, "annotation", ns) or _is(
+            child, _OFFICE, "annotation-end", ns
+        ):
             return
         if _in_namespace(child, _DRAW, ns):
             if not ignore_drawings:

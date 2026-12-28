@@ -252,3 +252,26 @@ def test_odt_caption_frame_with_annotation_unpacks_nested_figure() -> None:
     assert len(imgs) == 1
     assert imgs[0].anchor is None
 
+
+def test_odt_office_annotation_does_not_leak_into_body_text() -> None:
+    body = (
+        "<text:p>100 Par"
+        "<office:annotation>"
+        "<dc:creator>Reviewer</dc:creator>"
+        "<dc:date>2026-12-28T00:00:00</dc:date>"
+        "<text:p>Comment text</text:p>"
+        "</office:annotation>"
+        "agraphs"
+        "<office:annotation-end/>"
+        "</text:p>"
+    )
+    res = run_odt_import(_make_odt(body))
+    text = " ".join(
+        "".join(r.text for r in b.runs)
+        for b in res.doc.blocks
+        if hasattr(b, "runs")
+    )
+    assert "100 Paragraphs" in text
+    assert "Reviewer" not in text
+    assert "Comment text" not in text
+
