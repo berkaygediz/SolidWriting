@@ -84,7 +84,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.3.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install package and test dependencies
         run: |
@@ -114,7 +114,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.3.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install build dependencies
         run: |
@@ -208,7 +208,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.3.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install build dependencies
         run: |
@@ -222,7 +222,7 @@ jobs:
           python -m pip install -e ".[gui,pdf]" "pyinstaller==6.22.3" appimage-builder
           sudo snap install snapcraft --classic
           flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive flathub org.kde.Platform//6.8 org.kde.Sdk//6.8
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
 
       - name: Build canonical Linux packages
         shell: bash
@@ -241,6 +241,8 @@ jobs:
             --hidden-import unified_libs.textprep --hidden-import unified_libs.hyphenation \
             --hidden-import unified_libs.msdoc --hidden-import unified_libs.ooxml \
             --hidden-import unified_libs.ooxml.wml --hidden-import unified_libs.opc \
+            --hidden-import unified_libs.ooxml.diagrams --hidden-import unified_libs.ooxml.chart_writer \
+            --hidden-import unified_libs.svg --hidden-import unified_libs.metafile \
             --hidden-import unified_libs.ooxml_crypto \
             --hidden-import solidwriting.formats.doc --hidden-import solidwriting.formats.docx \
             --hidden-import solidwriting.formats.odt --hidden-import solidwriting.formats.rtf \
@@ -294,7 +296,7 @@ jobs:
 
       - name: Install local unified-libs
         run: |
-          git clone --depth 1 --branch v2.3.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+          git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
           python -m pip install -e ../unified-libs
       - name: Install build dependencies
         run: |
@@ -411,7 +413,7 @@ jobs:
           python-version: "3.14.11"
 
       - name: Clone unified-libs
-        run: git clone --depth 1 --branch v2.3.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
+        run: git clone --depth 1 --branch v2.4.0 https://github.com/berkaygediz/unified-libs.git ../unified-libs
       - name: Build twice and compare
         run: |
           python solidwriting-web/build_wheel.py --output-dir dist/web-a

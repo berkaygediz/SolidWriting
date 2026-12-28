@@ -4,6 +4,27 @@ All notable changes to SolidWriting are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use
 [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-12-29
+
+### Added
+
+- Unified Inspector object formatting for Images (`Format Picture…`), Charts,
+  Diagrams, Text Boxes, and Shapes with exact object type headings.
+- Live bookmark filtering, 1-indexed page badges, snippet tooltips, and
+  right-click actions in the Navigator Marks tab.
+- Diagram Design ribbon `Promote` and `Demote` hierarchy actions, contextual
+  tab alignment, and 13-locale parity across all 761 UI strings.
+
+### Fixed
+
+- Fedora RPM installation (`AutoReqProv: no`, `_build_id_links none`, verified
+  Fedora runtime dependencies, desktop/MIME post-install hooks).
+- Flatpak runtime migration to active `org.freedesktop.Platform//25.08`,
+  symlink-preserving AppImage staging, and zero-warning Windows/macOS/Linux
+  PyInstaller specs.
+- Initial Light-theme startup contrast for ribbon group labels and headless
+  overlay guards.
+
 ## [2.3.0] - 2026-12-27
 
 ### Added

@@ -5,9 +5,9 @@ app-id: io.github.berkaygediz.solidwriting
 # LICENSE.PYTHON, VERSION, QT_LGPL_SOURCE_OFFER.md, copyright), bin/solidwriting
 # is the launcher, and usr/share holds desktop/MIME/metainfo/doc files plus
 # icons installed from branding/icon.svg and branding/icon.png.
-runtime: org.kde.Platform
-runtime-version: '6.8'
-sdk: org.kde.Sdk
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
 command: solidwriting
 finish-args:
   - --share=ipc

@@ -2,7 +2,7 @@
 
 SolidWriting is a desktop and mobile word processor for DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown and HTML files, with PDF export.
 
-Current release: **2.3.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current release: **2.4.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Features
 
@@ -21,7 +21,7 @@ Current release: **2.3.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 - Python 3.14 or newer
 - PySide6-Essentials 6.12.1 or newer
-- `unified-libs` 2.3.0 or newer
+- `unified-libs` 2.4.0 or newer
 - PDF export uses reportlab, fontTools, and uharfbuzz
 
 ## Install from source

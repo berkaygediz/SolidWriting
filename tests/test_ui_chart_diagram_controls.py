@@ -232,9 +232,12 @@ def test_shape_drag_clears_align_never_hides_behind_ghost_and_fixed_pos_keeps_y(
         )
         QCoreApplication.processEvents()
         for step in range(1, 5):
+            local_pt = QPointF(cx + step * 25, cy + step * 15)
+            global_pt = QPointF(vp.mapToGlobal(local_pt.toPoint()))
             ev = QMouseEvent(
                 QMouseEvent.Type.MouseMove,
-                QPointF(cx + step * 25, cy + step * 15),
+                local_pt,
+                global_pt,
                 Qt.MouseButton.LeftButton,
                 Qt.MouseButton.LeftButton,
                 Qt.KeyboardModifier.NoModifier,

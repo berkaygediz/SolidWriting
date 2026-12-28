@@ -78,6 +78,24 @@ PYINSTALLER_ARGS=(
   --add-data "solidwriting/assets/fonts:solidwriting/assets/fonts"
   --add-data "solidwriting/assets/icon.png:solidwriting/assets"
   --add-data "branding/icon.png:branding"
+  --hidden-import unified_libs.xml --hidden-import unified_libs.xml.nodes
+  --hidden-import unified_libs.cfb --hidden-import unified_libs.odttf
+  --hidden-import unified_libs.table_formula --hidden-import unified_libs.unicode_text
+  --hidden-import unified_libs.math --hidden-import unified_libs.math.mathml
+  --hidden-import unified_libs.textprep --hidden-import unified_libs.hyphenation
+  --hidden-import unified_libs.msdoc --hidden-import unified_libs.ooxml
+  --hidden-import unified_libs.ooxml.wml --hidden-import unified_libs.ooxml.diagrams
+  --hidden-import unified_libs.ooxml.chart_writer --hidden-import unified_libs.opc
+  --hidden-import unified_libs.ooxml_crypto --hidden-import unified_libs.svg
+  --hidden-import unified_libs.metafile
+  --hidden-import solidwriting.formats.doc --hidden-import solidwriting.formats.docx
+  --hidden-import solidwriting.formats.odt --hidden-import solidwriting.formats.rtf
+  --hidden-import solidwriting.formats.markdown --hidden-import solidwriting.formats.html
+  --hidden-import solidwriting.formats.pdf --hidden-import solidwriting.formats.builder
+  --hidden-import solidwriting.formats.recalc
+  --exclude-module pytest --exclude-module mypy --exclude-module ruff
+  --exclude-module numpy --exclude-module PySide6.QtWebEngineCore
+  --exclude-module PySide6.QtWebEngineWidgets
 )
 for legal in "${LEGAL_FILES[@]}"; do
   PYINSTALLER_ARGS+=(--add-data "${legal}:.")

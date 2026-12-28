@@ -4,7 +4,7 @@ script:
     AppDir/usr/share/icons/hicolor/scalable/apps
     AppDir/usr/share/icons/hicolor/512x512/apps AppDir/usr/share/metainfo
     AppDir/usr/share/doc/solidwriting AppDir/usr/share/mime/packages
-  - cp -r dist/SolidWriting/* AppDir/usr/bin/
+  - cp -a dist/SolidWriting/. AppDir/usr/bin/
   - ln -sf SolidWriting AppDir/usr/bin/solidwriting
   - cp packaging/desktop/linux/io.github.berkaygediz.solidwriting.desktop AppDir/usr/share/applications/
   - cp branding/icon.svg AppDir/usr/share/icons/hicolor/scalable/apps/io.github.berkaygediz.solidwriting.svg
@@ -20,8 +20,8 @@ AppDir:
     id: io.github.berkaygediz.solidwriting
     name: SolidWriting
     icon: io.github.berkaygediz.solidwriting
-    version: 2.3.0
+    version: 2.4.0
     exec: usr/bin/SolidWriting
 AppImage:
   arch: x86_64
-  file_name: SolidWriting-2.3.0-x86_64.AppImage
+  file_name: SolidWriting-2.4.0-x86_64.AppImage

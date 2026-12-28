@@ -1,4 +1,4 @@
-# SolidWriting RPM spec for the 2.3.0 x86_64 release package.
+# SolidWriting RPM spec for the 2.4.0 x86_64 release package.
 # Built by packaging/desktop/linux/build_rpm.py with:
 #   rpmbuild -bb --define "_topdir <topdir>" \
 #     --define "solidwriting_version <VERSION>" solidwriting.spec
@@ -6,10 +6,15 @@
 # COPYING.LESSER, LICENSE.PYTHON, VERSION and QT_LGPL_SOURCE_OFFER.md plus the
 # 42 bundled TTFs / 15 font license files under /opt/solidwriting. Icons are
 # installed from branding/icon.svg and RGBA branding/icon.png.
-%{!?solidwriting_version:%global solidwriting_version 2.3.0}
+%{!?solidwriting_version:%global solidwriting_version 2.4.0}
 
 %global appid io.github.berkaygediz.solidwriting
 %global debug_package %{nil}
+%global _build_id_links none
+%global __brp_strip %{nil}
+%global __brp_strip_static_archive %{nil}
+%global __brp_strip_comment_note %{nil}
+%global __brp_check_rpaths %{nil}
 
 Name:           solidwriting
 Version:        %{solidwriting_version}
@@ -18,7 +23,9 @@ Summary:        Desktop and mobile word processor.
 License:        Apache-2.0
 URL:            https://github.com/berkaygediz/solidwriting
 BuildArch:      x86_64
-Requires:       libX11, libxcb, libxkbcommon, fontconfig, libglvnd, freetype
+AutoReqProv:    no
+Requires:       libX11, libxcb, libxkbcommon, libxkbcommon-x11, xcb-util-cursor
+Requires:       fontconfig, freetype, libglvnd-glx, libglvnd-egl, dbus-libs
 
 %description
 SolidWriting is a desktop and mobile word processor for DOCX, DOC, DOCM, ODT/OTT/FODT,
@@ -42,6 +49,22 @@ for path in usr/share/applications usr/share/icons usr/share/mime \
   install -d "%{buildroot}/${path}"
   cp -a "%{_sourcedir}/${path}/." "%{buildroot}/${path}/"
 done
+
+%post
+if command -v update-mime-database >/dev/null 2>&1; then
+  update-mime-database /usr/share/mime >/dev/null 2>&1 || :
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database /usr/share/applications >/dev/null 2>&1 || :
+fi
+
+%postun
+if command -v update-mime-database >/dev/null 2>&1; then
+  update-mime-database /usr/share/mime >/dev/null 2>&1 || :
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database /usr/share/applications >/dev/null 2>&1 || :
+fi
 
 %files
 /opt/solidwriting

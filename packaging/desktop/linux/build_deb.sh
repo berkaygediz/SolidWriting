@@ -100,7 +100,8 @@ Section: editors
 Priority: optional
 Architecture: amd64
 Maintainer: Berkay Gediz
-Depends: libc6 (>= 2.31), libstdc++6, libxcb1, libgl1, libegl1, libfontconfig1, libxkbcommon0
+Depends: libc6 (>= 2.31), libstdc++6, libxcb1, libxcb-cursor0, libgl1, libegl1,
+ libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libdbus-1-3
 Description: Desktop and mobile word processor.
  SolidWriting is a desktop and mobile word processor for DOCX, DOC, DOCM,
  ODT/OTT/FODT, RTF, Markdown and HTML files, with PDF export.

@@ -13,7 +13,7 @@ Installed by extras:
 - `pdf` (PDF export stack): `reportlab>=5.1.3`, `Pillow>=13.0.0`
   (pulled in by reportlab), `fontTools>=4.69.1`, `uharfbuzz>=0.57.0`, and
   `charset-normalizer>=3.5.3` (pulled in by reportlab).
-- Core package: `unified-libs[all]>=2.3.0`, a standard-library-only runtime
+- Core package: `unified-libs[all]>=2.4.0`, a standard-library-only runtime
   dependency maintained in the sibling `unified-libs` repository.
 - Windows setup installer: NSIS (zlib/libpng license, no commercial restrictions).
 - Native Windows artifacts additionally include Python's runtime components, OpenSSL,

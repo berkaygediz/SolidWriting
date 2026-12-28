@@ -30,7 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def test_desktop_packaging_specs_parse_and_declare_associations() -> None:
     root_version = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    assert root_version == "2.3.0"
+    assert root_version == "2.4.0"
     app_id = "io.github.berkaygediz.solidwriting"
     version = root_version
 
@@ -282,3 +282,21 @@ def test_file_open_event_filter_dispatches_qfileopenevent(qapp: QApplication) ->
     ev: Any = QFileOpenEvent("sample_open.docx")
     assert flt.eventFilter(qapp, ev) is True
     assert opened == [Path("sample_open.docx")]
+
+
+def test_linux_rpm_flatpak_and_appimage_portable_packaging_contracts() -> None:
+    linux = REPO_ROOT / "packaging" / "desktop" / "linux"
+    rpm_spec = (linux / "solidwriting.spec").read_text(encoding="utf-8")
+    assert "AutoReqProv:    no" in rpm_spec
+    assert "%global _build_id_links none" in rpm_spec
+    assert "libglvnd-glx" in rpm_spec and "libglvnd-egl" in rpm_spec
+    assert "%post" in rpm_spec and "%postun" in rpm_spec
+
+    flatpak = (linux / "io.github.berkaygediz.solidwriting.yml").read_text(encoding="utf-8")
+    assert "runtime: org.freedesktop.Platform" in flatpak
+    assert "runtime-version: '25.08'" in flatpak
+    assert "sdk: org.freedesktop.Sdk" in flatpak
+    assert "org.kde.Platform" not in flatpak
+
+    appimage = (linux / "AppImageBuilder.yml").read_text(encoding="utf-8")
+    assert "cp -a dist/SolidWriting/. AppDir/usr/bin/" in appimage

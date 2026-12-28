@@ -1,11 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
 """Production PyInstaller one-folder specification for SolidWriting desktop.
 
-Version metadata (A26) is read from the root ``VERSION`` file. The canonical
-frozen output is ``dist/SolidWriting/SolidWriting.exe`` with the six root legal
-files, ``VERSION`` and the Qt LGPL source offer staged beside the executable;
-fonts ship as 42 TTF + 15 license files. 2.1.1 non-Store artifacts are
-unsigned (A35).
+Version metadata is read from the root ``VERSION`` file. The canonical frozen
+output is ``dist/SolidWriting/SolidWriting.exe`` with the six root legal files,
+``VERSION`` and the Qt LGPL source offer staged beside the executable; fonts
+ship as 42 TTF + 15 license files.
 """
 
 import shutil
@@ -77,8 +76,6 @@ version_file.write_text(
     encoding="utf-8",
 )
 
-block_cipher = None
-
 a = Analysis(
     [str(ROOT / "run_solidwriting.py")],
     pathex=[str(ROOT)],
@@ -98,7 +95,12 @@ a = Analysis(
         "unified_libs.msdoc",
         "unified_libs.ooxml",
         "unified_libs.ooxml.wml",
+        "unified_libs.ooxml.diagrams",
+        "unified_libs.ooxml.chart_writer",
         "unified_libs.opc",
+        "unified_libs.ooxml_crypto",
+        "unified_libs.svg",
+        "unified_libs.metafile",
         "solidwriting.formats.doc",
         "solidwriting.formats.docx",
         "solidwriting.formats.odt",
@@ -106,7 +108,6 @@ a = Analysis(
         "solidwriting.formats.markdown",
         "solidwriting.formats.html",
         "solidwriting.formats.pdf",
-        "unified_libs.ooxml_crypto",
         "solidwriting.formats.builder",
         "solidwriting.formats.recalc",
     ],
@@ -121,12 +122,9 @@ a = Analysis(
         "PySide6.QtWebEngineCore",
         "PySide6.QtWebEngineWidgets",
     ],
-    win_no_prefer_redirects=False,
-    win_private_assemblies=False,
-    cipher=block_cipher,
     noarchive=False,
 )
-pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
@@ -146,7 +144,6 @@ exe = EXE(
 coll = COLLECT(
     exe,
     a.binaries,
-    a.zipfiles,
     a.datas,
     strip=False,
     upx=False,
