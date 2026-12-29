@@ -4,6 +4,30 @@ All notable changes to SolidWriting are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use
 [Semantic Versioning](https://semver.org/).
 
+## [2.4.1] - 2026-12-29
+
+### Added
+
+- WYSIWYG font family picker (`WysiwygFontComboBox`) with Theme Fonts
+  (`Headings` / `Body`), real-typeface previews, non-Latin script samples,
+  live search filtering, high-contrast scrollbar, and popup resize grip.
+- Painted canvas image crop overlay with dimmed mask and L-bracket crop handles.
+- Equation Tools scale controls (`75%`, `100%`, `125%`, `150%`), Format Object
+  pane color pickers and wired effects checkboxes, and standalone Developer
+  builder script export.
+- GitHub issue templates, pull request template, and Dependabot configuration.
+
+### Fixed
+
+- Android startup crash caused by stale `unified-libs` branch pinning in the
+  Android release build and missing `chart_writer`/`diagrams`/`svg`/`metafile`
+  validation in the native APK builder; verified live on Android hardware.
+- Chart palette application for Line, Scatter, and Pie/Doughnut series,
+  selected-node Diagram Promote/Demote, Diagram overlay theme preservation, and
+  narrow mobile first-run sheet width.
+- Upgraded smooth scroll and caret glide timers to 120 Hz `PreciseTimer`
+  quartic easing and synchronized Web/PWA assets to `2.4.1`.
+
 ## [2.4.0] - 2026-12-29
 
 ### Added

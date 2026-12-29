@@ -881,7 +881,20 @@ def apply_style_patch_to_runs(
 ) -> tuple[Run, ...]:
     # Image payload is content, not character formatting. A style patch may
     # format an image run but must not create, replace or remove its object.
-    patch = {key: value for key, value in patch.items() if key != "inline_image"}
+    # Also guard ``color`` against None/empty/"None" so canvas paint never fails.
+    sanitized: dict[str, Any] = {}
+    for key, value in patch.items():
+        if key == "inline_image":
+            continue
+        if key == "color" and (
+            not isinstance(value, str)
+            or not value.strip()
+            or value.strip().lower() in {"none", "auto"}
+        ):
+            sanitized[key] = "#202124"
+        else:
+            sanitized[key] = value
+    patch = sanitized
     head, from_start = split_runs_at(runs, start)
     middle, tail = split_runs_at(from_start, end - start)
     styled = (Run(text=r.text, style=replace(r.style, **patch)) for r in middle)

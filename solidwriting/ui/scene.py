@@ -161,7 +161,7 @@ class PageItem(QGraphicsItem):
         width, height, render_inputs = self._raster_request(inputs)
         image = self._image
         if image is None or image.width() != width or image.height() != height:
-            image = QImage(width, height, QImage.Format.Format_ARGB32)
+            image = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
             image.fill(QColor(0, 0, 0, 0))
             self._image = image
         with QPainterPaintSurface(image) as ctx:

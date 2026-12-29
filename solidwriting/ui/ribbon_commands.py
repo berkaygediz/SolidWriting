@@ -895,6 +895,9 @@ class RibbonController(
         self._view_focus_btn: QAbstractButton | None = None
         self._view_one_page_btn: QAbstractButton | None = None
         self._view_multi_page_btn: QAbstractButton | None = None
+        self._view_nav_btn: QAbstractButton | None = None
+        self._ribbon_checkboxes: list[QCheckBox] = []
+        self._ribbon_separators: list[QWidget] = []
         self._draw_color: str = "#2b579a"
         self._draw_width_pt: float = 1.5
         self._minibar_style: QComboBox | None = None
@@ -1122,6 +1125,7 @@ class RibbonController(
             divider.setFixedHeight(66)
             divider.setAutoFillBackground(True)
             divider.setPalette(_sep_palette(self.app.theme_name))
+            self._ribbon_separators.append(divider)
             _append_before_fill(layout, divider)
         _append_before_fill(layout, group_el)
 
@@ -1133,6 +1137,7 @@ class RibbonController(
         # fill.
         rule.setAutoFillBackground(True)
         rule.setPalette(_sep_palette(self.app.theme_name))
+        self._ribbon_separators.append(rule)
         self._append(rule)
         self.register(rule, "sep", title="separator", is_button=False)
 
@@ -1484,6 +1489,7 @@ class RibbonController(
         box.setFont(font)
         box.toggled.connect(lambda state: on_toggle(bool(state)))
         self._style_ribbon_checkbox(box)
+        self._ribbon_checkboxes.append(box)
         layout = self.controls.layout()
         if isinstance(layout, QVBoxLayout):
             layout.addWidget(box, 0, Qt.AlignmentFlag.AlignLeft)
@@ -1492,15 +1498,29 @@ class RibbonController(
         self.register(box, title, title=title, is_button=True, item_id=item_id)
         return box
 
-    def _style_ribbon_checkbox(self, box: QCheckBox) -> None:
+    def _style_ribbon_checkbox(self, box: QCheckBox, theme: Any = None) -> None:
         from solidwriting.ui.toggle_switch import checkbox_indicator_qss
 
-        tok = tokens_for(self.app.theme_name)
+        active_theme = theme or self.app.theme_name
+        tok = tokens_for(active_theme)
         box.setStyleSheet(
             f"QCheckBox {{ color: {tok.ink_primary}; background: transparent; "
             "spacing: 5px; padding-right: 6px; }"
-            + checkbox_indicator_qss(self.app.theme_name, size=14, radius=3)
+            f"QCheckBox:disabled {{ color: {tok.ink_muted}; }}"
+            + checkbox_indicator_qss(active_theme, size=14, radius=3)
         )
+
+    def retheme_controls(self, theme: Any = None) -> None:
+        """Re-apply live theme stylesheets/palettes to ribbon checkboxes and separators."""
+        active_theme = theme or self.app.theme_name
+        for box in list(getattr(self, "_ribbon_checkboxes", ())):
+            if shiboken_valid(box):
+                self._style_ribbon_checkbox(box, active_theme)
+        sep_pal = _sep_palette(active_theme)
+        for sep_w in list(getattr(self, "_ribbon_separators", ())):
+            if shiboken_valid(sep_w):
+                sep_w.setPalette(sep_pal)
+                sep_w.update()
 
     def marks_toggle_btn(self) -> QToolButton:
         """Add the formatting-marks toggle, reflected in every instance (Home and
@@ -3197,6 +3217,7 @@ class RibbonController(
         _sync_btn(self._view_vruler_btn, app.show_v_ruler)
         _sync_btn(self._view_grid_btn, layer.get_show_grid())
         _sync_btn(self._view_snap_btn, layer.get_snap_to_grid())
+        _sync_btn(getattr(self, "_view_nav_btn", None), not app.outline.isHidden())
         marks_on = layer.get_show_formatting_marks()
         for marks in self.marks_buttons:
             _sync_btn(marks, marks_on)
@@ -3303,6 +3324,14 @@ class RibbonController(
             if layout is not None:
                 layout.addWidget(label)
 
+        def on_save_props(updated: Any) -> bool:
+            from solidwriting.editor.commands import update_sdt_props
+
+            if bool(getattr(self.app, "readonly", False)) or self.app.runtime.mode != "edit":
+                return False
+            self._dispatch(update_sdt_props(resolved, updated))
+            return True
+
         def on_close() -> None:
             if button is not None:
                 _class_with(button, "active", False)
@@ -3310,7 +3339,11 @@ class RibbonController(
         self._sdt_inspector = self._dialog(
             show_sdt_inspector(
                 data,
-                SdtInspectorOptions(render_preview=render_preview, on_close=on_close),
+                SdtInspectorOptions(
+                    render_preview=render_preview,
+                    on_save_props=on_save_props,
+                    on_close=on_close,
+                ),
                 theme=theme,
             )
         )
@@ -3741,10 +3774,13 @@ class RibbonController(
         if fmt.font_family and self._font_select is not None:  
             family = fmt.font_family.lower()
             index = -1
-            for entry in _toolbar_fonts(self.app):
-                if entry.value.lower() == family:
-                    index = self._font_select.findData(entry.value)
-                    break
+            if hasattr(self._font_select, "find_font_index"):
+                index = self._font_select.find_font_index(fmt.font_family)
+            if index < 0:
+                for entry in _toolbar_fonts(self.app):
+                    if entry.value.lower() == family:
+                        index = self._font_select.findData(entry.value)
+                        break
             if 0 <= index:
                 if index != self._font_select.currentIndex():
                     self._font_select.blockSignals(True)
@@ -3752,6 +3788,9 @@ class RibbonController(
                     self._font_select.blockSignals(False)
                 edit = self._font_select.lineEdit()
                 if edit is not None and not edit.hasFocus():
+                    want = self._font_select.itemText(index)
+                    if edit.text() != want:
+                        edit.setText(want)
                     edit.setCursorPosition(0)
             else:
                 # A family outside the bundled list: seed the EDITABLE
@@ -3787,11 +3826,16 @@ class RibbonController(
             gate.widget.setAccessibleName(title)
         self.sync_qat()
         self.sync_layout_paragraph_controls()  
+        ctx_changed = False
         for contextual in self.contextual_tabs:  
             show = contextual.pred(fmt)
+            if contextual.button.isVisible() != show:
+                ctx_changed = True
             contextual.button.setVisible(show)
             if not show and contextual.button.property("active") is True:
-                self.show_tab("home")
+                self.host.show_tab("home", user_initiated=False)
+        if ctx_changed:
+            self.refresh_overflow()
 
     def sync_zoom(self, zoom: float) -> None:
         sel = self._zoom_sel

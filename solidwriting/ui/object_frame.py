@@ -146,6 +146,7 @@ class _FrameItem(QGraphicsItem):
         self._corner_outset = 0.0
         self._rotate = False
         self._rotate_left = False
+        self._editing = False
         self._name: str | None = None
         self.setZValue(2.0)  # above the page box and the previews
         self.setVisible(False)
@@ -224,6 +225,14 @@ class _FrameItem(QGraphicsItem):
         """Set or clear the frame's accessible name."""
         self._name = name
 
+    def set_editing(self, editing: bool) -> None:
+        """Toggle dashed text-box editing outline (suppresses resize handles)."""
+        if self._editing == editing:
+            return
+        self.prepareGeometryChange()
+        self._editing = editing
+        self.update()
+
     # --- geometry ---------------------------------------------------------------
     def handle_center(self, index: int) -> QPointF:
         """Handle centre in page-local document px."""
@@ -267,9 +276,14 @@ class _FrameItem(QGraphicsItem):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         # 2px band is stroked on a path inset by half its own width.
         inset = 1.0 / z
-        painter.setPen(QPen(QColor(FRAME_BLUE), FRAME_BORDER_PX / z))
+        pen = QPen(QColor(FRAME_BLUE), FRAME_BORDER_PX / z)
+        if self._editing:
+            pen.setStyle(Qt.PenStyle.DashLine)
+        painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(self._box.adjusted(inset, inset, -inset, -inset))
+        if self._editing:
+            return
         handle_pen = QPen(QColor(FRAME_BLUE), HANDLE_BORDER_PX / z)
         for index, _spec in enumerate(HANDLES):
             if not self._handles[index]:
@@ -528,6 +542,112 @@ class CoSelectOverlay:
         return True
 
 
+class _CropOverlayItem(QGraphicsItem):
+    """Painted crop mask + L-bracket crop handles over the active image."""
+
+    def __init__(self, zoom_fn: Callable[[], float]) -> None:
+        super().__init__()
+        self._zoom_fn = zoom_fn
+        self._full: BoxPx | None = None
+        self._win: BoxPx | None = None
+        self.setZValue(95.0)
+        self.setVisible(False)
+
+    def set_geometry(self, full: BoxPx, win: BoxPx) -> None:
+        self.prepareGeometryChange()
+        self._full = full
+        self._win = win
+        self.update()
+
+    def boundingRect(self) -> QRectF:  # noqa: N802
+        if self._full is None:
+            return QRectF()
+        pad = 12.0 / max(self._zoom_fn(), 0.25)
+        return QRectF(
+            self._full.left - pad,
+            self._full.top - pad,
+            self._full.width + 2.0 * pad,
+            self._full.height + 2.0 * pad,
+        )
+
+    def paint(
+        self,
+        painter: QPainter,
+        _option: object,
+        _widget: object = None,
+    ) -> None:
+        if self._full is None or self._win is None:
+            return
+        z = max(self._zoom_fn(), 0.25)
+        full_r = QRectF(self._full.left, self._full.top, self._full.width, self._full.height)
+        win_r = QRectF(self._win.left, self._win.top, self._win.width, self._win.height)
+        painter.save()
+        dim = QColor(0, 0, 0, 110)
+        if win_r.top() > full_r.top():
+            painter.fillRect(
+                QRectF(full_r.left(), full_r.top(), full_r.width(), win_r.top() - full_r.top()),
+                dim,
+            )
+        if win_r.bottom() < full_r.bottom():
+            painter.fillRect(
+                QRectF(
+                    full_r.left(),
+                    win_r.bottom(),
+                    full_r.width(),
+                    full_r.bottom() - win_r.bottom(),
+                ),
+                dim,
+            )
+        if win_r.left() > full_r.left():
+            painter.fillRect(
+                QRectF(full_r.left(), win_r.top(), win_r.left() - full_r.left(), win_r.height()),
+                dim,
+            )
+        if win_r.right() < full_r.right():
+            painter.fillRect(
+                QRectF(
+                    win_r.right(),
+                    win_r.top(),
+                    full_r.right() - win_r.right(),
+                    win_r.height(),
+                ),
+                dim,
+            )
+
+        dash_pen = QPen(QColor("#ffffff"), 1.0 / z, Qt.PenStyle.DashLine)
+        painter.setPen(dash_pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(win_r)
+
+        arm = 11.0 / z
+        thick = 3.0 / z
+        crop_pen = QPen(
+            QColor("#111827"), thick, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap
+        )
+        painter.setPen(crop_pen)
+        left, top, right, bottom = (
+            win_r.left(),
+            win_r.top(),
+            win_r.right(),
+            win_r.bottom(),
+        )
+        cx, cy = (left + right) * 0.5, (top + bottom) * 0.5
+        painter.drawLine(QPointF(left, top), QPointF(left + arm, top))
+        painter.drawLine(QPointF(left, top), QPointF(left, top + arm))
+        painter.drawLine(QPointF(right, top), QPointF(right - arm, top))
+        painter.drawLine(QPointF(right, top), QPointF(right, top + arm))
+        painter.drawLine(QPointF(left, bottom), QPointF(left + arm, bottom))
+        painter.drawLine(QPointF(left, bottom), QPointF(left, bottom - arm))
+        painter.drawLine(QPointF(right, bottom), QPointF(right - arm, bottom))
+        painter.drawLine(QPointF(right, bottom), QPointF(right, bottom - arm))
+        half = arm * 0.5
+        painter.drawLine(QPointF(cx - half, top), QPointF(cx + half, top))
+        painter.drawLine(QPointF(cx - half, bottom), QPointF(cx + half, bottom))
+        painter.drawLine(QPointF(left, cy - half), QPointF(left, cy + half))
+        painter.drawLine(QPointF(right, cy - half), QPointF(right, cy + half))
+        painter.restore()
+
+
 class QtObjectFrameView(ObjectFrameView):
     """The ``ObjectFrameView`` protocol implemented with Qt.
 
@@ -545,6 +665,7 @@ class QtObjectFrameView(ObjectFrameView):
         self._ghost = _GhostItem(lambda: view.zoom)
         self._move_ghost = _GhostItem(lambda: view.zoom)
         self._size_ghost = _SizeGhostItem(lambda: view.zoom)
+        self._crop_item = _CropOverlayItem(lambda: view.zoom)
         self._badge = _BadgeLabel(view.viewport())
         self._capture: str | None = None
         self._capture_pointer = 0
@@ -663,6 +784,10 @@ class QtObjectFrameView(ObjectFrameView):
         page = _page_item_of(host)
         if page is not None:
             self._frame.setParentItem(page)
+
+    def set_editing(self, editing: bool) -> None:
+        """Switch the frame between solid selection handles and dashed text editing."""
+        self._frame.set_editing(editing)
 
     def mount_ghost(self, host: PageHost) -> None:
         """Re-parent the resize preview to the page box."""
@@ -801,19 +926,29 @@ class QtObjectFrameView(ObjectFrameView):
         """Show or hide the size readout."""
         self._size_ghost.set_shown(visible)
 
-    # ---- crop overlay (recorded, not painted) --------------------------------------
+    # ---- crop overlay (painted dimmed mask + L-bracket crop handles) ---------------
     def crop_backgrounds(self, src: str | None) -> None:
-        """Record the crop bitmap; nothing is painted."""
+        """Record the crop bitmap source."""
         self._crop_src = src
 
     def crop_visible(self, visible: bool) -> None:
         self._crop_shown = visible
+        parent = self._frame.parentItem()
+        if visible and parent is not None and self._crop_item.parentItem() is not parent:
+            self._crop_item.setParentItem(parent)
+        self._crop_item.setVisible(visible)
 
     def crop_paint(self, full: BoxPx, win: BoxPx, win_bg_pos: tuple[float, float]) -> None:
-        """Record the crop geometry; the overlay is never painted."""
+        """Record and paint the crop geometry on the active page surface."""
         self._crop_full = full
         self._crop_win = win
         self._crop_bg_pos = win_bg_pos
+        parent = self._frame.parentItem()
+        if parent is not None and self._crop_item.parentItem() is not parent:
+            self._crop_item.setParentItem(parent)
+        self._crop_item.set_geometry(full, win)
+        if self._crop_shown:
+            self._crop_item.setVisible(True)
 
     # ---- pointer capture (never raises) --------------------------------------------
     def capture_pointer(self, target: str, pointer_id: int) -> None:

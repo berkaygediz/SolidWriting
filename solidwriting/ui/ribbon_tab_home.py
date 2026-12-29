@@ -288,29 +288,68 @@ class HomeTabMixin:
             "Format painter (double-click = sticky)",
             lambda: self.app.arm_format_painter(False),
         )
+        self.small_btn(
+            ICONS["paste"],
+            "Paste Special",
+            "Paste Special (formatted or unformatted text)",
+            lambda: self._dialog(self.app.open_paste_special_dialog()),
+        )
         self.end_col(prev)
 
     def _home_font(self: Any, panel: QWidget) -> None:
         open_row = self.group_rows(panel, "Font")
         open_row()
 
-        font_select = self.select("Font family", 142)
-        for entry in _toolbar_fonts(self.app):
-            self.opt(font_select, entry.value, entry.label)
-        # clones; Qt's editable combo lets a user type ANY family (OOXML
-        # does), and the drop-down also lists the installed system
-        # families after the presets (OOXML's own behaviour). The
-        # ``QFontDatabase`` constructor is the only enumeration surface
-        # this PySide6 build exposes (deprecated in Qt 6.9, no static
-        # replacement bound) and needs the QApplication that exists here.
-        _seen = {font_select.itemText(i) for i in range(font_select.count())}
+        from solidwriting.ui.font_picker import WysiwygFontComboBox
+        from solidwriting.ui.native_theme import resolve_theme_name
+        from solidwriting.ui.ui_tokens import tokens_for
+
+        theme_name = resolve_theme_name(getattr(self.app, "theme_name", "light"))
+        tok = tokens_for(theme_name)
+        doc_theme = getattr(getattr(self.app, "doc", None), "theme", None)
+        major_font = (getattr(doc_theme, "major_latin", None) or "").strip() or "Carlito"
+        minor_font = (getattr(doc_theme, "minor_latin", None) or "").strip() or "Carlito"
+        picker = WysiwygFontComboBox(
+            self.controls,
+            heading_font=major_font,
+            body_font=minor_font,
+            theme_header=tl("Theme Fonts"),
+            all_header=tl("All Fonts"),
+            headings_badge=f"({tl('Headings')})",
+            body_badge=f"({tl('Body')})",
+        )
+        picker.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        picker.setToolTip(tl("Font family"))
+        picker.setAccessibleName("Font family")
+        picker.setFixedWidth(148)
+        self._append(picker)
+        self.register(picker, "Font family", title="Font family", is_button=False)
+
+        font_entries: list[tuple[str, str]] = [
+            (entry.value, entry.label) for entry in _toolbar_fonts(self.app)
+        ]
+        _seen = {label for _, label in font_entries} | {val for val, _ in font_entries}
         for family in _cached_system_families():
             if not family or family in _seen:
                 continue
-            self.opt(font_select, family, family)
+            font_entries.append((family, family))
             _seen.add(family)
-        font_select.setEditable(True)
-        font_select.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        picker.set_font_entries(
+            font_entries,
+            heading_font=major_font,
+            body_font=minor_font,
+        )
+        picker.apply_theme(
+            bg=tok.surface_card,
+            fg=tok.ink_primary,
+            muted=tok.ink_muted,
+            border=tok.border_subtle,
+            sel_bg=tok.accent_subtle,
+            sel_fg=tok.ink_primary,
+            scroll_track=tok.surface_subtle,
+            scroll_thumb=tok.border_strong,
+        )
+        font_select: QComboBox = picker
         font_select.currentIndexChanged.connect(
             lambda _index: self._on_font_family(font_select)
         )
@@ -319,7 +358,7 @@ class HomeTabMixin:
             edit.setPlaceholderText("Font family")
             edit.setCursorPosition(0)
             edit.editingFinished.connect(lambda: self._on_font_family(font_select))
-        self._font_select = font_select
+        self._font_select: QComboBox | None = font_select
 
         # - an editable point size with a caret menu of OOXML
         # presets. The typed field + caret menu become ONE editable
@@ -498,9 +537,11 @@ class HomeTabMixin:
         value = text
         for index in range(combo.count()):
             if combo.itemText(index) == text:
-                value = str(combo.itemData(index))
+                data = combo.itemData(index)
+                if data:
+                    value = str(data)
                 break
-        if not value:
+        if not value or value in {tl("Theme Fonts"), tl("All Fonts")}:
             return
         fmt = current_format(self.app)
         if fmt.font_family and fmt.font_family.lower() == value.lower():

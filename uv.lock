@@ -810,7 +810,7 @@ wheels = [
 
 [[package]]
 name = "unified-libs"
-version = "2.1.1"
+version = "2.4.1"
 source = { editable = "../unified-libs" }
 
 [package.metadata]
@@ -819,4 +819,4 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6.0" },
 ]
-provides-extras = ["unicode-text", "xml", "cfb", "odttf", "ooxml-crypto", "table-formula", "hyphenation", "textprep", "math", "msdoc", "ooxml", "opc", "all", "dev"]
+provides-extras = ["unicode-text", "xml", "cfb", "odttf", "ooxml-crypto", "table-formula", "hyphenation", "textprep", "math", "metafile", "msdoc", "ooxml", "opc", "svg", "sheet", "numfmt", "xlsx", "xls", "ods", "all", "dev"]

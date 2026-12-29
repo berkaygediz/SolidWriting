@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability report
+    url: https://github.com/berkaygediz/SolidWriting/security/advisories/new
+    about: Report security issues privately via GitHub Security Advisories.
+  - name: Support & Documentation
+    url: https://github.com/berkaygediz/SolidWriting/blob/main/SUPPORT.md
+    about: Read documentation and support channels before opening an issue.

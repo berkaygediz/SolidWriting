@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
     QAbstractScrollArea,
     QAbstractSpinBox,
     QApplication,
+    QBoxLayout,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -50,6 +51,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLayout,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
@@ -71,6 +73,7 @@ from solidwriting.ui.native_theme import (
     build_palette,
     colors_for,
     palette_with,
+    pin_text_ink_deep,
     scrollbar_stylesheet,
 )
 from solidwriting.ui.platform_profile import (
@@ -750,10 +753,18 @@ def configure_mobile_combo_popup(combo: QComboBox, *, mobile: bool) -> None:
     if mobile:
         view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         combo.setMaxVisibleItems(10)
-        if not isinstance(view.itemDelegate(), _MobileComboItemDelegate):
-            prev_delegate = view.itemDelegate()
-            if prev_delegate is not None and combo.property("_swBaseComboDelegate") is None:
-                combo.setProperty("_swBaseComboDelegate", prev_delegate)
+        delegate = view.itemDelegate()
+        preserve = bool(combo.property("_swPreserveDelegate")) or (
+            delegate is not None
+            and type(delegate) is not QStyledItemDelegate
+            and not isinstance(delegate, _MobileComboItemDelegate)
+        )
+        if preserve:
+            if delegate is not None and hasattr(delegate, "_touch_mode"):
+                delegate._touch_mode = True
+        elif not isinstance(delegate, _MobileComboItemDelegate):
+            if delegate is not None and combo.property("_swBaseComboDelegate") is None:
+                combo.setProperty("_swBaseComboDelegate", delegate)
             view.setItemDelegate(_MobileComboItemDelegate(40, view))
         min_w = max(combo.minimumWidth(), combo.width(), 110)
         if view.minimumWidth() < min_w:
@@ -954,6 +965,67 @@ def install_horizontal_swipe(
     return install_event_filter_deep(root, filt)
 
 
+def _reparent_layout_widgets(layout: QLayout, target_parent: QWidget) -> None:
+    """Recursively reparent every widget managed by ``layout`` to ``target_parent``."""
+    for idx in range(layout.count()):
+        item = layout.itemAt(idx)
+        if item is None:
+            continue
+        w = item.widget()
+        if w is not None and w.parentWidget() is not target_parent:
+            was_hidden = w.isHidden()
+            w.setParent(target_parent)
+            if not was_hidden:
+                w.show()
+        sub = item.layout()
+        if sub is not None:
+            _reparent_layout_widgets(sub, target_parent)
+
+
+def _transfer_box_items(
+    src: QBoxLayout,
+    dst: QBoxLayout,
+    target_parent: QWidget,
+    *,
+    start_index: int = 0,
+    insert_at: int | None = None,
+) -> None:
+    """Move items from ``src`` into ``dst`` while properly reparenting child widgets."""
+    pos = insert_at
+    while src.count() > start_index:
+        stretch = src.stretch(start_index)
+        item = src.takeAt(start_index)
+        if item is None:
+            continue
+        w = item.widget()
+        sub = item.layout()
+        if w is not None:
+            was_hidden = w.isHidden()
+            if w.parentWidget() is not target_parent:
+                w.setParent(target_parent)
+            if pos is None:
+                dst.addWidget(w, stretch)
+            else:
+                dst.insertWidget(pos, w, stretch)
+                pos += 1
+            if not was_hidden:
+                w.show()
+        elif sub is not None:
+            sub.setParent(None)
+            _reparent_layout_widgets(sub, target_parent)
+            if pos is None:
+                dst.addLayout(sub, stretch)
+            else:
+                dst.insertLayout(pos, sub, stretch)
+                pos += 1
+        else:
+            if pos is None:
+                dst.addItem(item)
+            else:
+                dst.insertItem(pos, item)
+                pos += 1
+
+
 def wrap_layout_in_scroll(
     dialog: QDialog,
     root: QVBoxLayout,
@@ -969,15 +1041,14 @@ def wrap_layout_in_scroll(
     the stack lives inside a ``QScrollArea`` whose content shrinks to the
     sheet width; desktop construction never calls this helper.
     """
+    saved_margins = root.contentsMargins()
     content = QWidget(dialog)
     content.setObjectName(f"{prefix}-content")
     content_layout = QVBoxLayout(content)
-    content_layout.setContentsMargins(0, 0, 0, 0)
+    content_layout.setContentsMargins(saved_margins)
     content_layout.setSpacing(root.spacing())
-    while root.count() > insert_index:
-        item = root.takeAt(insert_index)
-        if item is not None:
-            content_layout.addItem(item)
+    root.setContentsMargins(0, 0, 0, 0)
+    _transfer_box_items(root, content_layout, content, start_index=insert_index)
     scroll = QScrollArea(dialog)
     scroll.setObjectName(object_name or f"{prefix}-scroll")
     scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -1015,6 +1086,7 @@ class MobileScrollWrapper:
         self.insert_index = insert_index
         self.scroll: QScrollArea | None = None
         self._wrapped = False
+        self._saved_margins: tuple[int, int, int, int] | None = None
 
     @property
     def wrapped(self) -> bool:
@@ -1024,6 +1096,8 @@ class MobileScrollWrapper:
     def wrap(self) -> QScrollArea:
         if self.scroll is not None and self._wrapped:
             return self.scroll
+        m = self.root_layout.contentsMargins()
+        self._saved_margins = (m.left(), m.top(), m.right(), m.bottom())
         self.scroll = wrap_layout_in_scroll(
             self.dialog,
             self.root_layout,
@@ -1043,14 +1117,19 @@ class MobileScrollWrapper:
         if isinstance(content, QWidget):
             content_layout = content.layout()
             if isinstance(content_layout, QVBoxLayout):
-                index = self.insert_index
-                while content_layout.count():
-                    item = content_layout.takeAt(0)
-                    if item is not None:
-                        self.root_layout.insertItem(index, item)
-                        index += 1
+                _transfer_box_items(
+                    content_layout,
+                    self.root_layout,
+                    self.dialog,
+                    start_index=0,
+                    insert_at=self.insert_index,
+                )
         self.root_layout.removeWidget(scroll)
+        if self._saved_margins is not None:
+            self.root_layout.setContentsMargins(*self._saved_margins)
         scroll.takeWidget()
+        if isinstance(content, QWidget):
+            content.deleteLater()
         scroll.deleteLater()
         self.scroll = None
         self._wrapped = False
@@ -1563,16 +1642,30 @@ class AdaptiveDialog(QDialog):
             self._sheet_wrapper.wrap()
         chrome.show()
         controller.prepare_window(True)
+        compact_mobile_typography(self)
+        polish_surface_buttons(self)
         layout = self.layout()
         if layout is not None:
             layout.activate()
         chrome_h = chrome.sizeHint().height()
-        content_h = self._sheet_desired_height or self._sheet_natural_height
+        measured_content_h = self._sheet_desired_height or self._sheet_natural_height
+        scroll_w = self._sheet_wrapper.scroll if self._sheet_wrapper is not None else None
+        inner_content = scroll_w.widget() if scroll_w is not None else None
+        if inner_content is not None:
+            sheet_inner_w = max(200, bw - 2 * BOTTOM_SHEET_SIDE_MARGIN - 12)
+            inner_lay = inner_content.layout()
+            if inner_lay is not None:
+                inner_lay.activate()
+            hfw = inner_content.heightForWidth(sheet_inner_w)
+            if hfw > 0:
+                measured_content_h = max(measured_content_h, hfw + 12)
+            else:
+                measured_content_h = max(measured_content_h, inner_content.sizeHint().height() + 12)
         available_h = max(1, bh - sheet_top_inset(bh) - BOTTOM_SHEET_BOTTOM_MARGIN)
         full = self._sheet_full_screen
         if full is None:
-            full = (content_h + chrome_h) >= int(available_h * 0.68)
-        desired = None if full else content_h + chrome_h
+            full = (measured_content_h + chrome_h) >= int(available_h * 0.68)
+        desired = None if full else measured_content_h + chrome_h
         controller.present(
             bounds,
             full_screen=bool(full),
@@ -1580,8 +1673,7 @@ class AdaptiveDialog(QDialog):
             desired_height=desired,
             bottom_inset=max(self._sheet_bottom_inset, keyboard_bottom_inset(self)),
         )
-        compact_mobile_typography(self)
-        polish_surface_buttons(self)
+        pin_text_ink_deep(self, theme=self._sheet_theme)
         install_mobile_scroll_handlers(self)
         return True
 

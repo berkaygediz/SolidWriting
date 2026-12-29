@@ -58,6 +58,7 @@ from solidwriting.model.guides import (
     TableMoveGhost,
     TableMoveHandle,
 )
+from solidwriting.model.ops import locate_shape
 from solidwriting.model.position import DocPosition, DocSelection
 from solidwriting.model.table_grid import GridRect
 from solidwriting.model.text import (
@@ -1025,22 +1026,45 @@ class SelectionController:
             # mousedown must not re-run selection/caret logic.
             if "sw-obj-handle" in ev.target_classes:
                 return
-            # Editing a shape text box: a click INSIDE the box moves the caret
-            # there (not re-grab the shape); OUTSIDE commits and falls through
-            # to normal body handling.
+            # Editing a shape text box: a click INSIDE the interior moves the caret
+            # there; a click on the 5px border ring switches to object selection/move;
+            # OUTSIDE commits and falls through to normal body handling.
             editing_shape = deps.get_active_shape_text()
             stay_in_box = False
             if editing_shape:
                 r = deps.shape_text_rect(editing_shape)
-                stay_in_box = (
-                    r is not None
-                    and pt.page_index == r.page_index
-                    and pt.x >= r.x
-                    and pt.x < r.x + r.width
-                    and pt.y >= r.y
-                    and pt.y < r.y + r.height
-                )
-                if not stay_in_box:
+                if r is not None and pt.page_index == r.page_index:
+                    lx, ly = pt.x, pt.y
+                    loc_shp = locate_shape(deps.get_doc(), editing_shape)
+                    rot_deg = float(loc_shp.block.rotation or 0.0) if loc_shp is not None else 0.0
+                    if rot_deg:
+                        cx = r.x + r.width / 2.0
+                        cy = r.y + r.height / 2.0
+                        rad = math.radians(-rot_deg)
+                        cos_a, sin_a = math.cos(rad), math.sin(rad)
+                        dx_r, dy_r = lx - cx, ly - cy
+                        lx = cx + dx_r * cos_a - dy_r * sin_a
+                        ly = cy + dx_r * sin_a + dy_r * cos_a
+                    inside_box = (
+                        lx >= r.x
+                        and lx < r.x + r.width
+                        and ly >= r.y
+                        and ly < r.y + r.height
+                    )
+                    border_ring = 5.0
+                    on_border = inside_box and (
+                        (lx - r.x) <= border_ring
+                        or (r.x + r.width - lx) <= border_ring
+                        or (ly - r.y) <= border_ring
+                        or (r.y + r.height - ly) <= border_ring
+                    )
+                    if on_border:
+                        deps.exit_shape_text(True)
+                    elif inside_box:
+                        stay_in_box = True
+                    else:
+                        deps.exit_shape_text(False)
+                else:
                     deps.exit_shape_text(False)
             # Grab an object ONLY for a click genuinely inside the page - a
             # gray-area click is clamped onto the edge and must never "hit" a

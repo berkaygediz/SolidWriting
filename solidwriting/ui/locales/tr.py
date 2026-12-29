@@ -889,6 +889,9 @@ STRINGS: dict[str, str] = {
     "Template file not found: {name}": "Şablon dosyası bulunamadı: {name}",
     "Templates": "Şablonlar",
     "Templates folder": "Şablonlar klasörü",
+    "Theme Fonts": "Tema Yazı Tipleri",
+    "All Fonts": "Tüm Yazı Tipleri",
+    "Body": "Gövde",
     "Test Connection": "Bağlantıyı Test Et",
     "Testing the local connection...": "Yerel bağlantı test ediliyor...",
     (

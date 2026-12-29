@@ -429,6 +429,7 @@ class ObjectFrameDeps:
     on_crop_preview: Callable[[CropInsets], None]
     schedule_frame: Callable[[Callable[[], None]], object]
     cancel_frame: Callable[[object], None]
+    on_resize_commit_offset: Callable[[float, float, float, float], None] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -675,14 +676,20 @@ class ObjectFrame:
     def on_handle_up(self, ev: FramePointerEvent) -> None:
         """
         the FINAL size; any queued preview is dropped first."""
-        if self._drag is None:
+        drag = self._drag
+        if drag is None:
             return
         w, h = self._size_from_drag(ev)
+        dx = (drag.start_w - w) if drag.spec.dx == 0 else 0.0
+        dy = (drag.start_h - h) if drag.spec.dy == 0 else 0.0
         self._cancel_pending_move()
         self._drag = None
         self._end_drag()
         self._hide_ghost()
-        self._deps.on_resize_commit(w, h)
+        if self._deps.on_resize_commit_offset is not None:
+            self._deps.on_resize_commit_offset(w, h, dx, dy)
+        else:
+            self._deps.on_resize_commit(w, h)
 
     # ---- object move preview (overlay-only; no model mutation) --------------
     # A drag of an anchored image/shape would dispatch a transient move on

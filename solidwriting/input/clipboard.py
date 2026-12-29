@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from math import isfinite
-from typing import Final, Literal, cast
+from typing import Any, Final, Literal, cast
 from uuid import uuid4
 
 from unified_libs.unicode_text.utf16 import u16_len
@@ -251,7 +251,18 @@ def _paragraph_endpoints(
     """
     start = container_of(doc, from_pos.block_id)
     end = container_of(doc, to_pos.block_id)
-    if start is None or end is None or start.where != end.where or start.index > end.index:
+    if start is None or end is None:
+        # Support copying text inside a single table cell, footnote, endnote, or shape textbox.
+        paras = paragraphs_of(doc)
+        idx_by_id = {p.id: i for i, p in enumerate(paras)}
+        i0 = idx_by_id.get(from_pos.block_id)
+        i1 = idx_by_id.get(to_pos.block_id)
+        if i0 is None or i1 is None or i0 > i1:
+            return None
+        if i0 == i1 and from_pos.offset > to_pos.offset:
+            return None
+        return from_pos, to_pos
+    if start.where != end.where or start.index > end.index:
         return None
     blocks = container_blocks(doc, start.where)
     span = blocks[start.index : end.index + 1]
@@ -400,7 +411,10 @@ def _cell_paras(blocks: tuple[Block, ...]) -> tuple[FragmentBlock, ...]:
 
 
 def _cell_to_html(blocks: tuple[Block, ...]) -> str:
-    return fragment_to_html(DocFragment(blocks=_cell_paras(blocks), inline=False))
+    try:
+        return fragment_to_html(DocFragment(blocks=_cell_paras(blocks), inline=False))
+    except UnsupportedClipboardContent:
+        return f"<p>{_escape_html(_cell_to_plain_text(blocks))}</p>"
 
 
 def _cell_to_plain_text(blocks: tuple[Block, ...]) -> str:
@@ -458,8 +472,8 @@ _BLOCK_TAGS: Final[frozenset[str]] = frozenset(
 # Elements the HTML tokenizer treats as void (never pushed on the open stack).
 _VOID_TAGS: Final[frozenset[str]] = frozenset(
     {
-        "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
-        "meta", "param", "source", "track", "wbr",
+        "AREA", "BASE", "BR", "COL", "EMBED", "HR", "IMG", "INPUT", "LINK",
+        "META", "PARAM", "SOURCE", "TRACK", "WBR",
     }
 )
 
@@ -525,10 +539,10 @@ def _parse_inline_style(el: _El, base: CharStyle) -> CharStyle:
     if tag == "MARK":
         out = replace(out, highlight_color="#ffeb3b")
     st = el.style
-    bg = st.get("backgroundcolor", "")
+    bg = st.get("background-color", "") or st.get("backgroundcolor", "")
     if bg and bg != "transparent":
         out = replace(out, highlight_color=bg)
-    weight = st.get("fontweight", "")
+    weight = st.get("font-weight", "") or st.get("fontweight", "")
     weight_num = _parse_number_value(weight)
     if weight == "bold" or (isfinite(weight_num) and weight_num >= 600):
         out = replace(out, bold=True)
@@ -536,25 +550,32 @@ def _parse_inline_style(el: _El, base: CharStyle) -> CharStyle:
         weight and isfinite(weight_num) and weight_num < 600 and weight_num > 0
     ):
         out = replace(out, bold=False)
-    if st.get("fontstyle") == "italic":
+    if (st.get("font-style") or st.get("fontstyle")) == "italic":
         out = replace(out, italic=True)
-    deco = st.get("textdecoration", "")
-    deco_line = st.get("textdecorationline", "")
+    deco = st.get("text-decoration", "") or st.get("textdecoration", "")
+    deco_line = st.get("text-decoration-line", "") or st.get("textdecorationline", "")
     if "underline" in deco or "underline" in deco_line:
         out = replace(out, underline=True)
     if "line-through" in deco or "line-through" in deco_line:
         out = replace(out, strikethrough=True)
     if st.get("color"):
         out = replace(out, color=st["color"])
-    if st.get("fontfamily"):
-        out = replace(out, font_family=st["fontfamily"])
-    font_size = st.get("fontsize", "")
+    fam = st.get("font-family") or st.get("fontfamily")
+    if fam:
+        out = replace(out, font_family=fam)
+    font_size = (st.get("font-size", "") or st.get("fontsize", "")).strip().lower()
     size = float("nan")
     try:
-        size = float(font_size[:-2]) if font_size.endswith("px") else float("nan")
+        if font_size.endswith("px"):
+            size = float(font_size[:-2])
+        elif font_size.endswith("pt"):
+            size = float(font_size[:-2]) * (96.0 / 72.0)
+        elif font_size.endswith("em") or font_size.endswith("rem"):
+            unit = 3 if font_size.endswith("rem") else 2
+            size = float(font_size[:-unit]) * 16.0
     except ValueError:
         size = float("nan")
-    if font_size.endswith("px") and isfinite(size):
+    if isfinite(size):
         out = replace(out, font_size_px=min(96.0, max(6.0, size)))
     if len(tag) == 2 and tag[0] == "H" and tag[1] in "123456":
         out = replace(out, bold=True, font_size_px=float((32, 26, 22, 19, 17, 16)[int(tag[1]) - 1]))
@@ -591,9 +612,8 @@ class _TreeBuilder(HTMLParser):
                 )
             )
             return
-        # The parser's auto-close rule: a block-level start closes a still-open
-        # <p>/<li>.
-        if upper == "P" and self.stack[-1].tag == "P":
+        # The parser's auto-close rule: any block start closes a still-open <p>.
+        if upper in _CLOSES_P and self.stack[-1].tag == "P":
             self.stack.pop()
         elif upper == "LI" and self.stack[-1].tag == "LI":
             self.stack.pop()
@@ -644,18 +664,23 @@ def html_to_fragment(html: str) -> DocFragment | None:
     current: list[Run] = []
     current_align: Literal["left", "center", "right", "justify"] = "left"
 
-    def flush() -> None:
+    def flush(list_prop: Any = None) -> None:
         nonlocal current, current_align
         if len(current) == 0:
             return
+        para_style = replace(_DEFAULT_PARA, align=current_align)
+        if list_prop is not None:
+            para_style = replace(para_style, list=list_prop)
         blocks.append(
             FragmentBlock(
                 runs=normalize_runs(current, _DEFAULT_CHAR),
-                style=replace(_DEFAULT_PARA, align=current_align),
+                style=para_style,
             )
         )
         current = []
         current_align = "left"
+
+    list_stack: list[Literal["bullet", "ordered"]] = []
 
     def walk(node: _El | tuple[str], style: CharStyle) -> None:
         nonlocal current, current_align
@@ -672,10 +697,33 @@ def html_to_fragment(html: str) -> DocFragment | None:
             return
         if node.tag in ("STYLE", "SCRIPT", "HEAD"):
             return
+        if node.tag in ("UL", "OL"):
+            flush()
+            list_stack.append("ordered" if node.tag == "OL" else "bullet")
+            for child in node.children:
+                walk(child, style)
+            flush()
+            list_stack.pop()
+            return
+        if node.tag in ("TD", "TH"):
+            # Separate adjacent table cells with a tab so Excel/HTML tables never glue "AB".
+            if current and not current[-1].text.endswith("\t"):
+                current.append(Run(text="\t", style=style))
+            child_style = _parse_inline_style(node, style)
+            for child in node.children:
+                walk(child, child_style)
+            return
         is_block = node.tag in _BLOCK_TAGS
+        li_prop: Any = None
+        if node.tag == "LI" and list_stack:
+            from solidwriting.model.document import ParaListRef
+            from solidwriting.model.lists import DEFAULT_BULLET_LIST_ID, DEFAULT_NUMBER_LIST_ID
+
+            lid = DEFAULT_NUMBER_LIST_ID if list_stack[-1] == "ordered" else DEFAULT_BULLET_LIST_ID
+            li_prop = ParaListRef(list_id=lid, level=min(8, max(0, len(list_stack) - 1)))
         if is_block:
             flush()
-            ta = node.style.get("textalign", "")
+            ta = node.style.get("text-align", "") or node.style.get("textalign", "")
             if ta in ("center", "right", "justify"):
                 current_align = cast(
                     Literal["left", "center", "right", "justify"], ta
@@ -684,7 +732,7 @@ def html_to_fragment(html: str) -> DocFragment | None:
         for child in node.children:
             walk(child, child_style)
         if is_block:
-            flush()
+            flush(li_prop)
 
     walk(builder.root, _DEFAULT_CHAR)
     flush()

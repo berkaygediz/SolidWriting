@@ -1105,4 +1105,7 @@ STRINGS: dict[str, str] = {
     'Chart Elements': '차트 요소',
     'Create Graphic': '그래픽 만들기',
     'Layouts': '레이아웃',
+    "All Fonts": "모든 글꼴",
+    "Body": "본문",
+    "Theme Fonts": "테마 글꼴",
 }

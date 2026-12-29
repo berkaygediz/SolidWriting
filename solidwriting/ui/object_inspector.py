@@ -45,7 +45,7 @@ from solidwriting.ui.mobile_sheet import (
     is_mobile_viewport,
     polish_surface_buttons,
 )
-from solidwriting.ui.native_theme import resolve_theme_name
+from solidwriting.ui.native_theme import resolve_theme_name, scrollbar_stylesheet
 from solidwriting.ui.ui_tokens import tokens_for
 
 __all__ = [
@@ -126,6 +126,8 @@ class FormatObjectInspector(QFrame):
         self._tabs = QTabWidget(self)
         self._tabs.setObjectName("format-inspector-tabs")
         self._tabs.setAccessibleName("Format object tabs")
+        self._tabs.setUsesScrollButtons(True)
+        self._tabs.setElideMode(Qt.TextElideMode.ElideRight)
         self._tab_scrolls: list[QScrollArea] = []
         root.addWidget(self._tabs, 1)
 
@@ -144,6 +146,7 @@ class FormatObjectInspector(QFrame):
         # Tab 1: Layout & Position
         pos_tab = QWidget()
         pos_form = QFormLayout(pos_tab)
+        pos_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         pos_form.setSpacing(6)
 
         self._w_spin = QDoubleSpinBox(pos_tab)
@@ -211,6 +214,7 @@ class FormatObjectInspector(QFrame):
         # Tab 2: Fill & Line
         fill_tab = QWidget()
         fill_form = QFormLayout(fill_tab)
+        fill_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         fill_form.setSpacing(6)
 
         self._fill_edit = QLineEdit(fill_tab)
@@ -244,6 +248,7 @@ class FormatObjectInspector(QFrame):
         # Tab 3: Picture & Crop
         pic_tab = QWidget()
         pic_form = QFormLayout(pic_tab)
+        pic_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         pic_form.setSpacing(6)
 
         self._crop_l = self._make_pct_spin(pic_tab)
@@ -310,7 +315,8 @@ class FormatObjectInspector(QFrame):
         return sp
 
     def apply_theme(self, mode: str = "light") -> None:
-        theme = tokens_for(resolve_theme_name(mode))
+        theme_name = resolve_theme_name(mode)
+        theme = tokens_for(theme_name)
         self.setStyleSheet(
             f"QFrame#format-object-inspector {{ background: {theme.surface_card}; "
             f"color: {theme.ink_primary}; border-left: 1px solid {theme.border_subtle}; }}"
@@ -329,6 +335,7 @@ class FormatObjectInspector(QFrame):
             f"QPushButton#inspector-close-btn {{ background: transparent; border: none; "
             f"border-radius: 4px; font-size: 14px; font-weight: 600; padding: 0; }}"
             f"QPushButton#inspector-close-btn:hover {{ background: {theme.surface_hover}; }}"
+            + scrollbar_stylesheet(theme_name)
         )
 
     def load_object(
@@ -575,7 +582,8 @@ class SelectionPane(QFrame):
         polish_surface_buttons(self)
 
     def apply_theme(self, mode: str = "light") -> None:
-        theme = tokens_for(resolve_theme_name(mode))
+        theme_name = resolve_theme_name(mode)
+        theme = tokens_for(theme_name)
         self.setStyleSheet(
             f"QFrame#selection-pane {{ background: {theme.surface_card}; "
             f"color: {theme.ink_primary}; border-left: 1px solid {theme.border_subtle}; }}"
@@ -588,6 +596,7 @@ class SelectionPane(QFrame):
             f"QListWidget, QLineEdit {{ background: {theme.surface_subtle}; "
             f"color: {theme.ink_primary}; border: 1px solid {theme.border_subtle}; "
             f"border-radius: 4px; }}"
+            + scrollbar_stylesheet(theme_name)
         )
 
     def set_entries(

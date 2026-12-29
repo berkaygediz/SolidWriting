@@ -1458,9 +1458,8 @@ class PaintLayer:
         self._push_remote()
 
     def _push_remote(self) -> None:
-        for surface in self._placeholders:
-            if surface is not None:
-                surface.set_remote_overlays(self._remote)
+        for surface in self._mounted.values():
+            surface.set_remote_overlays(self._remote)
 
     # dirty helper
     def invalidate_pages(self, page_indexes: Sequence[int]) -> None:

@@ -99,12 +99,16 @@ UNIFIED_LIBS_ROOT_PACKAGES = (
     "msdoc",
     "ooxml",
     "opc",
+    "metafile",
+    "svg",
 )
 REQUIRED_UNIFIED_LIBS_FILES = (
     "__init__.py",
     *(f"{package}/__init__.py" for package in UNIFIED_LIBS_ROOT_PACKAGES),
     "xml/nodes.py",
     "ooxml/wml/__init__.py",
+    "ooxml/chart_writer.py",
+    "ooxml/diagrams.py",
 )
 
 LEGAL_ROOT_FILES = (

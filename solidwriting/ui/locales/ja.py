@@ -1127,4 +1127,7 @@ STRINGS: dict[str, str] = {
     'Chart Elements': 'グラフ要素',
     'Create Graphic': 'グラフィックの作成',
     'Layouts': 'レイアウト',
+    "All Fonts": "すべてのフォント",
+    "Body": "本文",
+    "Theme Fonts": "テーマのフォント",
 }

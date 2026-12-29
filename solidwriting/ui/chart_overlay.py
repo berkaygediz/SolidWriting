@@ -60,8 +60,19 @@ class _OverlayPopover(QFrame):
         apply_dialog_theme(self, self._theme)
 
     def show_beside(self, anchor: QWidget) -> None:
+        from PySide6.QtGui import QGuiApplication
+
         self.adjustSize()
         pos = anchor.mapToGlobal(QPoint(anchor.width() + 6, 0))
+        screen = QGuiApplication.screenAt(pos) or QGuiApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            x = pos.x()
+            if x + self.width() > avail.right() - 4:
+                x = anchor.mapToGlobal(QPoint(-self.width() - 6, 0)).x()
+            x = max(avail.left() + 4, min(x, avail.right() - self.width() - 4))
+            y = max(avail.top() + 4, min(pos.y(), avail.bottom() - self.height() - 4))
+            pos = QPoint(x, y)
         self.move(pos)
         self.show()
         self.raise_()
@@ -291,8 +302,21 @@ class ChartStyleColorPopover(_OverlayPopover):
         self._on_change(updated)
 
     def _apply_palette(self, palette: tuple[str, ...]) -> None:
+        is_pie = self._spec.kind in ("pie", "doughnut")
         updated_series = tuple(
-            replace(s, fill_color=palette[i % len(palette)])
+            replace(
+                s,
+                fill_color=palette[i % len(palette)],
+                stroke_color=palette[i % len(palette)],
+                point_colors=(
+                    tuple(
+                        palette[j % len(palette)]
+                        for j in range(max(len(s.values), len(palette)))
+                    )
+                    if is_pie
+                    else s.point_colors
+                ),
+            )
             for i, s in enumerate(self._spec.series)
         )
         updated = replace(self._spec, series=updated_series)
@@ -532,6 +556,7 @@ class ChartInlineDataOverlay(QFrame):
         *,
         on_update_chart: Callable[[str, ChartSpec], None],
         on_open_in_solidsheets: Callable[[str], None] | None = None,
+        on_close: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("sw-chart-inline-data")
@@ -543,6 +568,7 @@ class ChartInlineDataOverlay(QFrame):
         self._syncing = False
         self._on_update_chart = on_update_chart
         self._on_open_in_solidsheets = on_open_in_solidsheets
+        self._on_close = on_close
         self._theme: ThemeName = "light"
 
         root = QVBoxLayout(self)
@@ -578,7 +604,13 @@ class ChartInlineDataOverlay(QFrame):
         close_btn.setText("\u00d7")
         close_btn.setFixedSize(22, 22)
         close_btn.setAccessibleName("Close inline chart data sheet")
-        close_btn.clicked.connect(self.hide)
+
+        def _handle_close() -> None:
+            self.hide()
+            if self._on_close is not None:
+                self._on_close()
+
+        close_btn.clicked.connect(_handle_close)
         self._close_btn = close_btn
         hdr.addWidget(close_btn)
         root.addLayout(hdr)

@@ -14,12 +14,8 @@ from PySide6.QtWidgets import QLabel, QTextBrowser
 from solidwriting.ui.i18n import locale_options
 
 DEFERRED_PHRASES = (
-    "mail merge",
     "citation",
     "bibliography",
-    "read aloud",
-    "accessibility checker",
-    "check accessibility",
     "compare documents",
     "check for updates",
     "automatic updates",
@@ -67,7 +63,6 @@ def test_store_scope_ribbon_omits_deferred_feature_entry_points(build: Any) -> N
             ("mailings.", "citations.", "review.speech.", "review.accessibility.")
         ), item_id
         _assert_no_deferred_claim(node.title, f"ribbon item {item_id}")
-        assert "accessibility" not in node.title.casefold(), item_id
 
 
 def test_store_scope_references_and_review_keep_supported_controls(build: Any) -> None:

@@ -151,18 +151,17 @@ class PdfMeasureContext:
         self._font = value
 
     def measure_text(self, text: str) -> PdfMeasureMetrics:
-        parsed = parse_font(self.font)
+        font_str = self._font
+        parsed = parse_font(font_str)
         resolved = parsed.resolved
         scale = parsed.size_px / resolved.font.units_per_em
 
-        # The same lines come
-        # back on every repaint (the layout's paint path measures through
-        # here) and on every warm keystroke's measure fan-out. Cache it; the
-        # vertical metrics below are cheap resolved-face lookups.
-        fallbacks = tuple(
-            active_fallback_for(script) for script in ("cjk", "hangul", "arabic", "hebrew")
+        fallbacks = (
+            active_fallback_for("cjk"),
+            active_fallback_for("hangul"),
+            active_fallback_for("arabic"),
+            active_fallback_for("hebrew"),
         )
-        # Registration can replace a fallback face without changing the primary.
         fallback_faces: tuple[tuple[FontFace, bool], ...] = ()
         if not text.isascii():
             fallback_faces = tuple(
@@ -171,20 +170,21 @@ class PdfMeasureContext:
                 if family is not None
                 for face in (resolve_font(family, False, False),)
             )
-        key = (self._font, text, resolved.font, fallbacks, fallback_faces)
+        key = (font_str, text, resolved.font, fallbacks, fallback_faces)
         width = self._widths.get(key)
         if width is None:
             if text == "":
                 width = 0.0
             else:
-                # Split by face so fallback-face advances are used for characters
-                # the primary face lacks - this must agree with the PDF paint path.
                 segs = segment_by_face(text, resolved, requested_family=parsed.family)
                 width = 0.0
                 for seg in segs:
                     width += word_advance(seg.face.font, seg.text, parsed.size_px)
             if len(self._widths) >= _MEASURE_WIDTH_CACHE_MAX:
-                self._widths.clear()
+                # Evict oldest half instead of flushing 100% of warm entries.
+                drop = len(self._widths) // 2
+                for old_k in list(self._widths.keys())[:drop]:
+                    del self._widths[old_k]
             self._widths[key] = width
 
         # Vertical metrics always come from the primary face: line height is

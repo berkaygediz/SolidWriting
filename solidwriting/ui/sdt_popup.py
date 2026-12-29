@@ -4,16 +4,16 @@ r"""The SDT chooser popup."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final
 
 import shiboken6
 from PySide6.QtCore import QDate, QEvent, QObject, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QPalette
 from PySide6.QtWidgets import (
     QApplication,
-    QDateEdit,
     QFrame,
     QLabel,
     QListWidget,
@@ -125,20 +125,62 @@ class SdtPopupDeps:
     dispatch: Callable[[Command], None]
     focus_proxy: Callable[[], None]
     theme: ThemeName = "light"
+    get_theme: Callable[[], ThemeName] | None = None
+    get_scope: Callable[[DocPosition], Any] | None = None
+    get_zoom: Callable[[], float] | None = None
+
+
+_MONTH_FULL = (
+    "", "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+_MONTH_ABBR = (
+    "", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+_WEEKDAY_FULL = (
+    "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+)
+_WEEKDAY_ABBR = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_DATE_TOKEN_RE = re.compile(r"'[^']*'|yyyy|yy|MMMM|MMM|MM|M|dddd|ddd|dd|d")
 
 
 def format_date_text(fmt: str, year: int, month: int, day: int) -> str:
-    """
-    ``yyyy → MM → M → dd → d``, each an eager global replace. ``M(?!M)`` and
-    ``d(?!d)`` need no lookahead here: the ``MM``/``dd`` pass before them has
-    already consumed every adjacent pair, so only isolated letters remain.
-    """
-    out = fmt.replace("yyyy", str(year))
-    out = out.replace("MM", f"{month:02d}")
-    out = out.replace("M", str(month))
-    out = out.replace("dd", f"{day:02d}")
-    out = out.replace("d", str(day))
-    return out
+    """Single-pass OOXML date picture formatter (handles yyyy, yy, MMMM..M, dddd..d)."""
+    import datetime as _dt
+
+    try:
+        wd = _dt.date(year, month, day).weekday()
+    except ValueError:
+        wd = 0
+
+    def _sub(match: re.Match[str]) -> str:
+        tok = match.group(0)
+        if tok.startswith("'") and tok.endswith("'"):
+            return tok[1:-1]
+        if tok == "yyyy":
+            return f"{year:04d}"
+        if tok == "yy":
+            return f"{year % 100:02d}"
+        if tok == "MMMM":
+            return _MONTH_FULL[month] if 1 <= month <= 12 else str(month)
+        if tok == "MMM":
+            return _MONTH_ABBR[month] if 1 <= month <= 12 else str(month)
+        if tok == "MM":
+            return f"{month:02d}"
+        if tok == "M":
+            return str(month)
+        if tok == "dddd":
+            return _WEEKDAY_FULL[wd]
+        if tok == "ddd":
+            return _WEEKDAY_ABBR[wd]
+        if tok == "dd":
+            return f"{day:02d}"
+        if tok == "d":
+            return str(day)
+        return tok
+
+    return _DATE_TOKEN_RE.sub(_sub, fmt)
 
 
 def _panel_palette(theme: ThemeName) -> QPalette:
@@ -239,16 +281,20 @@ class SdtPopup:
         if props is None or not ranges:
             return
         first = ranges[0]
+        pos = DocPosition(block_id=first.block_id, offset=first.start)
+        scope = self._deps.get_scope(pos) if self._deps.get_scope is not None else None
         rect = caret_rect(
             self._deps.get_tree(),
-            DocPosition(block_id=first.block_id, offset=first.start),
-            None,  # ``scope`` - no story scope exists here
+            pos,
+            scope,
         )
         if rect is None:
             return
         at = self._deps.caret_to_container(rect)
         if at is None:
             return
+        zoom = self._deps.get_zoom() if self._deps.get_zoom is not None else 1.0
+        theme = self._resolve_theme()
         scroll_x, scroll_y = self._deps.scroll_offset()
         container = self._deps.container
         view_w, view_h = max(1, container.width()), max(1, container.height())
@@ -256,23 +302,28 @@ class SdtPopup:
         panel = QFrame()
         panel.setWindowFlag(Qt.WindowType.Popup)
         panel.setAccessibleName("Content control chooser")
-        palette = _panel_palette(self._deps.theme)
+        palette = _panel_palette(theme)
         panel.setPalette(palette)
         panel.setAutoFillBackground(True)  # the theme ground
         font = panel.font()
         font.setPixelSize(_PANEL_FONT_PX)
         panel.setFont(font)
         panel.setMinimumWidth(_PANEL_MIN_WIDTH_PX)
-        panel.setMaximumHeight(_PANEL_MAX_HEIGHT_PX)
+        panel.setMaximumHeight(
+            max(_PANEL_MAX_HEIGHT_PX, 360)
+            if props.type == "date"
+            else _PANEL_MAX_HEIGHT_PX
+        )
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(
             _PANEL_PADDING_PX, _PANEL_PADDING_PX, _PANEL_PADDING_PX, _PANEL_PADDING_PX
         )
         layout.setSpacing(0)
         if props.type == "date":
-            layout.addWidget(self._date_editor(sdt_id, props, mobile=mobile))
+            layout.addWidget(self._date_editor(sdt_id, props, mobile=mobile, theme=theme))
         else:
             layout.addWidget(self._item_list(sdt_id, props, mobile=mobile))
+        self._last_zoom = zoom
         if mobile:
             compact_mobile_typography(panel)
             screen = container.screen() or QApplication.primaryScreen()
@@ -281,11 +332,11 @@ class SdtPopup:
                 panel.setMinimumWidth(min(_PANEL_MIN_WIDTH_PX + 80, max(180, avail.width() - 16)))
                 panel.setMaximumHeight(min(_PANEL_MAX_HEIGHT_PX, max(140, avail.height() - 32)))
         panel.adjustSize()
-        # ``left / top + rect.height + 4`` - the height stays in layout
+        rect_h = rect.height * zoom
         anchor = container.mapToGlobal(
             QPoint(
                 round(at[0] - scroll_x),
-                round(at[1] - scroll_y + rect.height + _PANEL_GAP_PX),
+                round(at[1] - scroll_y + rect_h + _PANEL_GAP_PX),
             )
         )
         px, py = anchor.x(), anchor.y()
@@ -297,7 +348,7 @@ class SdtPopup:
             max_y = max(avail.top() + margin, avail.bottom() - panel.height() - margin + 1)
             px = max(avail.left() + margin, min(px, max_x))
             if py + panel.height() > avail.bottom() - margin + 1:
-                above = anchor.y() - panel.height() - round(rect.height) - 2 * _PANEL_GAP_PX
+                above = anchor.y() - panel.height() - round(rect_h) - 2 * _PANEL_GAP_PX
                 py = above if above >= avail.top() + margin else max_y
             py = max(avail.top() + margin, min(py, max_y))
         panel.move(int(px), int(py))
@@ -317,9 +368,16 @@ class SdtPopup:
 
         QTimer.singleShot(0, run)
 
+    def _resolve_theme(self) -> ThemeName:
+        if self._deps.theme != "light":
+            return self._deps.theme
+        if self._deps.get_theme is not None:
+            return self._deps.get_theme()
+        return self._deps.theme
+
     def _item_list(self, sdt_id: str, props: SdtProps, *, mobile: bool = False) -> QWidget:
         items = props.list_items or ()
-        theme = self._deps.theme
+        theme = self._resolve_theme()
         if not items:
             empty = QLabel("(no list items)")
             empty.setObjectName("sw-sdt-pop-empty")
@@ -359,59 +417,73 @@ class SdtPopup:
         return listing
 
     def _date_editor(
-        self, sdt_id: str, props: SdtProps, *, mobile: bool = False
+        self,
+        sdt_id: str,
+        props: SdtProps,
+        *,
+        mobile: bool = False,
+        theme: ThemeName | None = None,
     ) -> QWidget:
-        theme = self._deps.theme
-        edit = QDateEdit()
-        edit.setAccessibleName("Pick a date")
-        edit.setCalendarPopup(True)
-        edit.setDisplayFormat(_ISO_DATE_FORMAT)  # ``<input type=date>``
-        # ``background``/``color``/``border`` of the ``QDateEdit`` rule.
-        edit.setPalette(
-            palette_with(
-                theme,
-                {
-                    QPalette.ColorRole.Window: theme_pick(_DATE_SURFACE, theme),
-                    QPalette.ColorRole.Base: theme_pick(_DATE_SURFACE, theme),
-                    QPalette.ColorRole.Text: theme_pick(_PANEL_TEXT, theme),
-                    QPalette.ColorRole.Light: theme_pick(_BORDER, theme),
-                    QPalette.ColorRole.Dark: theme_pick(_BORDER, theme),
-                },
-            )
-        )
-        edit.setAutoFillBackground(True)
-        if mobile:
-            edit.setMinimumHeight(44)
-        edit_font = edit.font()
-        edit_font.setPixelSize(_PANEL_FONT_PX)
-        edit.setFont(edit_font)
-        seed = self._seed_date(sdt_id, props)
-        edit.setDate(seed)  
+        from PySide6.QtWidgets import QCalendarWidget, QDateEdit, QHBoxLayout, QPushButton
 
-        def commit(day: QDate) -> None:
+        active_theme = theme or self._resolve_theme()
+        host = QWidget()
+        vlay = QVBoxLayout(host)
+        vlay.setContentsMargins(2, 2, 2, 2)
+        vlay.setSpacing(6)
+
+        seed = self._seed_date(sdt_id, props)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(6)
+        edit = QDateEdit(seed, host)
+        edit.setCalendarPopup(True)
+        edit.setDisplayFormat("yyyy-MM-dd")
+        edit.setAccessibleName("Date value")
+        if mobile:
+            edit.setMinimumHeight(38)
+        today_btn = QPushButton("Today", host)
+        if mobile:
+            today_btn.setMinimumHeight(38)
+        top.addWidget(edit, 1)
+        top.addWidget(today_btn)
+        vlay.addLayout(top)
+
+        cal = QCalendarWidget(host)
+        cal.setAccessibleName("Pick a date")
+        cal.setGridVisible(True)
+        cal.setSelectedDate(seed)
+        cal.setPalette(_panel_palette(active_theme))
+        vlay.addWidget(cal)
+
+        def apply_day(day: QDate) -> None:
             fmt = props.date_format or _DEFAULT_DATE_FORMAT
             text = format_date_text(fmt, day.year(), day.month(), day.day())
             self._deps.dispatch(set_sdt_content(sdt_id, text))
 
-        def finish(day: QDate) -> None:  # closes the popover
-            commit(day)
+        def finish(day: QDate) -> None:
+            apply_day(day)
             self.close()
             self._deps.focus_proxy()
 
-        # 1c. Qt raises ``dateChanged`` for every segment the user
-        # completes, whereas the host widget raised ``change`` only once the whole
-        # value was valid. Closing on that signal tore the panel away under
-        # the first digit typed, so the control could not be filled in at all
-        # (measured: the second distinct date change destroyed the panel).
-        # Typing therefore applies live and a real pick or a confirm closes.
-        edit.dateChanged.connect(commit)
-        calendar = edit.calendarWidget()
-        if calendar is not None:
-            calendar.clicked.connect(finish)
-        line = edit.lineEdit()
-        if line is not None:
-            line.returnPressed.connect(lambda: finish(edit.date()))
-        return edit
+        def on_edit_changed(day: QDate) -> None:
+            if cal.selectedDate() != day:
+                cal.setSelectedDate(day)
+            apply_day(day)
+
+        def _close_popup(_d: QDate) -> None:
+            self.close()
+            self._deps.focus_proxy()
+
+        edit.dateChanged.connect(on_edit_changed)
+        popup_cal = edit.calendarWidget()
+        if popup_cal is not None:
+            popup_cal.clicked.connect(_close_popup)
+        cal.clicked.connect(finish)
+        cal.activated.connect(finish)
+        today_btn.clicked.connect(lambda: finish(QDate.currentDate()))
+        return host
 
     def _seed_date(self, sdt_id: str, props: SdtProps) -> QDate:
         text = self._current_text(sdt_id)

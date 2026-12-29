@@ -547,6 +547,7 @@ _TEXT_INK_ROLES: Final[tuple[QPalette.ColorRole, ...]] = (
 
 _PINNED_CONTROL_TYPES: Final[tuple[type[QWidget], ...]] = (
     QAbstractButton,
+    QCheckBox,
     QComboBox,
     QMenuBar,
     QMenu,
@@ -753,6 +754,8 @@ class _HoverFaceFilter(QObject):
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: ANN201
         if not isinstance(watched, (QAbstractButton, QComboBox)):
             return False
+        if isinstance(watched, (QCheckBox, QRadioButton)):
+            return False
         kind = event.type()
         if kind == QEvent.Type.Enter:
             if isinstance(watched, QAbstractButton) and (
@@ -780,6 +783,8 @@ def install_hover_deep(root: QWidget, theme: ThemeName) -> int:
     watched = 0
     for widget in root.findChildren(QWidget):
         if not isinstance(widget, (QAbstractButton, QComboBox)):
+            continue
+        if isinstance(widget, (QCheckBox, QRadioButton)):
             continue
         if widget.property(_HOVER_ON_MARK):
             _paint_button_face(widget, _rest_face(widget))

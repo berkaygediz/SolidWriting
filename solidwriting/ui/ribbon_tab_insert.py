@@ -1070,6 +1070,20 @@ class InsertTabMixin:
             "field you can restyle and refill as a unit. A selection spanning "
             "two paragraphs cannot be wrapped.",
         )
+        plain_btn = self.small_btn(
+            ICONS["sdtText"],
+            "Plain Text",
+            "Plain text content control (single-format editable field)",
+            lambda: self._insert_sdt("plainText", {"alias": "Plain Text"}),
+        )
+        _extend_tip(
+            plain_btn,
+            "Insert an unformatted text field for short single-line values "
+            "such as names or codes.",
+        )
+        self.end_col(prev)
+
+        prev = self.begin_col()
         check_btn = self.small_btn(
             ICONS["sdtCheckbox"],
             "Check Box",
@@ -1080,6 +1094,17 @@ class InsertTabMixin:
             check_btn,
             "Insert a clickable check box. Clicking it in the document toggles "
             "it: no dialog and no keystroke needed.",
+        )
+        combo_btn = self.small_btn(
+            ICONS["sdtDropdown"],
+            "Combo Box",
+            "Combo box content control (list choices plus custom typing)",
+            self._insert_combobox_sdt,
+        )
+        _extend_tip(
+            combo_btn,
+            "Insert a combo box that offers preset choices while still "
+            "letting you type a custom value directly.",
         )
         self.end_col(prev)
 
@@ -1909,6 +1934,45 @@ class InsertTabMixin:
             self._flash(SDT_INSERT_FLASH["richText"] + " It wraps the selected image.")
             return
         self._insert_sdt("richText", {"alias": "Text"})
+
+    def _insert_combobox_sdt(self: Any) -> None:
+        from solidwriting.ui import ribbon_commands
+
+        if bool(getattr(self.app, "readonly", False)) or self.app.runtime.mode != "edit":
+            self._flash("Editing is off. Switch to Edit mode to insert.")
+            return
+        if self.app.runtime.selection is None:
+            ensure = getattr(self.app, "_ensure_paragraph_selection", None)
+            if callable(ensure):
+                ensure()
+
+        def submit(raw: str) -> None:
+            items = [s.strip() for s in raw.split(",") if s.strip()]
+            self._insert_sdt(
+                "comboBox",
+                {
+                    "alias": "Combo Box",
+                    "list_items": tuple(SdtListItem(display=s, value=s) for s in items),
+                },
+            )
+
+        self._input_dlg = self._dialog(
+            ribbon_commands.show_input_dialog(
+                InputDialogOptions(
+                    title="Combo box",
+                    label="Preset choices (comma-separated)",
+                    initial="Option A, Option B, Option C",
+                    ok_label="Insert",
+                    validate=lambda v: (
+                        None
+                        if any(s.strip() for s in v.split(","))
+                        else "Enter at least one item."
+                    ),
+                    on_submit=submit,
+                    theme=self.app.theme_name,
+                )
+            )
+        )
 
     def _insert_dropdown_sdt(self: Any) -> None:
 

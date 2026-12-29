@@ -852,6 +852,9 @@ KEYS: tuple[str, ...] = (
     'Chart Elements',
     'Create Graphic',
     'Layouts',
+    'All Fonts',
+    'Body',
+    'Theme Fonts',
 )
 
 STRINGS: dict[str, str] = {key: key for key in KEYS}

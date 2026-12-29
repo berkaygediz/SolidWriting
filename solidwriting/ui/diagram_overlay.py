@@ -116,6 +116,7 @@ class DiagramTextPaneOverlay(QFrame):
         *,
         on_update_diagram: Callable[[str, DiagramSpec], None] | None = None,
         on_select_node: Callable[[int], None] | None = None,
+        on_close: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("sw-diagram-text-pane")
@@ -130,6 +131,7 @@ class DiagramTextPaneOverlay(QFrame):
         self._syncing = False
         self._on_update_diagram = on_update_diagram
         self._on_select_node = on_select_node
+        self._on_close = on_close
         self._theme: ThemeName = "light"
 
         root = QVBoxLayout(self)
@@ -146,7 +148,13 @@ class DiagramTextPaneOverlay(QFrame):
         close_btn.setText("\u00d7")
         close_btn.setFixedSize(22, 22)
         close_btn.setAccessibleName("Close diagram text pane")
-        close_btn.clicked.connect(self.hide)
+
+        def _handle_close() -> None:
+            self.hide()
+            if self._on_close is not None:
+                self._on_close()
+
+        close_btn.clicked.connect(_handle_close)
         self._close_btn = close_btn
         hdr.addWidget(close_btn)
         root.addLayout(hdr)
@@ -175,7 +183,6 @@ class DiagramTextPaneOverlay(QFrame):
             b.setToolTip(tip)
             b.setFixedHeight(24)
             b.setMinimumWidth(24)
-            b.setStyleSheet("padding: 0px 4px;")
             b.clicked.connect(cb)
             btn_row.addWidget(b)
         root.addLayout(btn_row)
@@ -189,7 +196,9 @@ class DiagramTextPaneOverlay(QFrame):
     def apply_theme(self, theme: ThemeName | str) -> None:
         self._theme = resolve_theme_name(theme)
         apply_dialog_theme(self, self._theme)
-        self._close_btn.setStyleSheet("padding: 0px; font-weight: 700;")
+        cf = self._close_btn.font()
+        cf.setBold(True)
+        self._close_btn.setFont(cf)
 
     def load_diagram(self, block_id: str, spec: DiagramSpec) -> None:
         """Load `spec` into the live outline pane."""

@@ -105,14 +105,18 @@ def test_the_font_family_combo_is_editable_so_any_family_can_be_typed(
     assert combo.lineEdit() is not None
     assert combo.lineEdit().placeholderText() == "Font family"
     labels = tuple(combo.itemText(i) for i in range(combo.count()))
-    assert labels[: len(TS_FONT_LABELS)] == TS_FONT_LABELS
+    # First 5 rows are the Theme Fonts section (header, Headings, Body, sep, All Fonts header).
+    offset = 5
+    assert labels[0] == "Theme Fonts"
+    assert labels[4] == "All Fonts"
+    assert labels[offset : offset + len(TS_FONT_LABELS)] == TS_FONT_LABELS
     # The tail is the installed system families (OOXML's own behaviour).
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
         _system = QFontDatabase().families()
     system = tuple(f for f in _system if f and f not in TS_FONT_LABELS)
-    assert labels[len(TS_FONT_LABELS) :] == system
-    for i in range(len(TS_FONT_LABELS)):
+    assert labels[offset + len(TS_FONT_LABELS) :] == system
+    for i in range(offset, offset + len(TS_FONT_LABELS)):
         assert combo.itemData(i) != combo.itemText(i)  # stack vs label
         assert str(combo.itemData(i)).endswith(("sans-serif", "serif", "monospace"))
 

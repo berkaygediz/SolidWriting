@@ -1257,12 +1257,13 @@ class ViewTabMixin:
         self.end_col(prev)
 
         prev = self.begin_col(spacing=1)
-        self.check_box(
+        nav_cb = self.check_box(
             "Navigation",
             "Navigator (headings, pages, objects, bookmarks)",
             not app.outline.isHidden(),
             lambda want: app.set_outline_open(want),
         )
+        self._view_nav_btn = nav_cb
 
         def on_marks(want: bool) -> None:
             if want != layer.get_show_formatting_marks():
@@ -1354,6 +1355,6 @@ class DeveloperTabMixin:
         self.big_btn(
             ICONS["save"],
             "Export\nBuilder",
-            "Generate a Python document builder that reconstructs this document",
-            lambda: self.app.open_document_tree_inspector(),
+            "Generate and export Python builder code that reconstructs this document",
+            lambda: self.app.export_document_builder_code(),
         )

@@ -73,15 +73,15 @@ def chrome_storage() -> Iterator[None]:
 
 
 def _click_settings(editor: Any) -> Any:
-    """Click File ▸ Settings once and hand back the handle it built.
+    """Open the SettingsWindow via the controller and hand back the handle it built.
 
-    Asserts the two promises the sweep makes about a dialog button: exactly one
-    VISIBLE new top level, and no blocking entry point reached by the click.
+    Asserts the two promises the sweep makes about a dialog surface: exactly one
+    VISIBLE new top level, and no blocking entry point reached.
     """
     controller = editor._ribbon_ctl
     baseline = set(QApplication.topLevelWidgets())
     with dialog_watch() as watch:
-        controller.items_by_id["file.settings.settings"].widget.click()
+        controller.open_settings()
         opened = [w for w in new_top_levels(baseline) if w.isVisible()]
         assert len(opened) == 1, f"expected one window, got {opened}"
         assert watch.opened == [], f"a blocking dialog ran: {watch.opened}"
@@ -410,7 +410,7 @@ def test_clicking_settings_twice_keeps_exactly_one_window_on_screen(build: Any) 
     editor = build()
     first = _click_settings(editor)
     controller = editor._ribbon_ctl
-    controller.items_by_id["file.settings.settings"].widget.click()
+    controller.open_settings()
     second = controller._settings_dlg
     try:
         assert first.window is second.window

@@ -476,14 +476,20 @@ def _populate(
     menu.setFont(font)
     menu.setMinimumWidth(200)
     menu.setMaximumWidth(320)
+    prev_was_sep = True
     for entry in entries:
-        if entry.kind == "sep":  
+        if entry.kind == "sep":
+            if prev_was_sep:
+                continue
+            prev_was_sep = True
             widget = _separator_row(theme)
             filter_ = None
-        elif entry.kind == "header":  
+        elif entry.kind == "header":
+            prev_was_sep = False
             widget = _header_row(entry.label, theme)
             filter_ = None
         else:
+            prev_was_sep = False
             widget, rest, hover = _item_row(entry, theme)  
             widget.setMouseTracking(True)  # hover Move reaches the filter
             filter_ = _RowFilter(

@@ -5175,6 +5175,8 @@ def _layout_document(
                         pb.table is not None
                         or pb.image is not None
                         or pb.equation is not None
+                        or pb.shape is not None
+                        or pb.custom is not None
                         or any(
                             any(
                                 f.text.strip() != "" or f.equation is not None
@@ -6346,7 +6348,7 @@ def _layout_document(
                 isinstance(block, ImageBlock)
                 for _, _, (entries, _) in measures for block, _ in entries
             )
-            flow_end = max(y + chunk_h, page_end_y[page.index]) if has_images else y + chunk_h
+            flow_end = max(y + chunk_h, page_end_y[page.index])
             fits = flow_end + h <= bottom_y()
             if fits or (take == 1 and not col_has_content()):
                 if not fits and has_images:
@@ -6389,7 +6391,15 @@ def _layout_document(
                 if take <= 0:
                     take = max(1, fit) if not col_has_content() else 0
             if take > 0 and has_notes:
+                orig_take = take
                 take = fit_chunk_with_notes(lines, i, take)
+                # Re-verify widow/orphan constraints when footnote reservation shrank take.
+                if take < orig_take and take > 0 and col_has_content():
+                    widow = block.style.widow_control is not False
+                    if widow and i == 0 and take < ORPHAN_MIN:
+                        take = 0
+                    elif widow and remaining - take == 1 and take > WIDOW_MIN - 1:
+                        take -= WIDOW_MIN - 1
             if take > 0:
                 place_run(block, lines, i, take)
                 i += take
@@ -6716,8 +6726,37 @@ def _layout_document(
             behind=True if a.behind else None,
             front=None if a.behind else True,
         )
-        ax = ox + a.offset_x_px
-        ay = oy + a.offset_y_px
+        if a.align is None:
+            ax = ox + a.offset_x_px
+        elif a.align == "right":
+            if a.rel_from_h == "page":
+                ax = sec.page_width_px - sb.width_px
+            elif a.rel_from_h == "column":
+                ax = col_x() + col_width - sb.width_px
+            else:
+                ax = content_right - sb.width_px
+        elif a.align == "center":
+            if a.rel_from_h == "page":
+                ax = (sec.page_width_px - sb.width_px) / 2.0
+            elif a.rel_from_h == "column":
+                ax = col_x() + (col_width - sb.width_px) / 2.0
+            else:
+                ax = content_x + (content_right - content_x - sb.width_px) / 2.0
+        else:
+            ax = ox
+        if a.valign is None:
+            ay = oy + a.offset_y_px
+        elif a.rel_from_v == "page":
+            ay = _anchor_valign_y(a.valign, 0.0, sec.page_height_px, ps.height)
+        elif a.rel_from_v == "margin":
+            ay = _anchor_valign_y(
+                a.valign,
+                sec.margin_px.top,
+                sec.page_height_px - sec.margin_px.top - sec.margin_px.bottom,
+                ps.height,
+            )
+        else:
+            ay = oy + a.offset_y_px
         page.blocks.append(
             _PB(
                 block_id=sb.id,
@@ -6924,8 +6963,9 @@ def _layout_document(
                     reordered, new_width = _bidi_reorder_line(bl.frags, levels)
                     bl.frags = reordered
                     bl.width = new_width
-                slack = box_width - indent - right_indent_of(p) - bl.width
-                start_x = box_x0 - col_x() + indent
+                left_in = indent_of(p)
+                slack = max(0.0, box_width - left_in - indent - right_indent_of(p) - bl.width)
+                start_x = box_x0 - col_x() + left_in + indent
                 if palign == "center":
                     start_x += slack / 2
                 elif palign == "right":
@@ -7116,7 +7156,12 @@ def _layout_document(
             if rp is None or not rp.repeat_header:
                 break
             header_count += 1
-        repeat_header = header_count > 0 and header_count < len(rows) and not has_row_span
+        header_has_row_span = any(
+            c.row_span > 1 for r in rows[:header_count] for c in r.cells
+        )
+        repeat_header = (
+            header_count > 0 and header_count < len(rows) and not header_has_row_span
+        )
         header_rows = list(rows[:header_count]) if repeat_header else []
         header_height = sum(r.height for r in header_rows)
         if repeat_header and header_rows:
@@ -7920,6 +7965,10 @@ def _layout_document(
                         break
                     m2 = measured[k]
                     if not isinstance(m2, _MPara):
+                        # Anchored/floating images and shapes consume 0 flow height.
+                        if isinstance(m2, (_MImage, _MShape)) and m2.block.anchor is not None:
+                            k += 1
+                            continue
                         # Atomic chain end: images need to fit entirely; tables only
                         # their first row (they chunk at row boundaries).
                         if isinstance(m2, _MTable):

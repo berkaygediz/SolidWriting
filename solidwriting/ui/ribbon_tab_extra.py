@@ -249,7 +249,7 @@ class HelpTabMixin:
             ICONS["outline"],
             "About",
             "About SolidWriting and version details",
-            lambda: app.open_about_guide_dialog(initial_tab="about"),
+            lambda: app.open_start_screen(page="about"),
         )
         self.big_btn(
             ICONS["devtools"],

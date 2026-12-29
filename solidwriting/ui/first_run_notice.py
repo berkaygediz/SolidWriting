@@ -43,7 +43,8 @@ class FirstRunNoticeDialog(AdaptiveDialog):
         self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
         self.setAutoFillBackground(True)
         self.setPalette(build_palette(theme))
-        self.setMinimumWidth(460)
+        if parent is None or parent.width() >= 520:
+            self.setMinimumWidth(460)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 12)

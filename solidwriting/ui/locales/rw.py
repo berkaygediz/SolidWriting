@@ -1183,4 +1183,7 @@ STRINGS: dict[str, str] = {
     'Chart Elements': "Ibice by'Igishushanyo",
     'Create Graphic': 'Kora Igishushanyo',
     'Layouts': 'Imigaragarire',
+    "All Fonts": "Imyandikire yose",
+    "Body": "Igice nyamukuru",
+    "Theme Fonts": "Imyandikire y'insanganyamatsiko",
 }

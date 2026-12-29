@@ -76,6 +76,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QAbstractScrollArea,
     QApplication,
     QComboBox,
     QDialog,
@@ -507,9 +508,9 @@ CLICK_DETAIL_WINDOW_MS: Final = 500
 CLICK_DETAIL_SLOP_PX: Final = 5.0
 
 PANE_WIDTHS: Final[dict[str, tuple[int, int, int]]] = {
-    "outline": (320, 180, 520),
-    "inspector": (320, 180, 520),
-    "review": (336, 180, 520),
+    "outline": (300, 200, 520),
+    "inspector": (310, 210, 520),
+    "review": (320, 210, 520),
 }
 
 #: What each header-mode entry actually does, so the three modes are
@@ -864,7 +865,7 @@ def _current_ruler_unit() -> str:
 _SMOOTH_SCROLL_KEY: Final = "sw-smooth-scroll"
 #: Exponential glide time constant for wheel scrolling and the largest frame
 #: delta one tick may integrate (a stalled tick catches up without a jump).
-_SMOOTH_SCROLL_TAU_MS: Final = 40.0
+_SMOOTH_SCROLL_TAU_MS: Final = 58.0
 _SMOOTH_SCROLL_MAX_DT_MS: Final = 48.0
 
 
@@ -2101,6 +2102,8 @@ class _RibbonTabButton(QToolButton):
         super().__init__(parent)
         self._theme: ThemeName = theme
         self._suppress_bar = False
+        self.setAutoRaise(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def set_theme(self, theme: ThemeName) -> None:
         self._theme = theme
@@ -2111,21 +2114,37 @@ class _RibbonTabButton(QToolButton):
             self._suppress_bar = suppress
             self.update()
 
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        base = super().sizeHint()
+        bold_font = QFont(self.font())
+        bold_font.setBold(True)
+        from PySide6.QtGui import QFontMetrics as _QFM
+
+        fm = _QFM(bold_font)
+        text_w = fm.horizontalAdvance(self.text()) + 22
+        return QSize(max(base.width(), text_w), max(base.height(), 30))
+
+    def enterEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
+        super().enterEvent(event)
+        self.update()
+
+    def leaveEvent(self, event: Any) -> None:  # noqa: N802 - Qt API
+        super().leaveEvent(event)
+        self.update()
+
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 - Qt API
         del event
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         tok = tokens_for(self._theme)
-        accent_hex = (
-            colors_for(self._theme).accent if is_dark_theme(self._theme) else tok.accent_fill
-        )
-        accent = QColor(accent_hex)
+        dark = is_dark_theme(self._theme)
+        accent_bar = QColor(colors_for(self._theme).accent if dark else tok.accent_fill)
+        accent_ink = QColor(tok.accent_text if dark else tok.accent_fill)
         is_ctx = bool(self.property("rib-tab-ctx"))
+        is_file = bool(self.property("file"))
         rect = self.rect()
 
         if self.isChecked():
-            # Active tab gets a distinct tonal face (accent_subtle) plus a subtle
-            # top/side border so it never blends into a white/light ribbon strip.
             fill_hex = theme_pick(_TAB_ACTIVE_FILL, self._theme)
             painter.fillRect(rect.adjusted(1, 2, -1, 0), QColor(fill_hex))
             painter.setPen(QPen(QColor(tok.border_subtle), 1.0))
@@ -2135,14 +2154,14 @@ class _RibbonTabButton(QToolButton):
             font = QFont(self.font())
             font.setBold(True)
             painter.setFont(font)
-            painter.setPen(accent)
+            painter.setPen(accent_ink)
             painter.drawText(
                 rect.adjusted(0, 1, 0, -2),
                 int(Qt.AlignmentFlag.AlignCenter),
                 self.text(),
             )
             if not self._suppress_bar:
-                bar_h = 2.5
+                bar_h = 3.0
                 painter.fillRect(
                     QRectF(
                         4.0,
@@ -2150,21 +2169,30 @@ class _RibbonTabButton(QToolButton):
                         max(4.0, self.width() - 8.0),
                         bar_h,
                     ),
-                    accent,
+                    accent_bar,
                 )
-            return
+        else:
+            if self.underMouse():
+                painter.fillRect(rect.adjusted(2, 3, -2, -2), QColor(tok.surface_hover))
+            elif is_file:
+                tint = QColor(tok.accent_subtle)
+                tint.setAlpha(140 if dark else 110)
+                painter.fillRect(rect.adjusted(2, 3, -2, -2), tint)
+            font = QFont(self.font())
+            font.setBold(is_ctx or is_file)
+            painter.setFont(font)
+            painter.setPen(accent_ink if (is_ctx or is_file) else QColor(tok.ink_primary))
+            painter.drawText(
+                rect.adjusted(0, 1, 0, -1),
+                int(Qt.AlignmentFlag.AlignCenter),
+                self.text(),
+            )
 
-        if self.underMouse():
-            painter.fillRect(rect.adjusted(2, 3, -2, -2), QColor(tok.surface_hover))
-        font = QFont(self.font())
-        font.setBold(is_ctx)
-        painter.setFont(font)
-        painter.setPen(accent if is_ctx else QColor(tok.ink_primary))
-        painter.drawText(
-            rect.adjusted(0, 1, 0, -1),
-            int(Qt.AlignmentFlag.AlignCenter),
-            self.text(),
-        )
+        if self.hasFocus():
+            focus_pen = QPen(accent_bar, 1.0, Qt.PenStyle.DotLine)
+            painter.setPen(focus_pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(rect.adjusted(2, 3, -3, -3))
 
 
 class _TitleElidedLabel(QLabel):
@@ -2381,7 +2409,7 @@ class RibbonHost(QWidget):
         self._tab_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._tab_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._tab_scroll.setMinimumWidth(0)
-        self._tab_scroll.setFixedHeight(28)
+        self._tab_scroll.setFixedHeight(30)
         self._tab_scroll.setAutoFillBackground(False)
         self._tab_scroll.viewport().setAutoFillBackground(False)
         self._tab_scroll_inner = QWidget()
@@ -2397,7 +2425,16 @@ class RibbonHost(QWidget):
         self._tab_indicator.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._tab_indicator.setAutoFillBackground(True)
         self._tab_indicator.hide()
-        self._tab_indicator_anim: QVariantAnimation | None = None
+        self._tab_indicator_start = QRectF()
+        self._tab_indicator_end = QRectF()
+        self._tab_indicator_target: QToolButton | None = None
+        self._tab_indicator_anim = QVariantAnimation(self)
+        self._tab_indicator_anim.setStartValue(0.0)
+        self._tab_indicator_anim.setEndValue(1.0)
+        self._tab_indicator_anim.setDuration(140)
+        self._tab_indicator_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._tab_indicator_anim.valueChanged.connect(self._on_tab_indicator_tick)
+        self._tab_indicator_anim.finished.connect(self._on_tab_indicator_done)
         self._tab_fade_panel: QWidget | None = None
         install_touch_scroll(self._tab_scroll, horizontal=True, vertical=False)
         tabs_layout.addWidget(self._tab_scroll, 1)
@@ -2813,7 +2850,7 @@ class RibbonHost(QWidget):
         self._narrow_clip_width = width if clip else None
         self._title_bar.setVisible(mobile)
         self.compact_actions_btn.setVisible(narrow)
-        tab_height = 44 if mobile else 28
+        tab_height = 44 if mobile else 30
         if self._tab_scroll.height() != tab_height:
             self._tab_scroll.setFixedHeight(tab_height)
         if hasattr(self, "_top_strip") and self._top_strip.height() != tab_height + 4:
@@ -2910,7 +2947,7 @@ class RibbonHost(QWidget):
                 button.setMinimumWidth(0)
                 button.setProperty("narrow_pinned_min", False)
 
-    def show_tab(self, tab_id: str) -> None:
+    def show_tab(self, tab_id: str, *, user_initiated: bool = True) -> None:
         prev_tab = self._current
         prev_btn = self._buttons.get(prev_tab) if prev_tab is not None else None
         start_rect = prev_btn.geometry() if prev_btn is not None and prev_btn.isVisible() else None
@@ -2923,12 +2960,13 @@ class RibbonHost(QWidget):
         self._current = tab_id if tab_id in self._panels else None
         if self._narrow_clip_width is not None:
             self.fit_narrow_tabs(self._narrow_clip_width)
-        if self._platform_profile.is_mobile and tab_id in self._buttons:
+        if tab_id in self._buttons:
             self._tab_scroll.ensureWidgetVisible(self._buttons[tab_id], 12, 0)
         self._paint_tab_faces()
         self._pin_body_height()
-        # clicking a tab re-pins a collapsed ribbon (OOXML).
-        self.set_collapsed(False)
+        # Only explicit user tab clicks re-expand a collapsed ribbon.
+        if user_initiated:
+            self.set_collapsed(False)
         new_btn = self._buttons.get(tab_id)
         if (
             prev_tab is not None
@@ -2952,16 +2990,40 @@ class RibbonHost(QWidget):
         if self._on_show is not None:
             self._on_show(tab_id)
 
+    def _on_tab_indicator_tick(self, val: object) -> None:
+        p = float(val) if isinstance(val, (int, float)) else 1.0
+        s = self._tab_indicator_start
+        e = self._tab_indicator_end
+        cx = round(s.x() + (e.x() - s.x()) * p)
+        cy = round(s.y() + (e.y() - s.y()) * p)
+        cw = max(4, round(s.width() + (e.width() - s.width()) * p))
+        ch = max(2, round(s.height() + (e.height() - s.height()) * p))
+        self._tab_indicator.setGeometry(cx, cy, cw, ch)
+
+    def _on_tab_indicator_done(self) -> None:
+        self._tab_indicator.hide()
+        btn = self._tab_indicator_target
+        self._tab_indicator_target = None
+        if isinstance(btn, _RibbonTabButton):
+            btn.set_suppress_bar(False)
+
     def _animate_tab_indicator(self, start_rect: QRectF | Any, target_btn: QToolButton) -> None:
-        """Slide the bottom accent underline smoothly between ribbon tabs."""
-        if self._tab_indicator_anim is not None:
+        """Slide the single reusable bottom accent underline smoothly between ribbon tabs."""
+        was_running = self._tab_indicator_anim.state() == QVariantAnimation.State.Running
+        mid_geo = (
+            self._tab_indicator.geometry()
+            if (was_running and self._tab_indicator.isVisible())
+            else None
+        )
+        if was_running:
             self._tab_indicator_anim.stop()
-            self._tab_indicator_anim = None
         for btn in self._buttons.values():
             if isinstance(btn, _RibbonTabButton):
                 btn.set_suppress_bar(False)
         end_rect = target_btn.geometry()
-        if end_rect.width() <= 0 or start_rect == end_rect:
+        if end_rect.width() <= 0 or (mid_geo is None and start_rect == end_rect):
+            self._tab_indicator.hide()
+            self._tab_indicator_target = None
             return
         tok = tokens_for(self._theme)
         accent_hex = (
@@ -2971,34 +3033,27 @@ class RibbonHost(QWidget):
         self._tab_indicator.setStyleSheet(f"background: {accent_hex}; border: none;")
         if isinstance(target_btn, _RibbonTabButton):
             target_btn.set_suppress_bar(True)
-        sx0, sw0 = float(start_rect.x() + 4), float(max(4, start_rect.width() - 8))
-        ex0, ew0 = float(end_rect.x() + 4), float(max(4, end_rect.width() - 8))
         y = max(0, end_rect.bottom() - bar_h + 1)
-        self._tab_indicator.setGeometry(int(sx0), y, int(sw0), bar_h)
+        if mid_geo is not None and mid_geo.width() > 0:
+            self._tab_indicator_start = QRectF(mid_geo)
+        else:
+            self._tab_indicator_start = QRectF(
+                float(start_rect.x() + 4),
+                float(y),
+                float(max(4, start_rect.width() - 8)),
+                float(bar_h),
+            )
+        self._tab_indicator_end = QRectF(
+            float(end_rect.x() + 4),
+            float(y),
+            float(max(4, end_rect.width() - 8)),
+            float(bar_h),
+        )
+        self._tab_indicator_target = target_btn
+        self._tab_indicator.setGeometry(self._tab_indicator_start.toRect())
         self._tab_indicator.raise_()
         self._tab_indicator.show()
-        anim = QVariantAnimation(self)
-        anim.setStartValue(0.0)
-        anim.setEndValue(1.0)
-        anim.setDuration(140)
-        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-        def _tick(val: object) -> None:
-            p = float(val) if isinstance(val, (int, float)) else 1.0
-            cx = round(sx0 + (ex0 - sx0) * p)
-            cw = round(sw0 + (ew0 - sw0) * p)
-            self._tab_indicator.setGeometry(cx, y, max(4, cw), bar_h)
-
-        def _done(btn: QToolButton = target_btn) -> None:
-            self._tab_indicator_anim = None
-            self._tab_indicator.hide()
-            if isinstance(btn, _RibbonTabButton):
-                btn.set_suppress_bar(False)
-
-        anim.valueChanged.connect(_tick)
-        anim.finished.connect(_done)
-        self._tab_indicator_anim = anim
-        anim.start()
+        self._tab_indicator_anim.start()
 
     def _animate_tab_content(self, panel: QWidget) -> None:
         """Subtle fast fade-in when switching ribbon tabs (disabled offscreen)."""
@@ -4971,7 +5026,7 @@ class EditorApp(QObject):
         self._smooth_scroll_last_ms = 0.0
         self._smooth_scroll_timer = QTimer(self)
         self._smooth_scroll_timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self._smooth_scroll_timer.setInterval(16)
+        self._smooth_scroll_timer.setInterval(8)
         self._smooth_scroll_timer.timeout.connect(self._tick_smooth_scroll)
         self._scroll_ui_timer = QTimer(self)
         self._scroll_ui_timer.setTimerType(Qt.TimerType.PreciseTimer)
@@ -5221,6 +5276,7 @@ class EditorApp(QObject):
                 get_page_element=self.object_frame_view.page_host,
                 get_zoom=lambda: self.view.zoom,
                 on_resize_commit=self._on_object_resize_commit,
+                on_resize_commit_offset=self._on_object_resize_commit_offset,
                 on_rotate_commit=self._on_object_rotate_commit,
                 on_crop_preview=self._on_object_crop_preview,
                 schedule_frame=self._schedule_frame,
@@ -5429,6 +5485,9 @@ class EditorApp(QObject):
                 dispatch=self.runtime.dispatch,
                 focus_proxy=self.view.setFocus,
                 theme=self.theme_name,
+                get_theme=lambda: self.theme_name,
+                get_scope=self._scope_for,
+                get_zoom=lambda: float(self.view.zoom),
             )
         )
         # (Header & Footer): the header/footer band the caret is
@@ -5464,7 +5523,7 @@ class EditorApp(QObject):
                 on_delete_forward=self._on_delete_forward,
                 on_delete_word_backward=self._on_delete_word_backward,
                 on_delete_word_forward=self._on_delete_word_forward,
-                on_split_paragraph=lambda: self.runtime.dispatch(split_paragraph()),
+                on_split_paragraph=self._on_split_paragraph,
                 on_paste=self._on_paste,  # - html → fragment
                 # CompositionController (never the proxy again, or they'd loop).
                 on_composition_start=lambda: self.composition.start(
@@ -5903,13 +5962,40 @@ class EditorApp(QObject):
         self._pane_sized.add(token)
         self.pane_window.resizeDocks([dock], [spec[0]], Qt.Orientation.Horizontal)
 
-    def _set_pane_open(self, dock: QDockWidget, open_: bool) -> None:
+    def _dock_inner_pane(self, dock: QDockWidget) -> QWidget | None:
+        container = dock.widget()
+        if container is None:
+            return None
+        lay = container.layout()
+        if lay is not None and lay.count() > 0:
+            item = lay.itemAt(0)
+            if item is not None and item.widget() is not None:
+                return item.widget()
+        return getattr(container, "body", None)
+
+    def _unpin_dock(self, dock: QDockWidget, token: str) -> None:
+        inner = self._dock_inner_pane(dock)
+        if inner is not None and shiboken6.isValid(inner):
+            inner.setMinimumWidth(0)
+            inner.setMaximumWidth(16777215)
+        spec = PANE_WIDTHS.get(token)
+        if spec is not None and shiboken6.isValid(dock):
+            dock.setMinimumWidth(spec[1])
+            dock.setMaximumWidth(spec[2])
+
+    def _set_pane_open(
+        self, dock: QDockWidget, open_: bool, *, immediate: bool = False
+    ) -> None:
         token = dock.objectName().removeprefix("sw-").removesuffix("-dock")
         prev_anim = self._pane_anims.pop(token, None)
         if prev_anim is not None:
             prev_anim.stop()
+            self._unpin_dock(dock, token)
+            self._pane_animating = bool(self._pane_anims)
         should_anim = (
-            self.window.isVisible()
+            not immediate
+            and shiboken6.isValid(self.window)
+            and self.window.isVisible()
             and self.setting_value("sw-animation-effects", "on") != "off"
             and QApplication.platformName() != "offscreen"
             and token in PANE_WIDTHS
@@ -5922,9 +6008,9 @@ class EditorApp(QObject):
                 target_w = max(spec[1], min(spec[2], saved_w))
                 self._pane_target_widths[token] = target_w
                 start_w = max(1, dock.width()) if dock.isVisible() else 1
-                inner_body = getattr(dock.widget(), "body", None)
-                if inner_body is not None and inner_body is not dock.widget():
-                    inner_body.setFixedWidth(max(120, target_w - 2))
+                inner_body = self._dock_inner_pane(dock)
+                if inner_body is not None:
+                    inner_body.setFixedWidth(max(spec[1], target_w - 2))
                 dock.setMinimumWidth(1)
                 dock.setMaximumWidth(spec[2])
                 dock.setVisible(True)
@@ -5942,15 +6028,13 @@ class EditorApp(QObject):
                 )
 
                 def _finish_open(
-                    d: QDockWidget = dock, tok: str = token, s: tuple[int, int, int] = spec
+                    d: QDockWidget = dock,
+                    tok: str = token,
+                    tw: int = target_w,
                 ) -> None:
                     self._pane_anims.pop(tok, None)
-                    body = getattr(d.widget(), "body", None)
-                    if body is not None and body is not d.widget():
-                        body.setMinimumWidth(0)
-                        body.setMaximumWidth(16777215)
-                    d.setMinimumWidth(s[1])
-                    d.setMaximumWidth(s[2])
+                    self._unpin_dock(d, tok)
+                    self.pane_window.resizeDocks([d], [tw], Qt.Orientation.Horizontal)
                     self._pane_animating = bool(self._pane_anims)
                     if not self._pane_animating:
                         self.view.layer.refresh_layout()
@@ -5965,12 +6049,12 @@ class EditorApp(QObject):
                 anim.start()
             elif should_anim and not open_ and dock.isVisible():
                 spec = PANE_WIDTHS[token]
-                start_w = max(1, dock.width())
-                if start_w >= spec[1] and not self._pane_animating:
+                start_w = max(spec[1], dock.width())
+                if not self._pane_animating:
                     self._pane_target_widths[token] = min(spec[2], start_w)
-                inner_body = getattr(dock.widget(), "body", None)
-                if inner_body is not None and inner_body is not dock.widget():
-                    inner_body.setFixedWidth(max(120, start_w - 2))
+                inner_body = self._dock_inner_pane(dock)
+                if inner_body is not None:
+                    inner_body.setFixedWidth(max(spec[1], start_w - 2))
                 dock.setMinimumWidth(1)
                 self._pane_animating = True
                 anim = QVariantAnimation(self)
@@ -5985,19 +6069,15 @@ class EditorApp(QObject):
                 )
 
                 def _finish_close(
-                    d: QDockWidget = dock, tok: str = token, s: tuple[int, int, int] = spec
+                    d: QDockWidget = dock,
+                    tok: str = token,
                 ) -> None:
                     self._pane_anims.pop(tok, None)
                     self._pane_animating = bool(self._pane_anims)
                     self._pane_syncing = True
                     try:
                         d.setVisible(False)
-                        body = getattr(d.widget(), "body", None)
-                        if body is not None and body is not d.widget():
-                            body.setMinimumWidth(0)
-                            body.setMaximumWidth(16777215)
-                        d.setMinimumWidth(s[1])
-                        d.setMaximumWidth(s[2])
+                        self._unpin_dock(d, tok)
                     finally:
                         self._pane_syncing = False
                     if not self._pane_animating:
@@ -6013,9 +6093,22 @@ class EditorApp(QObject):
                 anim.start()
             else:
                 was_open = dock.isVisible()
+                spec_opt = PANE_WIDTHS.get(token)
+                if not open_ and was_open and spec_opt is not None and dock.width() >= spec_opt[1]:
+                    self._pane_target_widths[token] = min(spec_opt[2], dock.width())
+                self._unpin_dock(dock, token)
                 dock.setVisible(open_)
                 if open_:
-                    self._size_pane_once(dock)
+                    if spec_opt is not None and token not in self._pane_sized:
+                        saved = self._pane_target_widths.get(token, spec_opt[0])
+                        tw = max(spec_opt[1], min(spec_opt[2], saved))
+                        self._pane_sized.add(token)
+                        self.pane_window.resizeDocks([dock], [tw], Qt.Orientation.Horizontal)
+                    elif spec_opt is not None and token in self._pane_target_widths:
+                        tw = max(spec_opt[1], min(spec_opt[2], self._pane_target_widths[token]))
+                        self.pane_window.resizeDocks([dock], [tw], Qt.Orientation.Horizontal)
+                    else:
+                        self._size_pane_once(dock)
                 if was_open != bool(open_):
                     if not open_:
                         self.view.layer.refresh_layout()
@@ -6377,6 +6470,20 @@ class EditorApp(QObject):
         self._apply_high_contrast()
         if hasattr(self, "_caret_glide"):
             self._caret_glide.set_color(self.view.theme.caret)
+        rib = getattr(self, "_ribbon_ctl", None)
+        fsel = getattr(rib, "_font_select", None)
+        if fsel is not None and hasattr(fsel, "apply_theme"):
+            tok_f = tokens_for(theme)
+            fsel.apply_theme(
+                bg=tok_f.surface_card,
+                fg=tok_f.ink_primary,
+                muted=tok_f.ink_muted,
+                border=tok_f.border_subtle,
+                sel_bg=tok_f.accent_subtle,
+                sel_fg=tok_f.ink_primary,
+                scroll_track=tok_f.surface_subtle,
+                scroll_thumb=tok_f.border_strong,
+            )
         if self._backstage is not None:
             self._backstage.apply_theme(theme)
         self.ruler_corner.set_ruler_theme(canvas.ruler)
@@ -6421,6 +6528,8 @@ class EditorApp(QObject):
         # document, and only the ground they sit on changed.
         if self._ribbon_ctl is not None:
             self._ribbon_ctl.retheme_style_gallery()
+            if hasattr(self._ribbon_ctl, "retheme_controls"):
+                self._ribbon_ctl.retheme_controls(theme)
             if hasattr(self._ribbon_ctl, "sync_collapse_icon"):
                 self._ribbon_ctl.sync_collapse_icon()
         self.window.setProperty("sw_theme", theme)
@@ -6428,6 +6537,8 @@ class EditorApp(QObject):
 
         for pane in (self._navigator, self._inspector_body, self._review_body):
             if pane is not None:
+                if hasattr(pane, "apply_theme"):
+                    pane.apply_theme(theme)
                 _theme_pane_controls(pane, theme)
         for ov_attr in (
             "_chart_floating_toolbar",
@@ -6435,6 +6546,12 @@ class EditorApp(QObject):
             "_diagram_text_pane",
             "_diagram_toggle_handle",
             "_format_object_pane",
+            "_fr_dialog",
+            "_read_aloud_bar",
+            "_a11y_pane",
+            "_tree_inspector_pane",
+            "_markdown_overlay",
+            "_reading_mode_bar",
         ):
             ov = getattr(self, ov_attr, None)
             if ov is not None and shiboken6.isValid(ov) and hasattr(ov, "apply_theme"):
@@ -7422,6 +7539,23 @@ class EditorApp(QObject):
             root_stack = getattr(self, "root_stack", None)
             if root_stack is not None and root_stack.currentWidget() is backstage:
                 self.close_start_screen()
+        QTimer.singleShot(0, lambda d=result.doc: self._maybe_reveal_bookmarks_navigator(d))
+
+    def _maybe_reveal_bookmarks_navigator(self, doc: Document) -> None:
+        """Smoothly slide-open the left Navigator on Marks when a document has user bookmarks."""
+        if self._torn_down:
+            return
+        if bool(getattr(self.platform_profile, "is_mobile", False)):
+            return
+        if self.window.width() > 0 and self.window.width() < 860:
+            return
+        bms = getattr(doc, "bookmarks", None) or ()
+        has_user_bookmarks = any(not str(name).startswith("_") for name in bms)
+        if not has_user_bookmarks:
+            return
+        self.set_outline_open(True)
+        if self._nav_show is not None:
+            self._nav_show("marks")
 
     # ------------------------------------------------------------------
     # Drag-and-drop document open
@@ -8748,11 +8882,10 @@ The print pipeline IS the PDF export - a real
         )
 
         def _do_paste(mode: Literal["formatted", "plain"]) -> None:
+            if self.readonly or self.runtime.mode != "edit" or self._sdt_blocks_edit():
+                return
             if mode == "plain":
-                clip = QApplication.clipboard()
-                plain = clip.text() if clip is not None else ""
-                if plain:
-                    self.runtime.dispatch(insert_text(plain))
+                self.paste_plain_text()
             else:
                 self.paste()
             self.focus_editor()
@@ -8760,6 +8893,18 @@ The print pipeline IS the PDF export - a real
         return show_paste_special_dialog(
             PasteSpecialDialogOptions(on_paste=_do_paste, theme=self.theme_name)
         )
+
+    def paste_plain_text(self) -> bool:
+        """Paste clipboard text without formatting (splits multi-line text cleanly)."""
+        if self.readonly or self.runtime.mode != "edit" or self._sdt_blocks_edit():
+            return False
+        self._finish_async_copy(wait=True)
+        clip = QApplication.clipboard()
+        plain = clip.text() if clip is not None else ""
+        if not plain:
+            return False
+        self._paste_text(plain)
+        return True
 
     def open_date_time_dialog(self) -> Any:
         """Open the native Date & Time dialog (insert static text or live DATE field)."""
@@ -9459,7 +9604,9 @@ The print pipeline IS the PDF export - a real
         if open_:
             self.ensure_inspector()
             if not self.review.isHidden():
-                self.set_review_open(False)
+                self._set_pane_open(self.review, False, immediate=True)
+                if self._review_body is not None:
+                    self._review_body.set_open(False)
         self._set_pane_open(self.inspector, open_)
         if self._inspector_body is not None:
             self._inspector_body.set_open(open_)
@@ -9470,7 +9617,9 @@ The print pipeline IS the PDF export - a real
         if open_:
             self.ensure_review()
             if not self.inspector.isHidden():
-                self.set_inspector_open(False)
+                self._set_pane_open(self.inspector, False, immediate=True)
+                if self._inspector_body is not None:
+                    self._inspector_body.set_open(False)
         self._set_pane_open(self.review, open_)
         if self._review_body is not None:
             self._review_body.set_open(open_)
@@ -9923,6 +10072,15 @@ The print pipeline IS the PDF export - a real
             body_sb = toolbar._bodies_scroll.horizontalScrollBar()
             if body_sb is not None:
                 body_sb.setStyleSheet(scrollbar_stylesheet(theme))
+        pane_sb_qss = scrollbar_stylesheet(theme, large_handle=large_handle)
+        for dock_attr in ("outline", "review", "inspector"):
+            dock = getattr(self, dock_attr, None)
+            if dock is None or not shiboken6.isValid(dock):
+                continue
+            for area in dock.findChildren(QAbstractScrollArea):
+                for sbar in (area.verticalScrollBar(), area.horizontalScrollBar()):
+                    if sbar is not None:
+                        sbar.setStyleSheet(pane_sb_qss)
         badge = getattr(self, "_scroll_page_badge", None)
         if badge is not None:
             badge.apply_theme(theme)
@@ -11728,7 +11886,7 @@ The print pipeline IS the PDF export - a real
         for range_ in find_sdt_ranges(self.runtime.doc, sdt_id):
             if (
                 range_.block_id == focus.block_id
-                and range_.start <= focus.offset <= range_.end
+                and range_.start < focus.offset < range_.end
                 and range_.end > range_.start
             ):
                 return DocSelection(
@@ -11769,6 +11927,11 @@ The print pipeline IS the PDF export - a real
             sdts = self.runtime.doc.sdts
             props = sdts.get(sdt_id) if sdts is not None else None
             if props is not None:
+                if props.type == "checkbox" and not props.lock_content and data == " ":
+                    from solidwriting.editor.commands import toggle_sdt_checkbox
+
+                    self.runtime.dispatch(toggle_sdt_checkbox(sdt_id))
+                    return
                 # Not text-editable: locked content, pure dropdowns, checkboxes.
                 if props.lock_content or props.type in ("dropDown", "checkbox"):
                     return
@@ -11856,7 +12019,9 @@ The print pipeline IS the PDF export - a real
             return False
         sdts = self.runtime.doc.sdts
         props = sdts.get(sdt_id) if sdts is not None else None
-        return props is not None and (props.lock_content or props.type == "dropDown")
+        return props is not None and (
+            props.lock_content or props.type in ("dropDown", "checkbox")
+        )
 
     def _on_delete_backward(self) -> None:
         if self._sdt_blocks_edit():
@@ -11885,6 +12050,17 @@ The print pipeline IS the PDF export - a real
             return
         self._caret_snap_pending = True
         self.runtime.dispatch(delete_word_forward())
+
+    def _on_split_paragraph(self) -> None:
+        if self._sdt_blocks_edit():
+            return
+        sdt_id = self._sdt_at_caret()
+        if sdt_id is not None:
+            sdts = self.runtime.doc.sdts
+            props = sdts.get(sdt_id) if sdts is not None else None
+            if props is not None and props.type == "plainText":
+                return
+        self.runtime.dispatch(split_paragraph())
 
     # --- decorations --
 
@@ -12328,6 +12504,12 @@ The print pipeline IS the PDF export - a real
             return True
         if not (record.ctrl_key or record.meta_key):
             return False
+        if record.shift_key and not record.alt_key and key_matches("v", record):
+            self.paste_plain_text()
+            return True
+        if record.alt_key and not record.shift_key and key_matches("v", record):
+            self.open_paste_special_dialog()
+            return True
         if record.shift_key or record.alt_key:
             return False
         if key_matches("c", record):
@@ -13843,6 +14025,11 @@ The print pipeline IS the PDF export - a real
         """
         if time.perf_counter() - self._last_input_at < PROGRESSIVE_YIELD_INPUT_MS:
             return PROGRESSIVE_YIELD_DELAY_MS
+        if self._smooth_scroll_timer.isActive() or getattr(self, "_scrollbar_dragging", False):
+            return PROGRESSIVE_YIELD_DELAY_MS
+        touch = getattr(self, "_touch_controller", None)
+        if touch is not None and touch.scroller.is_coasting:
+            return PROGRESSIVE_YIELD_DELAY_MS
         return 0.0
 
     def _rearm_progressive_step(self) -> None:
@@ -14964,6 +15151,7 @@ The print pipeline IS the PDF export - a real
         ):
             self.refresh_ruler()
             self.refresh_vruler()
+        self._refresh_sdt_adornments(self.runtime.state())
         self._defer_seam_refreshes()
 
     def _selection_rects_page(self, tree: LayoutTree, page_index: int) -> tuple[Rect, ...]:
@@ -15077,8 +15265,10 @@ The print pipeline IS the PDF export - a real
         if not self._caret_preview_pending or self._layout_complete:
             return None
         scope = self._scope_for(pos)
-        if scope is not None:
+        if isinstance(scope, BandScope):
             return self._preview_band_caret(pos, scope)
+        if scope is not None:
+            return None
         block = self._edited_paragraph(pos.block_id)
         if block is None or block.style.list is not None:
             return None
@@ -15643,16 +15833,14 @@ The print pipeline IS the PDF export - a real
             ):
                 return
 
-    def _scope_for(self, pos: DocPosition) -> BandScope | None:
-        """The band scope for ``pos``, but ONLY when the caret sits IN the band.
-
-        The same band block ids repeat on every page, so an unscoped lookup is
-        ambiguous there and came back empty - the user-visible symptom was an
-        invisible caret in header/footer editing. A story mode that is active
-        while the selection is back in the body (the double-click path can
-        enter one at the content-box edge) must NOT restrict the query, or the
-        body caret vanishes.
-        """
+    def _scope_for(self, pos: DocPosition) -> BandScope | ShapeScope | None:
+        """Resolve the layout scope for ``pos`` (active TextBox/Shape or header/footer band)."""
+        if self._active_shape_text is not None:
+            loc = locate_shape(self.runtime.doc, self._active_shape_text)
+            if loc is not None and loc.block.text is not None:
+                shape_ids = {b.id for b in loc.block.text.blocks}
+                if pos.block_id in shape_ids:
+                    return self._shape_scope()
         story = self._story
         if story is None:
             return None
@@ -15904,8 +16092,9 @@ The print pipeline IS the PDF export - a real
     def clipboard_payload(self) -> ClipboardFlavors | None:
         """
         A rectangular cell selection serializes as an HTML table plus
-        tab-separated text; otherwise the ordered text range of the story's
-        paragraphs. ``None`` when there is nothing to put on the clipboard.
+        tab-separated text; a selected object serializes as a whole-block
+        payload; otherwise the ordered text range of the story's paragraphs.
+        ``None`` when there is nothing to put on the clipboard.
         """
         cell = self.runtime.cell_selection
         if cell is not None:
@@ -15921,6 +16110,34 @@ The print pipeline IS the PDF export - a real
                     c1=cell.focus.col,
                 ),
             )
+        if self.has_selected_object():
+            from solidwriting.input.clipboard import BlockFragment, ClipboardContent
+
+            doc = self.runtime.doc
+            selected_ids = list(self.all_selected_object_ids())
+            obj_blocks: list[Block] = []
+            alt_parts: list[str] = []
+            for oid in selected_ids:
+                img_loc = locate_image(doc, oid)
+                if img_loc is not None:
+                    obj_blocks.append(img_loc.image)
+                    if img_loc.image.alt_text:
+                        alt_parts.append(img_loc.image.alt_text)
+                    continue
+                shp_loc = locate_shape(doc, oid)
+                if shp_loc is not None:
+                    obj_blocks.append(shp_loc.block)
+                    if shp_loc.block.alt_text:
+                        alt_parts.append(shp_loc.block.alt_text)
+            if obj_blocks:
+                return ClipboardFlavors(
+                    html="",
+                    text="\n".join(alt_parts),
+                    content=ClipboardContent(
+                        blocks=BlockFragment(blocks=tuple(obj_blocks)),
+                        fragment=None,
+                    ),
+                )
         selection = self.runtime.selection
         if selection is None or selection.is_collapsed:
             return None
@@ -16072,33 +16289,28 @@ The print pipeline IS the PDF export - a real
         return True
 
     def cut(self) -> bool:
-        """Cut selected text after a successful clipboard write.
-
-        With an object selected there is no text range to serialize, so
-        ``clipboard_payload`` answers ``None``. Earlier the cut then silently
-        did nothing and the selected shape could not be cut at all. The editor
-        now cuts the object instead and leaves the system clipboard alone
-        rather than emptying it."""
+        """Cut selected object, table cells, or text after writing to the clipboard."""
         if self.has_selected_object():
+            self._write_clipboard()
             self.delete_selected_object()
             return True
         self._finish_async_copy(wait=True)
         if not self._write_clipboard():
             return False
+        if self.runtime.cell_selection is not None:
+            from solidwriting.editor.commands import clear_cell_contents_cmd
+
+            self.runtime.dispatch(clear_cell_contents_cmd())
+            return True
         self.runtime.dispatch(delete_backward())
         return True
 
     def _cut_from_chord(self) -> bool:
-        if self.has_selected_object():
-            self.delete_selected_object()
-            return True
-        self._finish_async_copy(wait=True)
-        if not self._write_clipboard():
-            return False
-        self.runtime.dispatch(delete_backward())
-        return True
+        return self.cut()
 
     def paste(self) -> bool:
+        if self._sdt_blocks_edit():
+            return False
         self._paste_reveal = None
         selection = self.runtime.selection
         visible = False
@@ -16151,10 +16363,43 @@ The print pipeline IS the PDF export - a real
                 self.runtime.dispatch(insert_fragment(fragment))
             return True
         payload = read_clipboard_payload(clipboard)
-        if not payload.text:
-            return False
-        self._paste_text(payload.text)
-        return True
+        if payload.text:
+            self._paste_text(payload.text)
+            return True
+        # Paste external clipboard image (screenshots, browser copy-image, etc.)
+        mime = clipboard.mimeData() if clipboard is not None else None
+        if mime is not None and mime.hasImage():
+            qimg = clipboard.image()
+            if not qimg.isNull():
+                from PySide6.QtCore import QBuffer, QIODevice
+
+                buf = QBuffer()
+                if buf.open(QIODevice.OpenModeFlag.WriteOnly) and qimg.save(buf, b"PNG"):
+                    png_bytes = bytes(buf.data().data())
+                    self._paste_image_bytes(
+                        png_bytes,
+                        "image/png",
+                        float(qimg.width()),
+                        float(qimg.height()),
+                    )
+                    return True
+        return False
+
+    def _paste_image_bytes(
+        self, raw: bytes, mime_type: str, nat_w: float, nat_h: float
+    ) -> None:
+        """Register pasted clipboard image bytes and insert an ImageBlock at caret."""
+        from hashlib import sha256
+
+        from solidwriting.editor.commands import insert_image
+
+        del mime_type
+        w = max(24.0, min(520.0, nat_w))
+        h = max(24.0, nat_h * (w / max(1.0, nat_w)))
+        media_id = sha256(raw).hexdigest()
+        src = f"sw-media:{media_id}"
+        register_image(src, raw)
+        self.runtime.dispatch(insert_image(src, w, h, media_id))
 
     def _on_paste(self, payload: PastePayload) -> None:
         if payload.html:
@@ -16492,6 +16737,14 @@ The print pipeline IS the PDF export - a real
         self.select_object(None)  # also clears any prior text-box session
         self._active_shape_text = block_id  # BEFORE set_selection
         self.set_selection(DocSelection(anchor=pos, focus=pos))
+        rect = object_rect(self.tree, block_id)
+        frame_view = getattr(self, "object_frame_view", None)
+        frame = getattr(self, "object_frame", None)
+        if rect is not None and frame_view is not None and frame is not None:
+            loc = locate_shape(self.runtime.doc, block_id)
+            rot = float(loc.block.rotation or 0.0) if loc is not None else 0.0
+            frame_view.set_editing(True)
+            frame.show(rect, max(rect.width, 600.0), "left", rot, False)
         self.view.viewport().setFocus()
         return True
 
@@ -16503,6 +16756,12 @@ The print pipeline IS the PDF export - a real
         if shape_id is None:
             return
         self._active_shape_text = None
+        frame_view = getattr(self, "object_frame_view", None)
+        frame = getattr(self, "object_frame", None)
+        if frame_view is not None:
+            frame_view.set_editing(False)
+        if frame is not None:
+            frame.hide()
         if to_object:
             self.set_selection(None)
             self.select_object(shape_id)
@@ -16613,10 +16872,49 @@ The print pipeline IS the PDF export - a real
             self.runtime.doc, self._selected_object
         ) is not None
 
+    def _refresh_sdt_adornments(self, state: EditorState) -> None:
+        """Paint bounding boxes and title tabs for active Content Controls on the canvas."""
+        from solidwriting.editor.commands import sdt_stack_at_position
+        from solidwriting.layout.geometry import selection_rects
+        from solidwriting.ui.paint_layer import AdornLayer
+        from solidwriting.ui.sdt_inspector import SDT_TYPE_LABEL
+
+        doc = state.doc
+        sel = state.selection
+        if not doc.sdts or sel is None:
+            self.view.layer.set_sdt_adornment(None)
+            return
+        stack = sdt_stack_at_position(doc, sel.focus)
+        if not stack:
+            self.view.layer.set_sdt_adornment(None)
+            return
+        scope = self._scope_for(sel.focus)
+        layers: list[AdornLayer] = []
+        for sdt_id in stack:
+            props = doc.sdts.get(sdt_id)
+            if props is None:
+                continue
+            ranges = find_sdt_ranges(doc, sdt_id)
+            rects: list[Rect] = []
+            for rng in ranges:
+                s_pos = DocPosition(block_id=rng.block_id, offset=rng.start)
+                e_pos = DocPosition(block_id=rng.block_id, offset=rng.end)
+                rects.extend(
+                    selection_rects(
+                        self.tree, DocSelection(anchor=s_pos, focus=e_pos), scope
+                    )
+                )
+            if rects:
+                label = props.alias or SDT_TYPE_LABEL.get(props.type, "Control")
+                layers.append(AdornLayer(rects=tuple(rects), label=label))
+        self.view.layer.set_sdt_adornment(tuple(layers) if layers else None)
+
     def selected_is_shape(self) -> bool:
-        return self._selected_object is not None and locate_shape(
-            self.runtime.doc, self._selected_object
-        ) is not None
+        if self._selected_object is not None:
+            return locate_shape(self.runtime.doc, self._selected_object) is not None
+        if self._active_shape_text is not None:
+            return locate_shape(self.runtime.doc, self._active_shape_text) is not None
+        return False
 
     def has_selected_object(self) -> bool:
         return self._selected_object is not None
@@ -18337,6 +18635,29 @@ The print pipeline IS the PDF export - a real
         self._reposition_side_overlays()
         return self._tree_inspector_pane
 
+    def export_document_builder_code(self, target_path: str | Path | None = None) -> str:
+        """Generate a standalone Python builder script for the current document."""
+        pane = self.open_document_tree_inspector()
+        code = pane.builder_code()
+        if target_path is not None:
+            Path(target_path).write_text(code, encoding="utf-8")
+            self.window.statusBar().showMessage(
+                f"Exported builder script to {Path(target_path).name}", 3000
+            )
+            return code
+        path_str, _ = QFileDialog.getSaveFileName(
+            self.window,
+            "Export Python Builder Script",
+            "document_builder.py",
+            "Python Files (*.py);;All Files (*)",
+        )
+        if path_str:
+            Path(path_str).write_text(code, encoding="utf-8")
+            self.window.statusBar().showMessage(
+                f"Exported builder script to {Path(path_str).name}", 3000
+            )
+        return code
+
     def _chart_spec_for_block(self, block_id: str) -> Any:
         from solidwriting.formats.docx._parser.charts import chart_spec_for_payload
 
@@ -18415,11 +18736,21 @@ The print pipeline IS the PDF export - a real
         vp_h = max(120, vp.height())
 
         # 1. Edit-only [Text]/[Metin] placeholders for visible diagrams + sub-element frame.
+        # Cache diagram block list per document object identity so scrolling
+        # non-diagram documents avoids scanning all doc.blocks on every frame.
+        doc = self.runtime.doc
+        cached_doc_id = getattr(self, "_diagram_overlay_doc_id", None)
+        if cached_doc_id != id(doc):
+            self._diagram_overlay_doc_id = id(doc)
+            self._diagram_overlay_blocks = tuple(
+                blk
+                for blk in doc.blocks
+                if isinstance(blk, ShapeBlock) and blk.diagram is not None and blk.group is not None
+            )
         placeholders: list[tuple[QRectF, str, str]] = []
         placeholder_txt = tl("[Text]") or "[Text]"
-        for blk in self.runtime.doc.blocks:
-            if not isinstance(blk, ShapeBlock) or blk.diagram is None or blk.group is None:
-                continue
+        for blk in self._diagram_overlay_blocks:
+            assert blk.group is not None
             r_diag = object_rect(self.tree, blk.id)
             if r_diag is None:
                 continue
@@ -18517,10 +18848,22 @@ The print pipeline IS the PDF export - a real
                 accent=tokens_for(self.theme_name).accent_fill,
             )
 
+        # Compute whether any part of the selected chart/diagram intersects the viewport.
+        obj_in_view = False
+        if obj_r is not None:
+            tl_obj = self._page_to_viewport_xy(obj_r.page_index, obj_r.x, obj_r.y)
+            br_obj = self._page_to_viewport_xy(
+                obj_r.page_index, obj_r.x + obj_r.width, obj_r.y + obj_r.height
+            )
+            if tl_obj is not None and br_obj is not None:
+                ox0, oy0 = float(tl_obj[0]), float(tl_obj[1])
+                ox1, oy1 = float(br_obj[0]), float(br_obj[1])
+                obj_in_view = ox1 > 0.0 and ox0 < float(vp_w) and oy1 > 0.0 and oy0 < float(vp_h)
+
         # 2. Reposition Chart 4-icon floating toolbar inside viewport beside top-right.
         bar = getattr(self, "_chart_floating_toolbar", None)
         if bar is not None and shiboken6.isValid(bar):
-            if is_chart and obj_r is not None:
+            if is_chart and obj_r is not None and obj_in_view:
                 tr_pt = self._page_to_viewport_xy(
                     obj_r.page_index, obj_r.x + obj_r.width, obj_r.y
                 )
@@ -18530,18 +18873,27 @@ The print pipeline IS the PDF export - a real
                     bar.move(ax, ay)
                     bar.show()
                     bar.raise_()
+                else:
+                    bar.hide()
             else:
                 bar.hide()
+                active_pop = getattr(self, "_active_chart_pop", None)
+                if active_pop is not None and shiboken6.isValid(active_pop):
+                    active_pop.hide()
 
         # 3. Reposition inline chart mini-spreadsheet right beneath chart, matching chart width.
         inline_sheet = getattr(self, "_chart_inline_data", None)
-        sheet_visible = (
+        sheet_open_for = getattr(self, "_chart_inline_data_open_for", None)
+        sheet_wanted = bool(
             inline_sheet is not None
             and shiboken6.isValid(inline_sheet)
-            and not inline_sheet.isHidden()
+            and (
+                (sheet_open_for is not None and sheet_open_for == bid)
+                or (sheet_open_for is None and not inline_sheet.isHidden())
+            )
         )
-        if sheet_visible and inline_sheet is not None:
-            if is_chart and obj_r is not None:
+        if inline_sheet is not None and shiboken6.isValid(inline_sheet):
+            if sheet_wanted and is_chart and obj_r is not None and obj_in_view:
                 bl_pt = self._page_to_viewport_xy(
                     obj_r.page_index, obj_r.x, obj_r.y + obj_r.height
                 )
@@ -18554,19 +18906,28 @@ The print pipeline IS the PDF export - a real
                     sx = max(8, min(vp_w - chart_w - 8, int(round(bl_pt[0]))))
                     sy = max(8, min(vp_h - sh_h - 8, int(round(bl_pt[1])) + 10))
                     inline_sheet.setGeometry(sx, sy, chart_w, sh_h)
+                    inline_sheet.show()
                     inline_sheet.raise_()
+                else:
+                    inline_sheet.hide()
             else:
                 inline_sheet.hide()
+                if not is_chart or (sheet_open_for is not None and sheet_open_for != bid):
+                    self._chart_inline_data_open_for: str | None = None
 
         # 4. Reposition Diagram '<' / '>' left toggle handle & Diagram Text Pane.
         handle = getattr(self, "_diagram_toggle_handle", None)
         diag_pane = getattr(self, "_diagram_text_pane", None)
-        diag_visible = (
+        diag_open_for = getattr(self, "_diagram_text_pane_open_for", None)
+        diag_wanted = bool(
             diag_pane is not None
             and shiboken6.isValid(diag_pane)
-            and not diag_pane.isHidden()
+            and (
+                (diag_open_for is not None and diag_open_for == bid)
+                or (diag_open_for is None and not diag_pane.isHidden())
+            )
         )
-        if is_diagram and obj_r is not None:
+        if is_diagram and obj_r is not None and obj_in_view:
             ml_pt = self._page_to_viewport_xy(
                 obj_r.page_index, obj_r.x, obj_r.y + obj_r.height / 2.0
             )
@@ -18575,24 +18936,30 @@ The print pipeline IS the PDF export - a real
                 hx = max(4, min(vp_w - handle.width() - 4, int(ml_pt[0]) - handle.width() - 4))
                 hy = max(6, min(vp_h - handle.height() - 6, int(ml_pt[1]) - handle.height() // 2))
                 handle.move(hx, hy)
-                handle.set_expanded(diag_visible)
+                handle.set_expanded(diag_wanted)
                 handle.show()
                 handle.raise_()
-            if diag_visible and diag_pane is not None and tl_pt is not None:
-                dh = max(235, min(360, vp_h - 32))
-                avail_left = int(tl_pt[0]) - 24
-                dw = max(168, min(228, avail_left - 6)) if avail_left >= 174 else 185
-                dx = max(6, min(vp_w - dw - 6, int(tl_pt[0]) - dw - 22))
-                dy = max(6, min(vp_h - dh - 6, int(tl_pt[1])))
-                diag_pane.setGeometry(dx, dy, dw, dh)
-                diag_pane.raise_()
-                if handle is not None and shiboken6.isValid(handle):
-                    handle.raise_()
+            if diag_pane is not None and shiboken6.isValid(diag_pane):
+                if diag_wanted and tl_pt is not None:
+                    dh = max(235, min(360, vp_h - 32))
+                    avail_left = int(tl_pt[0]) - 24
+                    dw = max(168, min(228, avail_left - 6)) if avail_left >= 174 else 185
+                    dx = max(6, min(vp_w - dw - 6, int(tl_pt[0]) - dw - 22))
+                    dy = max(6, min(vp_h - dh - 6, int(tl_pt[1])))
+                    diag_pane.setGeometry(dx, dy, dw, dh)
+                    diag_pane.show()
+                    diag_pane.raise_()
+                    if handle is not None and shiboken6.isValid(handle):
+                        handle.raise_()
+                else:
+                    diag_pane.hide()
         else:
             if handle is not None and shiboken6.isValid(handle):
                 handle.hide()
             if diag_pane is not None and shiboken6.isValid(diag_pane):
                 diag_pane.hide()
+            if not is_diagram or (diag_open_for is not None and diag_open_for != bid):
+                self._diagram_text_pane_open_for: str | None = None
 
     def _sync_object_overlays(self) -> None:
         """Show/hide floating Chart buttons, Diagram handle/Text Pane, and Inspector."""
@@ -18761,6 +19128,14 @@ The print pipeline IS the PDF export - a real
 
             def _on_alt(target_id: str, txt: str) -> None:
                 self._object_alt_texts[target_id] = txt
+                if locate_image(self.runtime.doc, target_id) is not None:
+                    self.runtime.dispatch(
+                        set_image_props(target_id, ImagePropsPatch(alt_text=txt))
+                    )
+                elif locate_shape(self.runtime.doc, target_id) is not None:
+                    self.runtime.dispatch(
+                        set_shape_props(target_id, ShapePropsPatch(alt_text=txt))
+                    )
 
             def _on_fill_stroke(
                 target_id: str, fill: str | None, stroke: str | None
@@ -18788,12 +19163,35 @@ The print pipeline IS the PDF export - a real
                     )
                 )
 
+            def _on_effects(target_id: str, shadow: bool, glow: bool, soft: bool) -> None:
+                from solidwriting.model.document import (
+                    ShapeStroke,
+                    ShapeStrokeNone,
+                    ShapeStrokeSolid,
+                )
+                from solidwriting.model.ops import ShapePropsPatch
+
+                if not hasattr(self, "_object_effects"):
+                    self._object_effects: dict[str, tuple[bool, bool, bool]] = {}
+                self._object_effects[target_id] = (shadow, glow, soft)
+                stroke: ShapeStroke
+                if glow:
+                    stroke = ShapeStrokeSolid(color="#3b82f6", width_pt=2.5)
+                elif shadow:
+                    stroke = ShapeStrokeSolid(color="#334155", width_pt=1.75)
+                elif soft:
+                    stroke = ShapeStrokeSolid(color="#94a3b8", width_pt=0.75)
+                else:
+                    stroke = ShapeStrokeNone()
+                self.runtime.dispatch(set_shape_props(target_id, ShapePropsPatch(stroke=stroke)))
+
             pane = FormatObjectPane(
                 parent_w,
                 on_update_chart=lambda tid, sp: self.runtime.dispatch(update_chart_cmd(tid, sp)),
                 on_resize_object=_on_resize,
                 on_set_alt_text=_on_alt,
                 on_set_fill_stroke=_on_fill_stroke,
+                on_set_effects=_on_effects,
                 on_section_changed=self.select_chart_sub_element,
             )
             pane.set_embedded_mode(True)
@@ -18872,12 +19270,17 @@ The print pipeline IS the PDF export - a real
             return None
         sheet = getattr(self, "_chart_inline_data", None)
         if sheet is None or not shiboken6.isValid(sheet):
+            def _on_sheet_close() -> None:
+                self._chart_inline_data_open_for = None
+
             sheet = ChartInlineDataOverlay(
                 self.view.viewport(),
                 on_update_chart=lambda tid, sp: self.runtime.dispatch(update_chart_cmd(tid, sp)),
                 on_open_in_solidsheets=self.open_chart_in_solidsheets,
+                on_close=_on_sheet_close,
             )
             self._chart_inline_data = sheet
+        self._chart_inline_data_open_for = bid
         sheet.apply_theme(self.theme_name)
         sheet.load_chart(bid, spec)
         sheet.show()
@@ -18898,19 +19301,28 @@ The print pipeline IS the PDF export - a real
             return None
         pane = getattr(self, "_diagram_text_pane", None)
         if pane is None or not shiboken6.isValid(pane):
+            def _on_diag_close() -> None:
+                self._diagram_text_pane_open_for = None
+                h = getattr(self, "_diagram_toggle_handle", None)
+                if h is not None and shiboken6.isValid(h):
+                    h.set_expanded(False)
+
             pane = DiagramTextPaneOverlay(
                 self.view.viewport(),
                 on_update_diagram=lambda tid, sp: self.runtime.dispatch(
                     update_diagram_cmd(tid, sp)
                 ),
                 on_select_node=self.select_diagram_node,
+                on_close=_on_diag_close,
             )
             self._diagram_text_pane = pane
         if pane.isVisible() and getattr(pane, "_block_id", None) == bid:
+            self._diagram_text_pane_open_for = None
             pane.hide()
             self._position_chart_and_diagram_overlays()
             return pane
         spec = diagram_spec_for_block(loc.block) or default_diagram_spec("process")
+        self._diagram_text_pane_open_for = bid
         pane.apply_theme(self.theme_name)
         pane.load_diagram(bid, spec)
         pane.show()
@@ -20112,9 +20524,15 @@ The print pipeline IS the PDF export - a real
             self.apply_fit_width()
 
     def _resync_selected_object_overlays(self, *, scroll_only: bool = False) -> None:
-        """Keep LayoutOptionsFlyout & Anchor synced across viewport scroll/resize."""
+        """Keep LayoutOptionsFlyout, Chart/SmartArt overlays & placeholders synced on scroll."""
+        if scroll_only:
+            active_pop = getattr(self, "_active_chart_pop", None)
+            if active_pop is not None and shiboken6.isValid(active_pop):
+                active_pop.hide()
         sel_obj = getattr(self, "_selected_object", None)
         if sel_obj is None:
+            if getattr(self, "_diagram_overlay_blocks", ()):
+                self._position_chart_and_diagram_overlays()
             return
         rect = object_rect(self.tree, sel_obj)
         if rect is not None:
@@ -20171,6 +20589,30 @@ The print pipeline IS the PDF export - a real
             self._position_reading_mode_bar()
 
     # the ObjectFrameDeps commits
+
+    def _on_object_resize_commit_offset(
+        self, width: float, height: float, dx: float, dy: float
+    ) -> None:
+        """Commit a resize drag and shift floating anchors when left/top handles move."""
+        selected = self._selected_object
+        self._on_object_resize_commit(width, height)
+        if selected is None or (abs(dx) < 0.5 and abs(dy) < 0.5):
+            return
+        doc = self.runtime.doc
+        shp = locate_shape(doc, selected)
+        if shp is not None and shp.block.anchor is not None:
+            anc = shp.block.anchor
+            self.runtime.dispatch(
+                anchor_shape_at(selected, anc.offset_x_px + dx, anc.offset_y_px + dy)
+            )
+            self._resync_connected_shapes(selected)
+            return
+        img = locate_image(doc, selected)
+        if img is not None and img.image.anchor is not None:
+            anc = img.image.anchor
+            self.runtime.dispatch(
+                anchor_image_at(selected, anc.offset_x_px + dx, anc.offset_y_px + dy)
+            )
 
     def _on_object_resize_commit(self, width: float, height: float) -> None:
         """
@@ -21203,12 +21645,16 @@ The print pipeline IS the PDF export - a real
             # step refreshes the rulers itself and the final commit runs the
             # full _on_zoom_change refresh once, so skip this per-frame fan-out.
             return
-        if hasattr(self, "_caret_glide"):
+        if hasattr(self, "_caret_glide") and self._caret_glide.tracker.active:
             self._clear_caret_glide(restore=True)
-        if self._pane_animating or self._smooth_scroll_timer.isActive():
-            # The canvas scrolls immediately; ruler/status geometry rides the
-            # coalesced tick so a 60 Hz smooth scroll never rebuilds them
-            # synchronously inside every scrollbar change.
+        touch = getattr(self, "_touch_controller", None)
+        coasting = touch is not None and touch.scroller.is_coasting
+        if (
+            self._pane_animating
+            or self._smooth_scroll_timer.isActive()
+            or getattr(self, "_scrollbar_dragging", False)
+            or coasting
+        ):
             if not self._scroll_ui_timer.isActive():
                 self._scroll_ui_timer.start()
             return

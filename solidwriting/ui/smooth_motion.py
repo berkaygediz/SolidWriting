@@ -74,7 +74,7 @@ class CaretGlideTracker:
             return self._current
         t_now = monotonic() * 1000.0 if now_ms is None else float(now_ms)
         u = max(0.0, min(1.0, (t_now - self._started_ms) / self._duration_ms))
-        eased = 1.0 - (1.0 - u) ** 3
+        eased = 1.0 - (1.0 - u) ** 4
         sx, sy, sh = self._start
         tx, ty, th = self._target
         self._current = (
@@ -109,7 +109,7 @@ class CaretGlideOverlay(QWidget):
         self.tracker = CaretGlideTracker()
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self._timer.setInterval(16)
+        self._timer.setInterval(8)
         self._timer.timeout.connect(self._tick)
         self._geometry_cache: tuple[int, int, int, int] | None = None
         self.hide()

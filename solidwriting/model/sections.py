@@ -172,10 +172,11 @@ def resolve_sections(doc: Document) -> tuple[ResolvedSection, ...]:
     for i, b in enumerate(doc.blocks):
         if isinstance(b, Paragraph) and b.style.section_break is not None:
             break_ = b.style.section_break
+            base_props = out[-1].props if out else doc.section
             out.append(
                 ResolvedSection(
                     index=len(out),
-                    props=effective_section(doc.section, break_.props),
+                    props=effective_section(base_props, break_.props),
                     start_block=start_block,
                     end_block=i,
                     break_type=break_.type,

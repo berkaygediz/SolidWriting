@@ -144,7 +144,7 @@ def test_the_review_tab_registers_eight_live_controls(build: Any) -> None:
         "review.compare",
     ]
     items = [i for g in controller.groups("review") for i in controller.items(g)]
-    assert len(items) == 9
+    assert len(items) == 12
     for item_id in items:
         node = controller.items_by_id[item_id]
         assert callable(node.run), item_id

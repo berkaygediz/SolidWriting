@@ -67,6 +67,8 @@ __all__ = [
 
 def apply_dialog_theme(widget: QWidget, theme: ThemeName | str) -> ThemeName:
     """Apply active SolidWriting theme palette and QSS to a dialog or pane."""
+    from solidwriting.ui.toggle_switch import checkbox_indicator_qss
+
     resolved = resolve_theme_name(theme)
     tok = tokens_for(resolved)
     widget.setPalette(build_palette(resolved))
@@ -74,21 +76,31 @@ def apply_dialog_theme(widget: QWidget, theme: ThemeName | str) -> ThemeName:
     widget.setStyleSheet(
         f"QDialog, QFrame {{ background-color: {tok.surface_window}; color: {tok.ink_primary}; }}"
         f"QLabel, QCheckBox, QRadioButton {{ color: {tok.ink_primary}; background: transparent; }}"
-        f"QCheckBox::indicator {{ width: 14px; height: 14px; border-radius: 3px;"
-        f"  border: 1.5px solid {tok.border_strong}; background-color: {tok.surface_card}; }}"
-        f"QCheckBox::indicator:checked {{ background-color: {tok.accent_fill};"
-        f"  border-color: {tok.accent_fill}; }}"
-        f"QRadioButton::indicator {{ width: 14px; height: 14px; border-radius: 7px;"
+        f"QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {tok.ink_muted}; }}"
+        + checkbox_indicator_qss(resolved, size=14, radius=3)
+        + f"QRadioButton::indicator {{ width: 14px; height: 14px; border-radius: 7px;"
         f"  border: 1.5px solid {tok.border_strong}; background-color: {tok.surface_card}; }}"
         f"QRadioButton::indicator:checked {{ background-color: {tok.accent_fill};"
-        f"  border-color: {tok.accent_fill}; }}"
+        f"  border: 3px solid {tok.surface_card}; outline: 1px solid {tok.accent_fill}; }}"
         f"QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit,"
         f" QListWidget, QTableWidget, QTreeWidget {{"
         f"  background-color: {tok.surface_card}; color: {tok.ink_primary};"
         f"  border: 1px solid {tok.border_strong}; border-radius: 4px; padding: 3px 6px;"
         f"  selection-background-color: {tok.accent_subtle}; selection-color: {tok.ink_primary};"
         f"}}"
-        f"QHeaderView::section {{"
+        f"QComboBox QAbstractItemView {{"
+        f"  background-color: {tok.surface_card}; color: {tok.ink_primary};"
+        f"  border: 1px solid {tok.border_strong};"
+        f"  selection-background-color: {tok.accent_subtle}; selection-color: {tok.ink_primary};"
+        f"}}"
+        f"QTabWidget::pane {{ border: 1px solid {tok.border_subtle};"
+        f"  background-color: {tok.surface_window}; }}"
+        f"QTabBar::tab {{ background-color: {tok.surface_subtle}; color: {tok.ink_muted};"
+        f"  border: 1px solid {tok.border_subtle}; padding: 5px 10px; border-top-left-radius: 4px;"
+        f"  border-top-right-radius: 4px; }}"
+        f"QTabBar::tab:selected {{ background-color: {tok.surface_card}; color: {tok.ink_primary};"
+        f"  border-bottom-color: {tok.accent_fill}; font-weight: 600; }}"
+        f"QHeaderView::section, QTableCornerButton::section {{"
         f"  background-color: {tok.surface_subtle}; color: {tok.ink_primary};"
         f"  border: 1px solid {tok.border_subtle}; padding: 4px 6px; font-weight: 600;"
         f"}}"
@@ -97,8 +109,9 @@ def apply_dialog_theme(widget: QWidget, theme: ThemeName | str) -> ThemeName:
         f"  border: 1px solid {tok.border_strong}; border-radius: 4px; padding: 4px 10px;"
         f"}}"
         f"QPushButton:hover, QToolButton:hover {{ background-color: {tok.surface_hover}; }}"
-        f"QPushButton:pressed, QToolButton:checked {{"
-        f"  background-color: {tok.accent_subtle}; border-color: {tok.accent_fill};"
+        f"QPushButton:pressed, QPushButton:checked, QToolButton:checked {{"
+        f"  background-color: {tok.accent_subtle}; color: {tok.ink_primary};"
+        f"  border-color: {tok.accent_fill};"
         f"}}"
         + scrollbar_stylesheet(resolved)
     )

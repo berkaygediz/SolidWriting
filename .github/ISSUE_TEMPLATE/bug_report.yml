@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a bug, crash, or document rendering regression in SolidWriting
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly and concisely.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide exact steps or attach a minimal sample document.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows (Desktop)
+        - Linux (AppImage / DEB / RPM / Flatpak)
+        - macOS
+        - Android
+        - Web (PWA)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SolidWriting version
+      placeholder: "2.4.1"
+    validations:
+      required: true

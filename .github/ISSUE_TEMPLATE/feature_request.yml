@@ -1,0 +1,19 @@
+name: Feature request
+description: Propose a new feature or format enhancement for SolidWriting
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: Describe the workflow or document capability you need.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe how you expect the feature to behave.
+    validations:
+      required: true

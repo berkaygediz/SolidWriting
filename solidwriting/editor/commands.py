@@ -3575,42 +3575,68 @@ def set_sdt_content(
         block = block_by_id(state.doc, first_range.block_id)
         if block is None:
             return None
-        base = style_at_runs(block.runs, first_range.start + 1)
+        base = style_at_runs(
+            block.runs,
+            first_range.start + 1 if first_range.end > first_range.start else first_range.start,
+        )
         if base is None:
             base = DEFAULT_CELL_CHAR
         # Preserve the control's full ancestry up to and including ``id``.
         path = ancestry_through(base.sdt_path, id)
         if path is None:
             path = (id,)
-        ops: list[Op] = [
-            DeleteRangeOp(
-                block_id=first_range.block_id, start=first_range.start, end=first_range.end
-            ),
-            InsertTextOp(
-                at=DocPosition(block_id=first_range.block_id, offset=first_range.start),
-                text=text,
-                # ``{...base, color: props.placeholder? "#202124": base.color
-                # sdt_path: path }``.
-                style=replace(
-                    base,
-                    color="#202124" if props.placeholder else base.color,
-                    sdt_path=path,
+        ops: list[Op] = []
+        for extra_rng in reversed(range_[1:]):
+            if extra_rng.end > extra_rng.start:
+                ops.append(
+                    DeleteRangeOp(
+                        block_id=extra_rng.block_id,
+                        start=extra_rng.start,
+                        end=extra_rng.end,
+                    )
+                )
+        ops.extend(
+            [
+                DeleteRangeOp(
+                    block_id=first_range.block_id,
+                    start=first_range.start,
+                    end=first_range.end,
                 ),
-            ),
-            # ``{...props,...patch, placeholder: false }`` - the literal
-            # trailing key wins, so it goes into the SAME dict (Python would raise
-            # on a duplicate keyword).
-            SetSdtPropsOp(
-                id=id,
-                props=replace(props, **{**(patch or {}), "placeholder": False}),
-            ),
-        ]
+                InsertTextOp(
+                    at=DocPosition(block_id=first_range.block_id, offset=first_range.start),
+                    text=text,
+                    style=replace(
+                        base,
+                        color=DEFAULT_CHAR_STYLE.color if props.placeholder else base.color,
+                        sdt_path=path,
+                    ),
+                ),
+                SetSdtPropsOp(
+                    id=id,
+                    props=replace(props, **{**(patch or {}), "placeholder": False}),
+                ),
+            ]
+        )
         # UTF-16: the caret lands after the inserted text's UTF-16 length.
         return tr(
             ops, caret(first_range.block_id, first_range.start + u16_len(text)), "command"
         )
 
     return command
+
+
+def _checkbox_symbol_glyph(sym: Any, fallback: str) -> str:
+    if sym is None:
+        return fallback
+    val = getattr(sym, "val", None)
+    if isinstance(val, str) and val.strip():
+        try:
+            cp = int(val.strip(), 16)
+            if 0 < cp <= 0x10FFFF:
+                return chr(cp)
+        except ValueError:
+            pass
+    return fallback
 
 
 def toggle_sdt_checkbox(id: str) -> Command:
@@ -3621,7 +3647,14 @@ def toggle_sdt_checkbox(id: str) -> Command:
         if props is None or props.type != "checkbox" or props.lock_content:
             return None
         checked = not (props.checked or False)
-        glyph = "\N{BALLOT BOX WITH CHECK}" if checked else "\N{BALLOT BOX}"
+        if checked:
+            glyph = _checkbox_symbol_glyph(
+                getattr(props, "checked_symbol", None), "\N{BALLOT BOX WITH CHECK}"
+            )
+        else:
+            glyph = _checkbox_symbol_glyph(
+                getattr(props, "unchecked_symbol", None), "\N{BALLOT BOX}"
+            )
         return set_sdt_content(id, glyph, {"checked": checked})(state)
 
     return command
@@ -3863,9 +3896,11 @@ def remove_content_control(id: str, delete_contents: bool) -> Command:
     Remove the control: strip the run markers; optionally delete its content.
     """
 
-    def strip_image(img: ImageBlock) -> ImageBlock:
-        path = remove_sdt(img.sdt_path, id)
-        return replace(img, revision=img.revision + 1, sdt_path=path)
+    def strip_block_sdt(blk: Block) -> Block:
+        if blk.sdt_path and id in blk.sdt_path:
+            path = remove_sdt(blk.sdt_path, id)
+            return replace(blk, revision=blk.revision + 1, sdt_path=path)
+        return blk
 
     def command(state: EditorState) -> Transaction | None:
         sdts = state.doc.sdts
@@ -3883,9 +3918,6 @@ def remove_content_control(id: str, delete_contents: bool) -> Command:
             else:
                 block = block_by_id(state.doc, r.block_id)
                 assert block is not None
-                # Remove just THIS id from each run's path, preserving any outer/inner controls.
-                # (Removing a block-level control's Block.sdt_path interactively is a v1
-                # follow-up - block controls are import/inspector-driven.)
                 runs = map_run_styles_in_range(
                     block.runs,
                     r.start,
@@ -3893,43 +3925,55 @@ def remove_content_control(id: str, delete_contents: bool) -> Command:
                     lambda s: replace(s, sdt_path=remove_sdt(s.sdt_path, id)),
                 )
                 ops.append(SetRunsOp(block_id=r.block_id, runs=runs))
-        # Block-level image controls (created by wrap_image_in_content_control) carry the id
-        # on Block.sdt_path, which find_sdt_ranges (paragraph-runs only) can't see - strip
-        # it from the image block itself, else it would point at a now-deleted control.
+        # Strip block-level sdt_path across paragraphs, images, shapes, and tables
+        # so removing a block-level control never leaves dangling control ids.
         if not delete_contents:
             for bi, b in enumerate(state.doc.blocks):
-                if b.kind == "image" and b.sdt_path and id in b.sdt_path:
+                if b.kind == "table":
+                    table_changed = bool(b.sdt_path and id in b.sdt_path)
+                    new_rows = []
+                    for ri, row in enumerate(b.rows):
+                        row_changed = any(
+                            cb.sdt_path and id in cb.sdt_path
+                            for c in row.cells
+                            for cb in c.blocks
+                        )
+                        if row_changed:
+                            cells = tuple(
+                                replace(
+                                    c,
+                                    blocks=tuple(strip_block_sdt(cb) for cb in c.blocks),
+                                )
+                                for c in row.cells
+                            )
+                            new_row = replace(row, cells=cells)
+                            new_rows.append(new_row)
+                            if not table_changed:
+                                ops.append(
+                                    SetTableRowOp(
+                                        table_id=b.id, row_index=ri, row=new_row
+                                    )
+                                )
+                        else:
+                            new_rows.append(row)
+                    if table_changed:
+                        stripped_tbl = replace(
+                            b,
+                            revision=b.revision + 1,
+                            sdt_path=remove_sdt(b.sdt_path, id),
+                            rows=tuple(new_rows),
+                        )
+                        ops.append(RemoveBlockOp(block_id=b.id))
+                        ops.append(
+                            InsertBlockOp(index=bi, block=stripped_tbl, where="body")
+                        )
+                elif b.sdt_path and id in b.sdt_path:
                     ops.append(RemoveBlockOp(block_id=b.id))
                     ops.append(
                         InsertBlockOp(
-                            index=bi, block=strip_image(b), where="body"
+                            index=bi, block=strip_block_sdt(b), where="body"
                         )
                     )
-                elif b.kind == "table":
-                    for ri, row in enumerate(b.rows):
-                        if not any(
-                            cb.kind == "image" and cb.sdt_path and id in cb.sdt_path
-                            for c in row.cells
-                            for cb in c.blocks
-                        ):
-                            continue
-                        cells = tuple(
-                            replace(
-                                c,
-                                blocks=tuple(
-                                    strip_image(cb)
-                                    if cb.kind == "image" and cb.sdt_path and id in cb.sdt_path
-                                    else cb
-                                    for cb in c.blocks
-                                ),
-                            )
-                            for c in row.cells
-                        )
-                        ops.append(
-                            SetTableRowOp(
-                                table_id=b.id, row_index=ri, row=replace(row, cells=cells)
-                            )
-                        )
         ops.append(SetSdtPropsOp(id=id, props=None))
         first = ranges[0] if ranges else None
         return tr(
@@ -3937,6 +3981,18 @@ def remove_content_control(id: str, delete_contents: bool) -> Command:
             caret(first.block_id, first.start) if first is not None else state.selection,
             "command",
         )
+
+    return command
+
+
+def update_sdt_props(id: str, props: SdtProps) -> Command:
+    """Update properties (alias, tag, locks, date format, list items) of a content control."""
+
+    def command(state: EditorState) -> Transaction | None:
+        sdts = state.doc.sdts
+        if not sdts or id not in sdts:
+            return None
+        return tr([SetSdtPropsOp(id=id, props=props)], state.selection, "command")
 
     return command
 
@@ -4577,20 +4633,19 @@ def insert_text_box(shape_id: str, para_id: str) -> Command:
     """
 
     def command(state: EditorState) -> Transaction | None:
-        return insert_block_at_caret(
-            state,
-            lambda: ShapeBlock(
-                id=shape_id,
-                revision=0,
-                geometry=ShapeGeometry(preset="rect"),
-                width_px=SHAPE_DEFAULT_WIDTH_PX,
-                height_px=SHAPE_DEFAULT_HEIGHT_PX,
-                align="left",
-                fill=ShapeFillSolid(color="#ffffff"),
-                stroke=ShapeStrokeSolid(color="#1f77b4", width_pt=1),
-                text=empty_shape_text_body(para_id),
-            ),
+        shape = ShapeBlock(
+            id=shape_id,
+            revision=0,
+            geometry=ShapeGeometry(preset="rect"),
+            width_px=SHAPE_DEFAULT_WIDTH_PX,
+            height_px=SHAPE_DEFAULT_HEIGHT_PX,
+            align="left",
+            fill=ShapeFillSolid(color="#ffffff"),
+            stroke=ShapeStrokeSolid(color="#1f77b4", width_pt=1),
+            text=empty_shape_text_body(para_id),
         )
+        floating = replace(shape, anchor=_seed_floating_anchor(state, shape))
+        return insert_block_at_caret(state, lambda: floating)
 
     return command
 
@@ -5739,6 +5794,36 @@ def distribute_columns_cmd() -> Command:
             state.selection,
             "command",
         )
+
+    return command
+
+
+def clear_cell_contents_cmd() -> Command:
+    """Clear text contents of every cell in the active rectangular cell selection."""
+
+    def command(state: EditorState) -> Transaction | None:
+        found = cell_range_from_state(state)
+        if found is None:
+            return None
+        table, range_rect = found
+        grid = build_table_grid(table)
+        rect = normalize_rect(grid, range_rect)
+        ops: list[Op] = []
+        seen: set[str] = set()
+        for ri in range(rect.r0, rect.r1 + 1):
+            for ci in range(rect.c0, rect.c1 + 1):
+                slot = grid.slots[ri][ci]
+                if slot is None or slot.origin_row != ri or slot.origin_col != ci:
+                    continue
+                for blk in slot.cell.blocks:
+                    if isinstance(blk, Paragraph) and blk.id not in seen:
+                        seen.add(blk.id)
+                        n = u16_len(text_of_runs(blk.runs))
+                        if n > 0:
+                            ops.append(DeleteRangeOp(block_id=blk.id, start=0, end=n))
+        if not ops:
+            return None
+        return tr(ops, state.selection, "command")
 
     return command
 

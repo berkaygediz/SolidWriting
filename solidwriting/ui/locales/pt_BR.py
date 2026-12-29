@@ -1159,4 +1159,7 @@ STRINGS: dict[str, str] = {
     'Chart Elements': 'Elementos do Gráfico',
     'Create Graphic': 'Criar Gráfico',
     'Layouts': 'Layouts',
+    "All Fonts": "Todas as fontes",
+    "Body": "Corpo",
+    "Theme Fonts": "Fontes do tema",
 }

@@ -639,7 +639,7 @@ def clipboard_context_entries(app: EditorApp) -> list[MenuEntry]:
                 kind="item",
                 label="Paste",
                 icon=ICONS["paste"],
-                shortcut="Ctrl+V",
+                shortcut=format_shortcut("Ctrl+V"),
                 disabled=readonly or blocked,
                 on_click=_act(app, app.paste),
             )
@@ -693,6 +693,22 @@ def caret_context_entries(app: EditorApp) -> list[MenuEntry]:
                 kind="item",
                 label="Remove Hyperlink",
                 on_click=_act(app, lambda: app.runtime.dispatch(set_link_cmd(None))),
+            )
+        )
+
+        def _copy_link() -> None:
+            from PySide6.QtGui import QGuiApplication
+
+            cb = QGuiApplication.clipboard()
+            if cb is not None:
+                cb.setText(link_url)
+
+        entries.append(
+            MenuItem(
+                kind="item",
+                label="Copy Hyperlink",
+                icon=ICONS["copy"],
+                on_click=_copy_link,
             )
         )
 
@@ -812,13 +828,23 @@ def object_context_entries(
     is selected, so a plain text right-click keeps its exact old menu.
     ``Crop`` / ``Reset Crop`` are the front door for
     the crop session that was complete but had no way to be entered."""
+    if app.readonly or app.runtime.mode != "edit":
+        return []
+    # When actively editing text inside a Shape TextBox, right-click opens the
+    # text/prose menu rather than selecting the enclosing shape and wiping selection.
+    if getattr(app, "_active_shape_text", None) is not None and app.selected_object_id() is None:
+        return []
     block_id = app.selected_object_id()
-    if block_id is None and at is not None and at.inside:
+    if at is not None and at.inside:
         hit = hit_test_selectable_object(app.tree, at.page_index, at.x, at.y)
-        if hit is None:
-            return []
-        block_id = hit.block_id
-        app.select_object(block_id)
+        if hit is not None:
+            if hit.block_id != block_id:
+                block_id = hit.block_id
+                app.select_object(block_id)
+        elif block_id is not None:
+            # Right-clicked away from the selected object -> deselect it.
+            app.select_object(None)
+            block_id = None
     if block_id is None:
         return []
     doc = app.runtime.doc
@@ -1090,6 +1116,8 @@ def table_context_entries(app: EditorApp) -> list[MenuEntry]:
     are created at CLICK time, exactly as the ribbon's ``lambda: self._dispatch(
     insert_table_row_cmd("above"))`` does, so each row reads the state it will act on. **Split
     """
+    if app.readonly or app.runtime.mode != "edit":
+        return []
     state = app.runtime.state()
     table = table_at_selection(state)
     if table is None:
@@ -1604,6 +1632,27 @@ def context_menu_entries(app: EditorApp, *, at: PagePoint | None = None) -> list
         prose_actions.extend(styles)
 
     extra_actions: list[MenuEntry] = []
+    if editable:
+        extra_actions.append(
+            MenuSubmenu(
+                kind="submenu",
+                label="Paste Options",
+                items=(
+                    MenuItem(
+                        kind="item",
+                        label="Paste without Formatting",
+                        shortcut=format_shortcut("Ctrl+Shift+V"),
+                        on_click=_act(app, app.paste_plain_text),
+                    ),
+                    MenuItem(
+                        kind="item",
+                        label="Paste Special\u2026",
+                        shortcut=format_shortcut("Ctrl+Alt+V"),
+                        on_click=lambda: app.open_paste_special_dialog(),
+                    ),
+                ),
+            )
+        )
     if editable and not _caret_has_link(app):
         extra_actions.append(
             MenuItem(
@@ -1632,6 +1681,21 @@ def open_format_context_menu(
 
     local = app.view.mapFromGlobal(QPoint(x, y))
     at = app._client_to_page(local.x(), local.y())
+    # Move collapsed caret to right-click point when clicking prose/cell outside
+    # an active range selection so context menus act on the clicked target.
+    if (
+        at is not None
+        and at.inside
+        and getattr(app, "_active_shape_text", None) is None
+        and hit_test_selectable_object(app.tree, at.page_index, at.x, at.y) is None
+    ):
+        from solidwriting.layout.geometry import hit_test
+        from solidwriting.model.position import DocSelection
+
+        sel = app.runtime.selection
+        hit_pos = hit_test(app.tree, at.page_index, at.x, at.y)
+        if hit_pos is not None and (sel is None or sel.is_collapsed):
+            app.set_selection(DocSelection(anchor=hit_pos, focus=hit_pos))
     entries = context_menu_entries(app, at=at)
     if not entries:
         return None
@@ -1639,7 +1703,9 @@ def open_format_context_menu(
     handle = show_context_menu(x, y, entries, theme=resolved)
 
     show_mini = (
-        format_context_available(app)
+        at is not None
+        and at.inside
+        and format_context_available(app)
         and not object_context_entries(app, at)
         and not equation_context_entries(app, at)
     )

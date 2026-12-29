@@ -203,7 +203,7 @@ family name does not use the Reserved Font Name `Source`. See `the project licen
 ### Additional SIL OFL 1.1 font license records
 
 The following font families are recorded here for license and provenance
-completeness. They are not bundled in the current 2.1.0
+completeness. They are not bundled in the current 2.4.1
 repository payload (`solidwriting/assets/fonts/` contains only the
 families listed in the table above). The full SIL Open Font License v1.1 text
 reproduced at the start of this section applies to each record.
@@ -218,7 +218,7 @@ or renamed derivative.
 
 ## 3. Qt / PySide6 (GUI dependency, LGPL-3.0)
 
-SolidWriting's `gui` extra resolves `PySide6-Essentials>=6.12.1` (locked to 6.12.0 in `uv.lock`).
+SolidWriting's `gui` extra resolves `PySide6-Essentials>=6.12.1`.
 PySide6, PySide6-Essentials, and shiboken6 are available under the GNU
 Lesser General Public License v3.0 (or, alternatively, the GPL v2/v3 or a
 commercial license from The Qt Company).

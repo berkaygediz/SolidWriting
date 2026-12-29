@@ -5,7 +5,7 @@ document-first, and its mobile shell is compact for touch screens.
 
 ## Workspace themes
 
-Seven palettes ship in 2.1.0: Light, Dark, High Contrast, Frutiger Aero, Classic
+Seven palettes ship in 2.4.1: Light, Dark, High Contrast, Frutiger Aero, Classic
 98, Luna, and Aqua. Every theme defines the same semantic tokens, including
 surface, text, accent, border, and focus colors. Contrast tests verify readable
 combinations in each palette.

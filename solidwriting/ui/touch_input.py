@@ -69,13 +69,15 @@ class KineticScroller:
         self._active = speed > self._stop_threshold
         return self._active
 
-    def step_frame(self) -> tuple[float, float]:
-        """Advance one 16ms frame; returns ``(dx, dy)`` scroll delta."""
+    def step_frame(self, dt_ms: float = 16.0) -> tuple[float, float]:
+        """Advance one dt-scaled frame; returns ``(dx, dy)`` scroll delta."""
         if not self._active:
             return (0.0, 0.0)
-        dx, dy = self._vx, self._vy
-        self._vx *= self._friction
-        self._vy *= self._friction
+        scale = max(0.25, min(3.0, dt_ms / 16.0))
+        dx, dy = self._vx * scale, self._vy * scale
+        decay = self._friction ** scale
+        self._vx *= decay
+        self._vy *= decay
         if math.hypot(self._vx, self._vy) <= self._stop_threshold:
             self._vx = 0.0
             self._vy = 0.0
@@ -283,8 +285,10 @@ class TouchViewportController(QObject):
         self._last_tap_pos: QPoint | None = None
 
         self._coast_timer = QTimer(self)
-        self._coast_timer.setInterval(16)
+        self._coast_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._coast_timer.setInterval(8)
         self._coast_timer.timeout.connect(self._on_coast_tick)
+        self._coast_last_ts = 0.0
 
         self._long_press_timer = QTimer(self)
         self._long_press_timer.setSingleShot(True)
@@ -306,11 +310,20 @@ class TouchViewportController(QObject):
 
     def _on_coast_tick(self) -> None:
         if not self.scroller.is_coasting:
+            self._coast_last_ts = 0.0
             self._coast_timer.stop()
             return
-        dx, dy = self.scroller.step_frame()
+        now = monotonic()
+        dt_ms = (
+            8.0
+            if self._coast_last_ts <= 0.0
+            else max(1.0, min(48.0, (now - self._coast_last_ts) * 1000.0))
+        )
+        self._coast_last_ts = now
+        dx, dy = self.scroller.step_frame(dt_ms)
         self._scroll_by(dx, dy)
         if not self.scroller.is_coasting:
+            self._coast_last_ts = 0.0
             self._coast_timer.stop()
 
     def _on_long_press_timeout(self) -> None:

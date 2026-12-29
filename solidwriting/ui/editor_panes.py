@@ -1401,15 +1401,16 @@ def _empty_label(text: str, parent: QWidget) -> QLabel:
 
 
 def _scroll_area(widget: QWidget, parent: QWidget) -> QScrollArea:
-    """Wrap a widget in a frameless, resizable scroll area.
+    """Wrap a widget in a frameless, resizable scroll area with touch scroll."""
+    from solidwriting.ui.mobile_sheet import install_touch_scroll
 
-    A drawer whose content outruns its dock needs an explicit scroll area
-    around the same widget; without one the tail rows become unreachable.
-    """
     scroll = QScrollArea(parent)
     scroll.setWidgetResizable(True)
     scroll.setFrameShape(QFrame.Shape.NoFrame)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
     scroll.setWidget(widget)
+    install_touch_scroll(scroll, horizontal=False, vertical=True)
     return scroll
 
 
@@ -1661,6 +1662,15 @@ class NavigatorPane(QWidget):
 
     def apply_theme(self, theme: ThemeName) -> None:
         """Apply theme tokens to the Navigator rail, headers, and controls."""
+        if getattr(self, "_applying_theme", False):
+            return
+        self._applying_theme = True
+        try:
+            self._apply_theme_inner(theme)
+        finally:
+            self._applying_theme = False
+
+    def _apply_theme_inner(self, theme: ThemeName) -> None:
         t = tokens_for(theme)
         self.rail.setStyleSheet(
             f"QWidget#sw-nav-rail {{ background: {t.surface_subtle}; "
@@ -1711,6 +1721,18 @@ class NavigatorPane(QWidget):
             self._bm_rename.setStyleSheet(_nav_action_qss(theme))
         if self._bm_delete is not None:
             self._bm_delete.setStyleSheet(_nav_action_qss(theme))
+        if self._open:
+            nav = getattr(self, "_nav", "headings")
+            if nav == "headings":
+                self.refresh_outline()
+            elif nav == "objects":
+                self.build_objects()
+            elif nav == "pages":
+                self.build_pages()
+            elif nav == "styles":
+                self.build_styles()
+            elif nav == "marks":
+                self.refresh_bookmarks()
 
     # set_nav
 
@@ -1969,6 +1991,8 @@ class NavigatorPane(QWidget):
 
         label = QLabel(row.text, widget)
         label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        label.setMinimumWidth(0)
         label.setToolTip(row.text)
         lf = label.font()
         lf.setPixelSize(12)
@@ -2319,8 +2343,8 @@ class NavigatorPane(QWidget):
             )
             card.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             card.customContextMenuRequested.connect(
-                lambda pos, sid=style.id, name=style.name, n=count: self._style_menu(
-                    pos, sid, name, n
+                lambda pos, sid=style.id, name=style.name, n=count, c=card: self._style_menu(
+                    pos, sid, name, n, host=c
                 )
             )
             row_layout.addWidget(badge)
@@ -2380,8 +2404,10 @@ class NavigatorPane(QWidget):
         app.focus_editor()
         self.build_styles()
 
-    def _style_menu(self, pos: Any, style_id: str, name: str, count: int) -> None:
-        host = self.focusWidget() or self
+    def _style_menu(
+        self, pos: Any, style_id: str, name: str, count: int, *, host: QWidget | None = None
+    ) -> None:
+        anchor = host or self.focusWidget() or self
         entries: list[MenuEntry] = [
             MenuItem(
                 kind="item",
@@ -2400,7 +2426,7 @@ class NavigatorPane(QWidget):
                 on_click=lambda: self._rename_style(style_id, name),
             ),
         ]
-        global_pos = host.mapToGlobal(pos)
+        global_pos = anchor.mapToGlobal(pos)
         show_context_menu(global_pos.x(), global_pos.y(), entries, theme=self._app.theme_name)
 
     def _select_all_instances(self, style_id: str) -> None:
@@ -2575,6 +2601,8 @@ class NavigatorPane(QWidget):
             row_layout.setSpacing(4)
             go = QPushButton(name, row)
             go.setCursor(Qt.CursorShape.PointingHandCursor)
+            go.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            go.setMinimumWidth(0)
             tip = f'Go to "{name}"'
             if snippet:
                 tip = f'{tip} — {snippet}'
@@ -2766,21 +2794,31 @@ class NavigatorPane(QWidget):
 
     def _open_bookmark_context_menu(self, global_pos: QPoint, name: str) -> None:
         from PySide6.QtGui import QGuiApplication
-        from PySide6.QtWidgets import QMenu
 
-        menu = QMenu(self)
-        menu.addAction(tl("Go to"), lambda: self._reveal_bookmark(name))
-        menu.addAction(tl("Rename\u2026"), lambda: self._rename_bookmark(name))
+        from solidwriting.ui.context_menu import MenuSeparator
 
         def _copy_link() -> None:
             cb = QGuiApplication.clipboard()
             if cb is not None:
                 cb.setText(f"#{name}")
 
-        menu.addAction(tl("Copy bookmark link"), _copy_link)
-        menu.addSeparator()
-        menu.addAction(tl("Delete"), lambda: self._delete_bookmark(name))
-        menu.exec(global_pos)
+        entries: list[MenuEntry] = [
+            MenuItem(kind="item", label=tl("Go to"), on_click=lambda: self._reveal_bookmark(name)),
+            MenuItem(
+                kind="item",
+                label=tl("Rename\u2026"),
+                on_click=lambda: self._rename_bookmark(name),
+            ),
+            MenuItem(kind="item", label=tl("Copy bookmark link"), on_click=_copy_link),
+            MenuSeparator(kind="sep"),
+            MenuItem(
+                kind="item",
+                label=tl("Delete"),
+                danger=True,
+                on_click=lambda: self._delete_bookmark(name),
+            ),
+        ]
+        show_context_menu(global_pos.x(), global_pos.y(), entries, theme=self._app.theme_name)
 
 
 class _PanesOrganizeHost:
@@ -2844,12 +2882,17 @@ class ReviewPane(QWidget):
         close_btn = QToolButton(head)
         close_btn.setText("\u00d7")
         close_btn.setToolTip("Close review pane")
+        close_btn.setAccessibleName("Close review pane")
+        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_btn.setFixedSize(26, 26)
         close_btn.setAutoRaise(True)
         close_btn.clicked.connect(lambda _=False: self._app.set_review_open(False))
+        self._close_btn = close_btn
         head_layout.addWidget(title, 1)
         head_layout.addWidget(close_btn)
         layout.addWidget(head)
-        layout.addWidget(_pane_divider(self, self._app.theme_name))
+        self._div_top = _pane_divider(self, self._app.theme_name)
+        layout.addWidget(self._div_top)
 
         # tabs
         tabs = QWidget(self)
@@ -2882,7 +2925,8 @@ class ReviewPane(QWidget):
         tabs_layout.addWidget(self.com_pill)
         tabs_layout.addStretch(1)
         layout.addWidget(tabs)
-        layout.addWidget(_pane_divider(self, self._app.theme_name))
+        self._div_tabs = _pane_divider(self, self._app.theme_name)
+        layout.addWidget(self._div_tabs)
         self._review_limit = 80
 
         # body
@@ -2906,6 +2950,29 @@ class ReviewPane(QWidget):
     def refresh_review(self) -> None:
         if self._open:
             self.build()
+
+    def apply_theme(self, theme: ThemeName) -> None:
+        if getattr(self, "_applying_theme", False):
+            return
+        self._applying_theme = True
+        try:
+            t = tokens_for(theme)
+            div_pal = palette_with(theme, {QPalette.ColorRole.Window: t.border_subtle})
+            for div in (getattr(self, "_div_top", None), getattr(self, "_div_tabs", None)):
+                if div is not None:
+                    div.setPalette(div_pal)
+            if hasattr(self, "_close_btn"):
+                self._close_btn.setStyleSheet(
+                    f"QToolButton {{ color: {t.ink_secondary}; border-radius: 4px;"
+                    " font-size: 16px; }"
+                    f"QToolButton:hover {{ background: {t.surface_hover};"
+                    f" color: {t.ink_primary}; }}"
+                )
+            self._style_tab_bar()
+            if self._open:
+                self.build()
+        finally:
+            self._applying_theme = False
 
     def _style_tab_bar(self) -> None:
         t = tokens_for(self._app.theme_name)
@@ -3187,13 +3254,14 @@ class ReviewPane(QWidget):
         who_layout.setContentsMargins(0, 0, 0, 0)
         who_layout.setSpacing(6)
         name_lbl = QLabel(author_name(comment.author), who)
+        name_lbl.setMinimumWidth(0)
+        name_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         name_lbl.setStyleSheet(
             f"QLabel {{ color: {t.ink_primary}; font-size: 12px; font-weight: 600; }}"
         )
         when = QLabel(time_ago(comment.created_at, self._app.now_ms()), who)
         when.setStyleSheet(f"QLabel {{ color: {t.ink_muted}; font-size: 10px; }}")
-        who_layout.addWidget(name_lbl)
-        who_layout.addStretch(1)
+        who_layout.addWidget(name_lbl, 1)
         who_layout.addWidget(when)
         body = QLabel(main)
         body.setWordWrap(True)
@@ -3388,8 +3456,13 @@ class InspectorPane(QWidget):
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setWidget(self.body)
-        scroll.setWidgetResizable(True)
+        from solidwriting.ui.mobile_sheet import install_touch_scroll
+
+        install_touch_scroll(scroll, horizontal=False, vertical=True)
+        self._scroll = scroll
         root.addWidget(scroll, 1)
 
     def set_open(self, value: bool) -> None:
@@ -3420,9 +3493,17 @@ class InspectorPane(QWidget):
                 self.title.setText(widget.current_section_title())
 
     def apply_theme(self, theme: ThemeName) -> None:
-        host = self._object_format_host
-        if host is not None and shiboken6.isValid(host) and hasattr(host, "apply_theme"):
-            host.apply_theme(theme)
+        if getattr(self, "_applying_theme", False):
+            return
+        self._applying_theme = True
+        try:
+            host = self._object_format_host
+            if host is not None and shiboken6.isValid(host) and hasattr(host, "apply_theme"):
+                host.apply_theme(theme)
+            if self._open:
+                self.rebuild()
+        finally:
+            self._applying_theme = False
 
     def refresh_inspector(self) -> None:
         if not self._open:
@@ -3674,7 +3755,8 @@ class InspectorPane(QWidget):
         header.setCheckable(True)
         header.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         header.setCursor(Qt.CursorShape.PointingHandCursor)
-        header.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        header.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        header.setMinimumWidth(0)
         header.setArrowType(
             Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
         )
@@ -3717,9 +3799,9 @@ class InspectorPane(QWidget):
         row_layout.setSpacing(4)
         if label is not None:
             caption = QLabel(label, row)
-            row_layout.addWidget(caption)
+            row_layout.addWidget(caption, 0)
         for control in controls:
-            row_layout.addWidget(control)
+            row_layout.addWidget(control, 1)
         parent.addWidget(row)
 
     def _toggles(
@@ -3763,6 +3845,11 @@ class InspectorPane(QWidget):
         on_change: Callable[[str], None],
     ) -> QComboBox:
         combo = QComboBox()
+        combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        combo.setMinimumContentsLength(6)
+        combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         for option_value, label in options:
             combo.addItem(label, option_value)
         index = combo.findData(value)
@@ -3810,8 +3897,8 @@ class InspectorPane(QWidget):
         fn: Callable[[float], None],
         value: float | int = 0.0,
     ) -> None:
+        del box
         fn(float(value))
-        self._app.focus_editor()
 
     def _build_text_section(self, fmt: CurrentFormat) -> None:
         body, layout = self._section("Text", text_summary(fmt))

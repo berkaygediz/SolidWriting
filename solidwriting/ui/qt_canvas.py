@@ -1125,16 +1125,21 @@ class QPainterPaintSurface:
         painter.save()
         painter.setFont(qfont)
         painter.setPen(qcolor(self._state.fill_style))
-        inv = 1.0 / factor if factor else 1.0
-        for text, cx in items:
-            if not text:
-                continue
-            ox = round((x + cx) * _u) / _u
-            painter.translate(ox, oy)
+        if abs(factor - 1.0) < 1e-6:
+            for text, cx in items:
+                if not text:
+                    continue
+                ox = round((x + cx) * _u) / _u
+                painter.drawText(QPointF(ox, oy), text)
+        else:
+            inv = 1.0 / factor if factor else 1.0
             painter.scale(factor, factor)
-            painter.drawText(QPointF(0.0, 0.0), text)
-            painter.scale(inv, inv)
-            painter.translate(-ox, -oy)
+            sy = oy * inv
+            for text, cx in items:
+                if not text:
+                    continue
+                ox = round((x + cx) * _u) / _u
+                painter.drawText(QPointF(ox * inv, sy), text)
         painter.restore()
 
     def measure_text(self, text: str) -> QtTextMetrics:

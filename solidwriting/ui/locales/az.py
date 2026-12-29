@@ -1140,4 +1140,7 @@ STRINGS: dict[str, str] = {
     'Chart Elements': 'Diaqram Elementləri',
     'Create Graphic': 'Qrafik Yarat',
     'Layouts': 'Düzənlər',
+    "All Fonts": "Bütün şriftlər",
+    "Body": "Əsas mətn",
+    "Theme Fonts": "Mövzu şriftləri",
 }

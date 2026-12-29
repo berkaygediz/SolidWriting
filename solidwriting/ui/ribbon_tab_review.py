@@ -110,12 +110,30 @@ class ReviewTabMixin:
             "Show document and selection word count statistics",
             app.open_word_count_dialog,
         )
+        self.big_btn(
+            ICONS.get("checkAccessibility", ICONS["sdtCheckbox"]),
+            "Accessibility",
+            "Check document accessibility issues and alt text",
+            app.open_accessibility_checker,
+        )
+        self.big_btn(
+            ICONS.get("readAloud", ICONS["find"]),
+            "Read\nAloud",
+            "Read the document aloud using speech playback controls",
+            app.open_read_aloud_bar,
+        )
         self.group(panel, "Compare")
         self.big_btn(
             ICONS.get("compare", ICONS["outline"]),
             "Compare\nDocs",
             "Compare the active document with another DOCX/ODT/MD/HTML file",
             app.compare_documents,
+        )
+        self.big_btn(
+            ICONS.get("mailMerge", ICONS["sdtText"]),
+            "Mail\nMerge",
+            "Merge CSV or tabular records into document template fields",
+            lambda: self._dialog(app.open_mail_merge_dialog(show_modal=True)),
         )
 
     def sync_review_modes(self: Any) -> None:

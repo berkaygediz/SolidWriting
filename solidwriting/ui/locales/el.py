@@ -1184,4 +1184,7 @@ STRINGS: dict[str, str] = {
     'Chart Elements': 'Στοιχεία γραφήματος',
     'Create Graphic': 'Δημιουργία γραφικού',
     'Layouts': 'Διατάξεις',
+    "All Fonts": "Όλες οι γραμματοσειρές",
+    "Body": "Κείμενο σώματος",
+    "Theme Fonts": "Γραμματοσειρές θέματος",
 }

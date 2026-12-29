@@ -2,26 +2,29 @@
 
 SolidWriting is a desktop and mobile word processor for DOCX, DOC, DOCM, ODT/OTT/FODT, RTF, Markdown and HTML files, with PDF export.
 
-Current release: **2.4.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current release: **2.4.1** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Features
 
-- Native `.docx` import and export with styles, tables, images, equations, and
-  tracked content.
-- Import and export for ODT, RTF, HTML, Markdown, and PDF.
+- Native `.docx` import and export with styles, tables, images, floating text boxes,
+  content controls (Rich Text, Plain Text, Check Box, Drop-Down, Combo Box, Date Picker),
+  charts, diagrams, equations, and tracked content.
+- Import and export for ODT/OTT/FODT, DOC/DOCM, RTF, HTML, Markdown, and PDF.
+- WYSIWYG font family picker with Theme Fonts, native script previews, and 42 bundled
+  open-licensed fonts across desktop, Android, and Web.
 - 30 built-in starter templates for letters, reports, plans, invoices, memos,
   checklists, editorial layouts, and more, each with a live preview in the
   Start screen.
-- Seven workspace themes, fifteen interface locales, 42 bundled open-licensed
-  fonts, and a command palette.
+- Seven workspace themes, fifteen interface locales, Paste Special, Mail Merge,
+  Accessibility Checker, Read Aloud, Navigator (Headings / Pages / Marks), and a command palette.
 - Recoverable autosave, print preview, PDF export, and MCP tool integration.
-- The same editing model on desktop and Android through native packaging.
+- The same editing model on desktop, Android, and Web/PWA through native packaging.
 
 ## Requirements
 
 - Python 3.14 or newer
 - PySide6-Essentials 6.12.1 or newer
-- `unified-libs` 2.4.0 or newer
+- `unified-libs` 2.4.1 or newer
 - PDF export uses reportlab, fontTools, and uharfbuzz
 
 ## Install from source

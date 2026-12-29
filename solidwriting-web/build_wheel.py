@@ -47,6 +47,8 @@ UNIFIED_LIBS_ROOT_PACKAGES = (
     "msdoc",
     "ooxml",
     "opc",
+    "metafile",
+    "svg",
 )
 REQUIRED_UNIFIED_LIBS_FILES = (
     "__init__.py",
@@ -54,6 +56,8 @@ REQUIRED_UNIFIED_LIBS_FILES = (
     "xml/nodes.py",
     "ooxml/wml/__init__.py",
     "ooxml/symbol_fonts.py",
+    "ooxml/chart_writer.py",
+    "ooxml/diagrams.py",
     "ooxml_crypto/_aes.py",
     "ooxml_crypto/_odt.py",
     "hyphenation/languages.py",

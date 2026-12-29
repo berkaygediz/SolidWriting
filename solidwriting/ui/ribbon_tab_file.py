@@ -87,4 +87,9 @@ class FileTabMixin:
             (THEME_UI_OFFERED and cfg.settings.theme) or cfg.settings.chrome
         ):
             self.group(panel, "Settings")
-            self.big_btn(ICONS["settings"], "Settings", "Settings", self.open_settings)
+            self.big_btn(
+                ICONS["settings"],
+                "Settings",
+                "Settings",
+                lambda: self.app.open_start_screen(page="options"),
+            )

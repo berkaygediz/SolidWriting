@@ -285,12 +285,13 @@ def test_the_assembled_context_menu_puts_the_caret_group_before_the_format_group
     assert entries[3].kind == "sep"
 
     # The caret-context hyperlink group follows the clipboard block.
-    assert [e.label for e in entries[4:7]] == [
+    assert [e.label for e in entries[4:8]] == [
         "Open Hyperlink",
         "Edit Hyperlink…",
         "Remove Hyperlink",
+        "Copy Hyperlink",
     ]
-    assert entries[7].kind == "sep"
+    assert entries[8].kind == "sep"
 
     tail_labels = [getattr(e, "label", None) for e in entries[8:]]
     assert "Font\u2026" in tail_labels

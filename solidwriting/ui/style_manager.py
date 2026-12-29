@@ -1455,13 +1455,15 @@ class StyleManagerController:
         pos: QPoint,
     ) -> None:
         p = card.mapToGlobal(pos)
-        show_context_menu(p.x(), p.y(), self.card_entries(kind, st, is_default))
+        show_context_menu(
+            p.x(), p.y(), self.card_entries(kind, st, is_default), theme=self._theme
+        )
 
     def _simple_card_menu(
         self, entries: Sequence[MenuEntry], card: QWidget, pos: QPoint
     ) -> None:
         p = card.mapToGlobal(pos)
-        show_context_menu(p.x(), p.y(), entries)
+        show_context_menu(p.x(), p.y(), entries, theme=self._theme)
 
     def rebuild_list(self) -> None:
         """
@@ -1677,7 +1679,7 @@ class StyleManagerController:
     def _on_new_clicked(self) -> None:
         btn = self._widgets.new_btn
         p = btn.mapToGlobal(QPoint(0, btn.height()))  # below the button
-        show_context_menu(p.x(), p.y(), self.new_menu_entries())
+        show_context_menu(p.x(), p.y(), self.new_menu_entries(), theme=self._theme)
 
     def _on_delete_clicked(self) -> None:
         if self._sel_id is not None:

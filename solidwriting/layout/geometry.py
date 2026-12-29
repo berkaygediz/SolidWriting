@@ -2052,15 +2052,24 @@ def position_in_table_column(
             if cell_of_run is not None:
                 runs.append((cell_of_run, run_start, k))
             run_start = k
-    # Split the runs into tables at every origin_row decrease (reading order).
+    # Split runs into tables at origin_row decreases, EXCEPT when the repeated
+    # header row reuses an already-seen block_id of the same split table.
     tables: list[list[tuple[PlacedTableCell, int, int]]] = []
+    table_ids: list[set[str]] = []
     for run in runs:
+        run_bid = entries[run[1]].block.block_id
         if tables and run[0].origin_row < tables[-1][-1][0].origin_row:
+            if run_bid in table_ids[-1]:
+                # Continuation page repeated header of the SAME split table.
+                continue
             tables.append([run])
+            table_ids.append({run_bid})
         elif tables:
             tables[-1].append(run)
+            table_ids[-1].add(run_bid)
         else:
             tables.append([run])
+            table_ids.append({run_bid})
     here = next(
         (t for t in tables if any(r[0] is cell for r in t)),
         None,

@@ -1021,4 +1021,7 @@ STRINGS: dict[str, str] = {
     'Chart Elements': '图表元素',
     'Create Graphic': '创建图形',
     'Layouts': '布局',
+    "All Fonts": "所有字体",
+    "Body": "正文",
+    "Theme Fonts": "主题字体",
 }

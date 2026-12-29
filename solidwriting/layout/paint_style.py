@@ -317,16 +317,31 @@ def run_paint(style: CharStyle) -> RunPaint:
     """
     anchor = style.link is not None and style.link.startswith("#")
     external_link = style.link is not None and not anchor
-    color = style.color
-    if anchor and style.color.lower() in HYPERLINK_BLUES:
+    raw_color = style.color
+    if not isinstance(raw_color, str) or not raw_color.strip() or raw_color.strip().lower() in {
+        "none",
+        "auto",
+    }:
+        color = "#202124"
+    else:
+        color = raw_color
+    if anchor and color.lower() in HYPERLINK_BLUES:
         color = ANCHOR_TEXT_COLOR
     underline = bool(style.underline) and not anchor
     if style.underline:
         underline_style: UnderlineStyle = style.underline_style or "single"
     else:
         underline_style = "single"
+    raw_ucolor = style.underline_color
     underline_color = (
-        style.underline_color if style.underline and style.underline_color else color
+        raw_ucolor
+        if (
+            style.underline
+            and isinstance(raw_ucolor, str)
+            and bool(raw_ucolor.strip())
+            and raw_ucolor.strip().lower() not in {"none", "auto"}
+        )
+        else color
     )
     return RunPaint(
         color=color,

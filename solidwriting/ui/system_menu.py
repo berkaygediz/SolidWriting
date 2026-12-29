@@ -187,7 +187,7 @@ def build_system_menu_bar(app: EditorApp) -> SystemMenuHandle:
     _add_action(
         file_menu,
         "S&ettings...",
-        lambda: app._ribbon_ctl.open_settings() if app._ribbon_ctl is not None else None,
+        lambda: app.open_start_screen(page="options"),
         description="Configure appearance, view guides, proofing, Meshranium, and MCP tools.",
     )
 
@@ -612,7 +612,7 @@ def build_system_menu_bar(app: EditorApp) -> SystemMenuHandle:
     _add_action(
         help_menu,
         "&About SolidWriting...",
-        lambda: app.open_about_guide_dialog(initial_tab="about"),
+        lambda: app.open_start_screen(page="about"),
         description="Inspect application version, environment diagnostics, and licenses.",
     )
 

@@ -12,6 +12,8 @@ from solidwriting.editor.commands import (
     remove_block_object,
     remove_inline_equation_cmd,
     set_equation_align_cmd,
+    set_equation_scale_cmd,
+    set_para_props,
 )
 from solidwriting.model.query import get_block_by_id
 from solidwriting.model.text import block_by_id
@@ -39,6 +41,13 @@ class EquationTabMixin:
         bid = self._active_equation_block_id()
         if bid is not None:
             self._dispatch(set_equation_align_cmd(bid, align))
+            return
+        self._dispatch(set_para_props({"align": align}))
+
+    def _scale_equation(self: Any, scale: float) -> None:
+        bid = self._active_equation_block_id()
+        if bid is not None:
+            self._dispatch(set_equation_scale_cmd(bid, scale))
 
     def _remove_equation(self: Any) -> None:
         bid = self._active_equation_block_id()
@@ -52,9 +61,9 @@ class EquationTabMixin:
                 acc = 0
                 for run in blk.runs:
                     has_eq = (
-                    getattr(getattr(run, "style", None), "equation", None)
-                    is not None
-                )
+                        getattr(getattr(run, "style", None), "equation", None)
+                        is not None
+                    )
                     if has_eq and acc <= sel.focus.offset <= acc + 1:
                         self._dispatch(remove_inline_equation_cmd(sel.focus.block_id, acc))
                         return
@@ -91,3 +100,13 @@ class EquationTabMixin:
             "Align Equation Right",
             lambda: self._align_equation("right"),
         )
+
+        self.group(panel, "Scale")
+        for lbl, factor in (("75%", 0.75), ("100%", 1.0), ("125%", 1.25), ("150%", 1.5)):
+            self.txt_btn(
+                lbl,
+                f"Set equation scale to {lbl}",
+                lambda f=factor: self._scale_equation(f),
+                style="",
+                caret=False,
+            )

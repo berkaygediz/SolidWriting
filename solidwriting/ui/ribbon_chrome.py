@@ -58,6 +58,8 @@ class OverflowMixin:
         button.setToolTip(tl("More tabs"))
         button.setAccessibleName("More tabs")
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        button.setAutoRaise(True)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setVisible(False)  # - display none
         button.clicked.connect(self._open_overflow_menu)
         host.tabs_layout().addWidget(button)  # next to the tab scroll area
@@ -105,12 +107,23 @@ class OverflowMixin:
         button.setVisible((have > 20 and want > have + 2) or has_clipped)
 
     def _open_overflow_menu(self: Any) -> None:
-        items = [
-            MenuItem(label=node.label, on_click=partial(self.show_tab, tab_id))
-            for tab_id, node in self.tabs_by_id.items()
-            # - skip a group whose container is hidden unless clipped for narrow strip.
-            if not node.button.isHidden() or bool(node.button.property("narrow_clipped"))
-        ]
+        host = self.app.toolbar
+        scroll = host.tab_scroll() if hasattr(host, "tab_scroll") else None
+        vp_w = scroll.viewport().width() if (scroll is not None and scroll.viewport() is not None) else 0
+        hval = scroll.horizontalScrollBar().value() if scroll is not None else 0
+        overflow_items: list[MenuItem] = []
+        all_items: list[MenuItem] = []
+        for tab_id, node in self.tabs_by_id.items():
+            clipped = bool(node.button.property("narrow_clipped"))
+            if node.button.isHidden() and not clipped:
+                continue
+            item = MenuItem(label=node.label, on_click=partial(self.show_tab, tab_id))
+            all_items.append(item)
+            geo = node.button.geometry()
+            off_edge = vp_w > 0 and (geo.left() < hval or geo.right() > hval + vp_w)
+            if clipped or off_edge:
+                overflow_items.append(item)
+        items = overflow_items or all_items
         if self._overflow_btn is not None:
             self.open_pop(self._overflow_btn, self.menu(items))
 

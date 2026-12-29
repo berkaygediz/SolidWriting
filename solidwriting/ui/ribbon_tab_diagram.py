@@ -175,7 +175,11 @@ class DiagramTabMixin:
         self._dispatch(update_diagram_cmd(blk.id, replace(spec, nodes=new_nodes)))
 
     def _demote_diagram_item(self: Any) -> None:
-        """Demote the last top-level diagram node under its preceding sibling."""
+        """Demote the selected diagram node (or the last top-level node)."""
+        pane = getattr(self.app, "_diagram_text_pane", None)
+        if pane is not None and pane.isVisible() and hasattr(pane, "demote_selected"):
+            pane.demote_selected()
+            return
         blk = self._selected_diagram_block()
         if blk is None:
             return
@@ -189,7 +193,11 @@ class DiagramTabMixin:
         self._dispatch(update_diagram_cmd(blk.id, replace(spec, nodes=new_nodes)))
 
     def _promote_diagram_item(self: Any) -> None:
-        """Promote the last nested child node back to top-level."""
+        """Promote the selected child node (or the last nested child node) back to top-level."""
+        pane = getattr(self.app, "_diagram_text_pane", None)
+        if pane is not None and pane.isVisible() and hasattr(pane, "promote_selected"):
+            pane.promote_selected()
+            return
         blk = self._selected_diagram_block()
         if blk is None:
             return
@@ -326,7 +334,7 @@ class DiagramTabMixin:
             ICONS["settings"],
             "Format Pane",
             "Open the Format Diagram side pane",
-            lambda: ctl.app.open_format_object_pane(None, "shape"),
+            lambda: ctl.app.open_format_object_pane(None, "diagram"),
         )
         ctl.txt_btn(
             "Reset",

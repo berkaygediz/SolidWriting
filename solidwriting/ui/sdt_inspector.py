@@ -7,25 +7,27 @@ footer buttons and the mount step (empty marker, mounted editor, or read-only pr
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 import shiboken6
 from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtGui import QFont, QGuiApplication, QPalette
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
 from solidwriting.model.document import Block
-from solidwriting.model.sdt import SdtProps, SdtType
+from solidwriting.model.sdt import SdtListItem, SdtProps, SdtType
 from solidwriting.ui.dialog_shell import DialogShell, DialogShellOptions, create_dialog_shell
 from solidwriting.ui.native_theme import (
     THEME_NAMES,
@@ -187,6 +189,7 @@ class SdtInspectorOptions:
     render_preview: Callable[[QWidget], None] | None = None
     mount_editor: Callable[[QWidget], SdtInspectorEditor] | None = None
     on_save: Callable[[tuple[Block, ...]], bool] | None = None
+    on_save_props: Callable[[SdtProps], bool] | None = None
     allow_images: bool = False
     on_close: Callable[[], None] | None = None
 
@@ -220,6 +223,7 @@ class SdtInspectorHandle:
     editable: bool
     child_editor: SdtInspectorEditor | None
     rows: Callable[[], tuple[SdtPropRow, ...]]
+    apply_props_btn: QPushButton | None = None
 
     @property
     def dialog(self) -> QDialog:
@@ -590,7 +594,98 @@ def show_sdt_inspector(
     preview_lay.setSpacing(0)
 
     left_lay.addWidget(props_title)
-    left_lay.addWidget(dl, 1)
+    left_lay.addWidget(dl)
+
+    apply_props_btn: QPushButton | None = None
+    if opts.on_save_props is not None:
+        edit_title = _section_title("Edit Properties", theme=theme)
+        left_lay.addWidget(edit_title)
+        edit_host = QWidget()
+        edit_host.setObjectName("sw-sdt-props-edit")
+        edit_grid = QGridLayout(edit_host)
+        edit_grid.setContentsMargins(0, 0, 0, 0)
+        edit_grid.setHorizontalSpacing(8)
+        edit_grid.setVerticalSpacing(6)
+        edit_grid.setColumnStretch(1, 1)
+
+        alias_in = QLineEdit(props.alias or "")
+        alias_in.setObjectName("sw-sdt-edit-alias")
+        alias_in.setPlaceholderText("Title (alias)")
+        tag_in = QLineEdit(props.tag or "")
+        tag_in.setObjectName("sw-sdt-edit-tag")
+        tag_in.setPlaceholderText("Tag")
+        edit_grid.addWidget(_dt_label("Title", theme=theme), 0, 0)
+        edit_grid.addWidget(alias_in, 0, 1)
+        edit_grid.addWidget(_dt_label("Tag", theme=theme), 1, 0)
+        edit_grid.addWidget(tag_in, 1, 1)
+
+        row_idx = 2
+        date_fmt_in: QLineEdit | None = None
+        if props.type == "date":
+            date_fmt_in = QLineEdit(props.date_format or "M/d/yyyy")
+            date_fmt_in.setObjectName("sw-sdt-edit-date-format")
+            edit_grid.addWidget(_dt_label("Format", theme=theme), row_idx, 0)
+            edit_grid.addWidget(date_fmt_in, row_idx, 1)
+            row_idx += 1
+
+        list_items_in: QLineEdit | None = None
+        if props.type in ("dropDown", "comboBox"):
+            list_items_in = QLineEdit(
+                ", ".join(li.display for li in (props.list_items or ()))
+            )
+            list_items_in.setObjectName("sw-sdt-edit-list-items")
+            list_items_in.setPlaceholderText("Item 1, Item 2, ...")
+            edit_grid.addWidget(_dt_label("Items", theme=theme), row_idx, 0)
+            edit_grid.addWidget(list_items_in, row_idx, 1)
+            row_idx += 1
+
+        lock_content_cb = QCheckBox("Lock content (read-only)")
+        lock_content_cb.setObjectName("sw-sdt-edit-lock-content")
+        lock_content_cb.setChecked(bool(props.lock_content))
+        lock_control_cb = QCheckBox("Lock control (prevent delete)")
+        lock_control_cb.setObjectName("sw-sdt-edit-lock-control")
+        lock_control_cb.setChecked(bool(props.lock_control))
+        edit_grid.addWidget(lock_content_cb, row_idx, 0, 1, 2)
+        edit_grid.addWidget(lock_control_cb, row_idx + 1, 0, 1, 2)
+
+        apply_props_btn = _mk_btn("Apply Properties", primary=False, theme=theme)
+        apply_props_btn.setObjectName("sw-sdt-apply-props")
+        save_props_cb = opts.on_save_props
+
+        def _apply_props() -> None:
+            new_alias = alias_in.text().strip() or None
+            new_tag = tag_in.text().strip() or None
+            new_date_fmt = (
+                (date_fmt_in.text().strip() or None)
+                if date_fmt_in is not None
+                else props.date_format
+            )
+            new_list_items = props.list_items
+            if list_items_in is not None:
+                parsed = tuple(
+                    SdtListItem(display=item.strip(), value=item.strip())
+                    for item in list_items_in.text().split(",")
+                    if item.strip()
+                )
+                new_list_items = parsed or None
+            updated = replace(
+                props,
+                alias=new_alias,
+                tag=new_tag,
+                lock_content=lock_content_cb.isChecked(),
+                lock_control=lock_control_cb.isChecked(),
+                date_format=new_date_fmt,
+                list_items=new_list_items,
+            )
+            ok = save_props_cb(updated)
+            assert apply_props_btn is not None
+            apply_props_btn.setText("Applied \u2713" if ok else "Couldn't apply")
+            _later(1200, apply_props_btn, lambda: apply_props_btn.setText("Apply Properties"))
+
+        apply_props_btn.clicked.connect(_apply_props)
+        edit_grid.addWidget(apply_props_btn, row_idx + 2, 0, 1, 2)
+        left_lay.addWidget(edit_host)
+    left_lay.addStretch(1)
     right_lay.addWidget(content_title)
     right_lay.addWidget(preview, 1)  # the preview takes the slack
     shell.body_layout.addWidget(left)
@@ -696,6 +791,7 @@ def show_sdt_inspector(
         editable=editable,
         child_editor=child_editor,
         rows=lambda: tuple(rows_list),
+        apply_props_btn=apply_props_btn,
     )
 
 

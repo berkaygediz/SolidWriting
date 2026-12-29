@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Literal, cast
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -75,6 +76,7 @@ class FormatObjectPane(QFrame):
         on_resize_object: Callable[[str, float, float], None] | None = None,
         on_set_alt_text: Callable[[str, str], None] | None = None,
         on_set_fill_stroke: Callable[[str, str | None, str | None], None] | None = None,
+        on_set_effects: Callable[[str, bool, bool, bool], None] | None = None,
         on_section_changed: Callable[[FormatSection], None] | None = None,
     ) -> None:
         super().__init__(parent)
@@ -91,6 +93,7 @@ class FormatObjectPane(QFrame):
         self._on_resize_object = on_resize_object
         self._on_set_alt_text = on_set_alt_text
         self._on_set_fill_stroke = on_set_fill_stroke
+        self._on_set_effects = on_set_effects
         self._on_section_changed = on_section_changed
 
         root = QVBoxLayout(self)
@@ -150,8 +153,11 @@ class FormatObjectPane(QFrame):
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._stack = QStackedWidget(scroll)
         scroll.setWidget(self._stack)
+        self._scroll = scroll
         root.addWidget(scroll, 1)
 
         self._stack.addWidget(self._build_fill_page())
@@ -178,9 +184,12 @@ class FormatObjectPane(QFrame):
         fill_row = QHBoxLayout()
         self._fill_edit = QLineEdit(page)
         self._fill_edit.setPlaceholderText("#2563eb or empty")
+        pick_fill_btn = QPushButton("Pick...", page)
+        pick_fill_btn.clicked.connect(lambda: self._pick_color_into(self._fill_edit))
         apply_fill_btn = QPushButton("Apply", page)
         apply_fill_btn.clicked.connect(self._apply_fill_stroke)
         fill_row.addWidget(self._fill_edit, 1)
+        fill_row.addWidget(pick_fill_btn)
         fill_row.addWidget(apply_fill_btn)
         lay.addLayout(fill_row)
 
@@ -188,9 +197,12 @@ class FormatObjectPane(QFrame):
         stroke_row = QHBoxLayout()
         self._stroke_edit = QLineEdit(page)
         self._stroke_edit.setPlaceholderText("#1e293b or empty")
+        pick_stroke_btn = QPushButton("Pick...", page)
+        pick_stroke_btn.clicked.connect(lambda: self._pick_color_into(self._stroke_edit))
         apply_stroke_btn = QPushButton("Apply", page)
         apply_stroke_btn.clicked.connect(self._apply_fill_stroke)
         stroke_row.addWidget(self._stroke_edit, 1)
+        stroke_row.addWidget(pick_stroke_btn)
         stroke_row.addWidget(apply_stroke_btn)
         lay.addLayout(stroke_row)
         lay.addStretch(1)
@@ -205,6 +217,7 @@ class FormatObjectPane(QFrame):
         self._glow_chk = QCheckBox("Soft Glow", page)
         self._soft_edges_chk = QCheckBox("Soft Edges", page)
         for chk in (self._shadow_chk, self._glow_chk, self._soft_edges_chk):
+            chk.toggled.connect(self._apply_effects)
             lay.addWidget(chk)
         lay.addWidget(QLabel("Alt Text (Accessibility):", page))
         alt_row = QHBoxLayout()
@@ -310,8 +323,12 @@ class FormatObjectPane(QFrame):
         """Toggle compact embedded presentation when hosted inside InspectorPane."""
         self._embedded = bool(embedded)
         self._header_widget.setVisible(not self._embedded)
+        self.setMinimumWidth(0 if self._embedded else 250)
         self.setFrameShape(
             QFrame.Shape.NoFrame if self._embedded else QFrame.Shape.StyledPanel
+        )
+        self._scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
         )
         self._root_layout.setContentsMargins(
             0 if self._embedded else 10,
@@ -369,6 +386,9 @@ class FormatObjectPane(QFrame):
             self._alt_edit.setText(alt_text)
             self._fill_edit.setText(fill_color or "")
             self._stroke_edit.setText(stroke_color or "")
+            self._shadow_chk.setChecked(False)
+            self._glow_chk.setChecked(False)
+            self._soft_edges_chk.setChecked(False)
 
             if chart_spec is not None:
                 self._title_edit.setText(chart_spec.title or "")
@@ -423,25 +443,60 @@ class FormatObjectPane(QFrame):
             self._chart_spec = updated
             self._on_update_chart(self._block_id, updated)
 
-    def _apply_palette_from_pane(self) -> None:
-        if self._syncing or self._block_id is None or self._chart_spec is None:
+    def _pick_color_into(self, edit: QLineEdit) -> None:
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QColorDialog
+
+        initial = QColor(edit.text().strip()) if edit.text().strip() else QColor("#2563eb")
+        picked = QColorDialog.getColor(initial, self, "Select Color")
+        if picked.isValid():
+            edit.setText(picked.name())
+            self._apply_fill_stroke()
+
+    def _apply_effects(self) -> None:
+        if self._syncing or self._block_id is None:
             return
-        if self._on_update_chart is None:
+        shadow = self._shadow_chk.isChecked()
+        glow = self._glow_chk.isChecked()
+        soft = self._soft_edges_chk.isChecked()
+        if self._on_set_effects is not None:
+            self._on_set_effects(self._block_id, shadow, glow, soft)
+        elif self._on_set_fill_stroke is not None:
+            fill = self._fill_edit.text().strip() or None
+            stroke = self._stroke_edit.text().strip() or ("#64748b" if (shadow or glow) else None)
+            self._on_set_fill_stroke(self._block_id, fill, stroke)
+
+    def _apply_palette_from_pane(self) -> None:
+        if self._syncing or self._block_id is None:
             return
         pal = self._palette_combo.currentData()
         if not pal:
             return
-        updated_series = tuple(
-            replace(
-                s,
-                fill_color=pal[i % len(pal)],
-                stroke_color=pal[i % len(pal)],
+        if self._chart_spec is not None and self._on_update_chart is not None:
+            is_pie = self._chart_spec.kind in ("pie", "doughnut")
+            updated_series = tuple(
+                replace(
+                    s,
+                    fill_color=pal[i % len(pal)],
+                    stroke_color=pal[i % len(pal)],
+                    point_colors=(
+                        tuple(pal[j % len(pal)] for j in range(max(len(s.values), len(pal))))
+                        if is_pie
+                        else s.point_colors
+                    ),
+                )
+                for i, s in enumerate(self._chart_spec.series)
             )
-            for i, s in enumerate(self._chart_spec.series)
-        )
-        updated = replace(self._chart_spec, series=updated_series)
-        self._chart_spec = updated
-        self._on_update_chart(self._block_id, updated)
+            updated = replace(self._chart_spec, series=updated_series)
+            self._chart_spec = updated
+            self._on_update_chart(self._block_id, updated)
+            return
+        if self._on_set_fill_stroke is not None and len(pal) >= 1:
+            fill = pal[0]
+            stroke = pal[1] if len(pal) > 1 else pal[0]
+            self._fill_edit.setText(fill)
+            self._stroke_edit.setText(stroke)
+            self._on_set_fill_stroke(self._block_id, fill, stroke)
 
     def _apply_size(self) -> None:
         if self._syncing or self._block_id is None or self._on_resize_object is None:
