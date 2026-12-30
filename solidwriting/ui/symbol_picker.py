@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QLayout,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -857,7 +858,7 @@ def show_symbol_picker(
             )
             b.setAccessibleName(entry.tooltip)
             b.setMinimumWidth(0)
-            b.setStyleSheet("min-width: 0px; padding: 0px;")
+            b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             b.setFixedHeight(44 if mobile_symbols else 34)
             b.clicked.connect(
                 lambda _c=False, f=entry.font, ch=entry.char: pick(f, ch)

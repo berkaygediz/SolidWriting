@@ -15314,7 +15314,7 @@ The print pipeline IS the PDF export - a real
             self._caret_preview_pending = False
             self._caret_split = None
             self._drop_text_preview()
-            self.view.layer.set_tree(tree)
+            self.view.layer.set_tree(tree, extent_pages=None)
             self._refresh_math_caret()
         finally:
             bar.blockSignals(False)

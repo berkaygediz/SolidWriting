@@ -36,6 +36,29 @@ STYLE_LOOKS = {
 }
 
 
+#: Bundled metric-compatible faces the swatch may resolve to when the requested
+#: proprietary-metric family is not installed (Linux, Android); each maps back to
+#: the family the style asks for so the look assertions stay host-independent.
+_METRIC_ALIASES = {
+    "gelasio": "georgia",
+    "liberation sans": "arial",
+    "arimo": "arial",
+    "liberation serif": "times new roman",
+    "tinos": "times new roman",
+    "carlito": "calibri",
+    "caladea": "cambria",
+    "liberation mono": "courier new",
+    "cousine": "courier new",
+    "monospace": "consolas",
+}
+
+
+def _canon(family: str) -> str:
+    """Requested-family name for a resolved face, folding metric-compatible substitutes."""
+    low = family.split(",")[0].strip().lower()
+    return _METRIC_ALIASES.get(low, low)
+
+
 def _previews(editor: Any) -> dict[str, QLabel]:
     """The ``.preview`` QLabel of every style card, keyed by style id."""
     out: dict[str, QLabel] = {}
@@ -64,7 +87,7 @@ def test_every_style_card_swatch_carries_the_fitted_sample_sheet(build: Any) -> 
         family = str(char["font_family"]).split(",")[0].strip()
         colour = str(char["color"])
         resolved = label.font()
-        assert resolved.family().split(",")[0].strip().lower() == family.lower(), (
+        assert _canon(resolved.family()) == family.lower(), (
             style_id,
             resolved.family(),
         )
@@ -94,7 +117,7 @@ def test_the_gallery_swatches_group_into_the_four_visually_distinct_looks(
     for style_id, label in previews.items():
         font = label.font()
         look = (
-            font.family(),
+            _canon(font.family()).title(),
             font.bold(),
             font.italic(),
             label.palette().color(label.foregroundRole()).name(),

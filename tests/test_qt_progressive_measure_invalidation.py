@@ -53,10 +53,10 @@ def test_qt_progressive_measure_generation_change_retries_fresh_layout(
         failures.append(exc)
         original_failure(exc)
 
-    def record_tree(layer: Any, tree: Any) -> None:
+    def record_tree(layer: Any, tree: Any, **kwargs: Any) -> None:
         if layer is editor.view.layer:
             published.append(tree)
-        original_set_tree(layer, tree)
+        original_set_tree(layer, tree, **kwargs)
 
     monkeypatch.setattr(editor, "_handle_progressive_failure", record_failure)
     monkeypatch.setattr(type(editor.view.layer), "set_tree", record_tree)
