@@ -261,11 +261,18 @@ class SdtPopup:
         """
         self.close()
         doc = self._deps.get_doc()
+        from solidwriting.editor.commands import sdt_boundary_at_position
+
+        before_sdt, after_sdt = sdt_boundary_at_position(doc, pos)
         sdt_id = sdt_at_position(doc, pos)
         props = doc.sdts.get(sdt_id) if (sdt_id and doc.sdts) else None
         if not sdt_id or props is None:
             return False
         if props.type == "checkbox":
+            # Only toggle when clicking directly on the checkbox glyph itself,
+            # not when clicking to the right of it to type adjacent text.
+            if after_sdt != sdt_id and before_sdt == sdt_id:
+                return False
             self._deps.dispatch(toggle_sdt_checkbox(sdt_id))
             return True  # consume: the click IS the toggle
         if props.type in _CHOOSER_TYPES:
@@ -329,8 +336,9 @@ class SdtPopup:
             screen = container.screen() or QApplication.primaryScreen()
             avail = screen.availableGeometry() if screen is not None else None
             if avail is not None:
-                panel.setMinimumWidth(min(_PANEL_MIN_WIDTH_PX + 80, max(180, avail.width() - 16)))
-                panel.setMaximumHeight(min(_PANEL_MAX_HEIGHT_PX, max(140, avail.height() - 32)))
+                panel.setMinimumWidth(min(_PANEL_MIN_WIDTH_PX + 120, max(220, avail.width() - 16)))
+                max_h = 440 if props.type == "date" else 340
+                panel.setMaximumHeight(min(max_h, max(200, avail.height() - 32)))
         panel.adjustSize()
         rect_h = rect.height * zoom
         anchor = container.mapToGlobal(
@@ -442,10 +450,11 @@ class SdtPopup:
         edit.setDisplayFormat("yyyy-MM-dd")
         edit.setAccessibleName("Date value")
         if mobile:
-            edit.setMinimumHeight(38)
+            edit.setMinimumHeight(44)
         today_btn = QPushButton("Today", host)
+        today_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         if mobile:
-            today_btn.setMinimumHeight(38)
+            today_btn.setMinimumHeight(44)
         top.addWidget(edit, 1)
         top.addWidget(today_btn)
         vlay.addLayout(top)

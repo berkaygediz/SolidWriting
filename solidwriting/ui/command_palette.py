@@ -511,6 +511,7 @@ def show_command_palette(
         for i, c in enumerate(filtered_cmds):  
             row = _ItemRow(i)
             row.setObjectName("sw-palette-item")
+            row.setCursor(Qt.CursorShape.PointingHandCursor)
             row.setMinimumWidth(0)
             if mobile:
                 row.setMinimumHeight(44)

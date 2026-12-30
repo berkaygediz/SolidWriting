@@ -5,16 +5,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from math import exp
 from time import monotonic
 from typing import Final, Literal
 
 from PySide6.QtCore import (
-    QEasingCurve,
     QEvent,
     QObject,
     QPoint,
     QPointF,
-    QPropertyAnimation,
     Qt,
     QTimer,
 )
@@ -52,6 +51,8 @@ SWIPE_MIN_FLING_VELOCITY_PX_PER_MS: Final[float] = 0.08
 SWIPE_VELOCITY_WINDOW_MS: Final[float] = 120.0
 SWIPE_VELOCITY_IDLE_MS: Final[float] = 90.0
 WHEEL_SCROLL_DURATION_MS: Final[int] = 105
+_SMOOTH_SCROLL_TAU_MS: Final[float] = 48.0
+_SMOOTH_TICK_MS: Final[int] = 8
 
 
 def _now_ms() -> float:
@@ -250,13 +251,30 @@ class KineticScrollController(QObject):
         self._touch_id: int | None = None
         self._last_touch_xy: tuple[float, float] | None = None
         self._touch_target: QWidget | None = None
-        self._anim: QPropertyAnimation | None = None
-        self._anim_bar: QScrollBar | None = None
-        self._anim_target = 0
+        self._smooth_bar: QScrollBar | None = None
+        self._smooth_rem: float = 0.0
+        self._smooth_target: int = 0
+        self._smooth_last_ms: float = 0.0
+        self._coast_bar: QScrollBar | None = None
+        self._coast_vel: float = 0.0
+        self._coast_accum: float = 0.0
+        self._coast_last_ms: float = 0.0
+        self._motion_timer = QTimer(self)
+        self._motion_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._motion_timer.setInterval(_SMOOTH_TICK_MS)
+        self._motion_timer.timeout.connect(self._tick_motion)
         viewport = area.viewport()
         if viewport is not None:
             viewport.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
         self.watch_tree()
+
+    @property
+    def _anim(self) -> QTimer | None:
+        return self._motion_timer if self._motion_timer.isActive() else None
+
+    @property
+    def _anim_target(self) -> int:
+        return self._smooth_target
 
     def _is_nested_scroll_area(self, widget: QWidget) -> bool:
         if widget is self._area:
@@ -303,34 +321,106 @@ class KineticScrollController(QObject):
             self._watch_widget(child)
 
     def _stop_animation(self) -> None:
-        if self._anim is not None:
-            self._anim.stop()
-            self._anim.deleteLater()
-            self._anim = None
-            self._anim_bar = None
+        self._motion_timer.stop()
+        self._smooth_bar = None
+        self._smooth_rem = 0.0
+        self._coast_bar = None
+        self._coast_vel = 0.0
+        self._coast_accum = 0.0
+
+    def _tick_motion(self) -> None:
+        now = self._clock()
+        keep_running = False
+        if self._smooth_bar is not None and shiboken_valid(self._smooth_bar):
+            bar = self._smooth_bar
+            dt = max(1.0, min(64.0, now - self._smooth_last_ms))
+            self._smooth_last_ms = now
+            if abs(self._smooth_rem) < 0.6:
+                step = self._smooth_rem
+                self._smooth_rem = 0.0
+            else:
+                alpha = 1.0 - exp(-dt / _SMOOTH_SCROLL_TAU_MS)
+                step = self._smooth_rem * alpha
+                self._smooth_rem -= step
+            if abs(step) >= 0.5 or self._smooth_rem == 0.0:
+                nxt = max(bar.minimum(), min(bar.maximum(), round(bar.value() + step)))
+                if nxt == bar.value() and self._smooth_rem != 0.0:
+                    nxt = max(
+                        bar.minimum(),
+                        min(bar.maximum(), bar.value() + (1 if step > 0 else -1)),
+                    )
+                if nxt == bar.value():
+                    self._smooth_rem = 0.0
+                else:
+                    bar.setValue(nxt)
+            if abs(self._smooth_rem) >= 0.5:
+                keep_running = True
+            else:
+                self._smooth_bar = None
+                self._smooth_rem = 0.0
+        else:
+            self._smooth_bar = None
+            self._smooth_rem = 0.0
+
+        if self._coast_bar is not None and shiboken_valid(self._coast_bar):
+            bar = self._coast_bar
+            dt = max(1.0, min(64.0, now - self._coast_last_ms))
+            self._coast_last_ms = now
+            self._coast_accum += self._coast_vel * dt
+            whole = int(round(self._coast_accum))
+            if whole:
+                self._coast_accum -= whole
+                before = bar.value()
+                after = max(bar.minimum(), min(bar.maximum(), before + whole))
+                bar.setValue(after)
+                if after == before:
+                    self._coast_vel = 0.0
+            decay = SWIPE_FLING_FRICTION ** (dt / 16.0)
+            self._coast_vel *= decay
+            if abs(self._coast_vel) >= 0.025:
+                keep_running = True
+            else:
+                self._coast_bar = None
+                self._coast_vel = 0.0
+                self._coast_accum = 0.0
+        else:
+            self._coast_bar = None
+            self._coast_vel = 0.0
+
+        if not keep_running:
+            self._motion_timer.stop()
 
     def finish_animation(self) -> None:
         """Jump an in-flight fling/wheel animation to its end value."""
-        if self._anim is not None and self._anim_bar is not None:
-            bar = self._anim_bar
-            target = self._anim_target
-            self._stop_animation()
-            bar.setValue(target)
+        smooth_bar = self._smooth_bar
+        smooth_target = self._smooth_target
+        coast_bar = self._coast_bar
+        coast_vel = self._coast_vel
+        self._stop_animation()
+        if smooth_bar is not None and shiboken_valid(smooth_bar):
+            clamped = max(smooth_bar.minimum(), min(smooth_bar.maximum(), int(smooth_target)))
+            smooth_bar.setValue(clamped)
+        elif coast_bar is not None and shiboken_valid(coast_bar) and abs(coast_vel) > 0.0:
+            target = fling_target(
+                coast_bar.value(), coast_vel, coast_bar.minimum(), coast_bar.maximum()
+            )
+            coast_bar.setValue(target)
 
     def _animate_bar(self, bar: QScrollBar, target: int, *, duration: int) -> bool:
         target = max(bar.minimum(), min(bar.maximum(), int(target)))
         if target == bar.value() or duration <= 0:
             return False
-        self._stop_animation()
-        anim = QPropertyAnimation(bar, b"value", self)
-        anim.setDuration(duration)
-        anim.setStartValue(bar.value())
-        anim.setEndValue(target)
-        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        anim.start()
-        self._anim = anim
-        self._anim_bar = bar
-        self._anim_target = target
+        self._coast_bar = None
+        self._coast_vel = 0.0
+        self._smooth_bar = bar
+        self._smooth_target = target
+        self._smooth_rem = float(target - bar.value())
+        self._smooth_last_ms = self._clock()
+        if not self._motion_timer.isActive():
+            from solidwriting.ui.smooth_motion import display_frame_interval_ms
+
+            self._motion_timer.setInterval(display_frame_interval_ms(self._area))
+            self._motion_timer.start()
         return True
 
     def _has_scroll_range(self) -> bool:
@@ -423,8 +513,17 @@ class KineticScrollController(QObject):
             )
             distance = target - bar.value()
             if distance:
-                duration = fling_duration_ms(abs(scroll_velocity), abs(distance))
-                self._animate_bar(bar, target, duration=duration)
+                self._smooth_bar = None
+                self._smooth_rem = 0.0
+                self._coast_bar = bar
+                self._coast_vel = scroll_velocity
+                self._coast_accum = 0.0
+                self._coast_last_ms = self._clock()
+                if not self._motion_timer.isActive():
+                    from solidwriting.ui.smooth_motion import display_frame_interval_ms
+
+                    self._motion_timer.setInterval(display_frame_interval_ms(self._area))
+                    self._motion_timer.start()
         return True
 
     def _wheel_target(self, event: QWheelEvent) -> tuple[QScrollBar, float] | None:
@@ -471,12 +570,26 @@ class KineticScrollController(QObject):
         bar, delta = picked
         if bar.maximum() <= bar.minimum() or not delta:
             return False
+        # Touchpad pixelDelta: apply 1:1 directly without artificial easing lag.
+        pixel = event.pixelDelta()
+        has_pixel = bool(pixel.x() or pixel.y())
+        if has_pixel:
+            self._stop_animation()
+            before = bar.value()
+            after = max(bar.minimum(), min(bar.maximum(), round(before - delta)))
+            if after == before:
+                return False
+            bar.setValue(after)
+            event.accept()
+            return True
         base = (
-            self._anim_target
-            if self._anim is not None and self._anim_bar is bar
+            self._smooth_target
+            if self._smooth_bar is bar and self._motion_timer.isActive()
             else bar.value()
         )
-        target = round(base - delta)
+        target = max(bar.minimum(), min(bar.maximum(), round(base - delta)))
+        if target == bar.value() and self._smooth_bar is not bar:
+            return False
         if self._animate_bar(bar, target, duration=WHEEL_SCROLL_DURATION_MS):
             event.accept()
             return True

@@ -143,8 +143,15 @@ def keys_for(chord: str, *, mac: bool = IS_MAC) -> tuple[str, ...]:
     ``Ctrl+Shift+Z`` as platform-appropriate ``<kbd>`` texts.
 
     Returns the texts (the widget half lives in :func:`_keys_widget`)."""
+    raw = chord
+    trailing_plus = raw.endswith("++")
+    if trailing_plus:
+        raw = raw[:-1]
+    parts = [p for p in raw.split("+") if p]
+    if trailing_plus:
+        parts.append("+")
     out: list[str] = []
-    for part in chord.split("+"):
+    for part in parts:
         if mac:
             if part in ("Ctrl", "Mod"):
                 out.append("⌘")

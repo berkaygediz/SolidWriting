@@ -767,6 +767,67 @@ class TableTabMixin:
     # ------------------------------------------------------------------
 
     def build_table_tab(self: Any, panel: QWidget) -> None:
+        self.group(panel, "Table")
+
+        def _select_table_part(scope: Literal["cell", "column", "row", "table"]) -> None:
+            from solidwriting.editor.state import CellCoord, CellSelection
+
+            state = self.app.runtime.state()
+            tbl = table_at_selection(state)
+            if tbl is None or not tbl.rows:
+                return
+            n_rows = len(tbl.rows)
+            n_cols = max(1, max(len(r.cells) for r in tbl.rows))
+            cur_r, cur_c = 0, 0
+            if state.cell_selection is not None and state.cell_selection.table_id == tbl.id:
+                cur_r = state.cell_selection.focus.row
+                cur_c = state.cell_selection.focus.col
+            elif state.selection is not None:
+                from solidwriting.model.text import CellLocation, locate_paragraph
+
+                loc = locate_paragraph(state.doc, state.selection.focus.block_id)
+                if isinstance(loc, CellLocation):
+                    cur_r, cur_c = loc.ri, loc.ci
+            if scope == "cell":
+                a, f = CellCoord(cur_r, cur_c), CellCoord(cur_r, cur_c)
+            elif scope == "row":
+                a, f = CellCoord(cur_r, 0), CellCoord(cur_r, n_cols - 1)
+            elif scope == "column":
+                a, f = CellCoord(0, cur_c), CellCoord(n_rows - 1, cur_c)
+            else:
+                a, f = CellCoord(0, 0), CellCoord(n_rows - 1, n_cols - 1)
+            self.app.runtime.cell_selection = CellSelection(table_id=tbl.id, anchor=a, focus=f)
+            self.app.runtime.selection = None
+            self.app._seam_refresh_selection_visuals(self.app.runtime.state())
+            self.app._seam_notify_change()
+
+        def open_select_menu() -> None:
+            self.open_pop(
+                select_btn,
+                self.menu(
+                    [
+                        MenuItem(label="Select Cell", on_click=lambda: _select_table_part("cell")),
+                        MenuItem(label="Select Column", on_click=lambda: _select_table_part("column")),
+                        MenuItem(label="Select Row", on_click=lambda: _select_table_part("row")),
+                        MenuItem(label="Select Table", on_click=lambda: _select_table_part("table")),
+                    ]
+                ),
+            )
+
+        select_btn = self.txt_btn(
+            "Select",
+            "Select current cell, column, row, or entire table",
+            open_select_menu,
+            style="",
+            caret=True,
+        )
+        grid_btn = self.btn(
+            ICONS["grid"],
+            "View Table Gridlines",
+            lambda: self.app.view.layer.set_show_grid(not self.app.view.layer.get_show_grid()),
+        )
+        self.toggle(grid_btn, lambda _f: bool(self.app.view.layer.get_show_grid()))
+
         self.group(panel, "Rows & Columns")
         self.btn(
             ICONS["rowAbove"],
@@ -833,6 +894,17 @@ class TableTabMixin:
             ICONS["splitCells"],
             "Split Cells",
             open_split,
+        )
+
+        def _split_table_here() -> None:
+            from solidwriting.editor.commands import split_table_at_row
+
+            self._dispatch(split_table_at_row())
+
+        self.btn(
+            ICONS["splitTable"],
+            "Split Table at current row",
+            _split_table_here,
         )
         self.group(panel, "Size")
 
@@ -912,22 +984,63 @@ class TableTabMixin:
             self._dispatch(set_alignment(h_align))
 
         def open_cell_align() -> None:
-            self.open_pop(
-                align_btn,
-                self.menu(
-                    [
-                        MenuItem(label="Top Left", on_click=lambda: apply_cell_align("top", "left")),
-                        MenuItem(label="Top Center", on_click=lambda: apply_cell_align("top", "center")),
-                        MenuItem(label="Top Right", on_click=lambda: apply_cell_align("top", "right")),
-                        MenuItem(label="Center Left", on_click=lambda: apply_cell_align("center", "left")),
-                        MenuItem(label="Center", on_click=lambda: apply_cell_align("center", "center")),
-                        MenuItem(label="Center Right", on_click=lambda: apply_cell_align("center", "right")),
-                        MenuItem(label="Bottom Left", on_click=lambda: apply_cell_align("bottom", "left")),
-                        MenuItem(label="Bottom Center", on_click=lambda: apply_cell_align("bottom", "center")),
-                        MenuItem(label="Bottom Right", on_click=lambda: apply_cell_align("bottom", "right")),
-                    ]
-                ),
+            from PySide6.QtCore import Qt
+            from PySide6.QtWidgets import QGridLayout, QPushButton, QWidget
+
+            from solidwriting.ui.ui_tokens import tokens_for
+
+            tok = tokens_for(self.app.theme_name)
+            grid_host = QWidget()
+            grid_host.setObjectName("sw-table-align-grid")
+            glay = QGridLayout(grid_host)
+            glay.setContentsMargins(6, 6, 6, 6)
+            glay.setSpacing(4)
+            cell_qss = (
+                f"QPushButton {{ background: {tok.surface_subtle}; color: {tok.ink_primary}; "
+                f"border: 1px solid {tok.border_subtle}; border-radius: 4px; "
+                "font-size: 11px; padding: 2px; }"
+                f"QPushButton:hover {{ background: {tok.accent_subtle}; "
+                f"border-color: {tok.accent_fill}; }}"
             )
+            positions: tuple[
+                tuple[
+                    int,
+                    int,
+                    Literal["top", "center", "bottom"],
+                    Literal["left", "center", "right"],
+                    str,
+                    str,
+                ],
+                ...,
+            ] = (
+                (0, 0, "top", "left", "↖", "Align Top Left"),
+                (0, 1, "top", "center", "↑", "Align Top Center"),
+                (0, 2, "top", "right", "↗", "Align Top Right"),
+                (1, 0, "center", "left", "←", "Align Center Left"),
+                (1, 1, "center", "center", "•", "Align Center"),
+                (1, 2, "center", "right", "→", "Align Center Right"),
+                (2, 0, "bottom", "left", "↙", "Align Bottom Left"),
+                (2, 1, "bottom", "center", "↓", "Align Bottom Center"),
+                (2, 2, "bottom", "right", "↘", "Align Bottom Right"),
+            )
+            for r_i, c_i, v_a, h_a, glyph, tip in positions:
+                tile = QPushButton(glyph, grid_host)
+                tile.setObjectName(f"sw-cell-align-{v_a}-{h_a}")
+                tile.setFixedSize(36, 36)
+                tile.setCursor(Qt.CursorShape.PointingHandCursor)
+                tile.setToolTip(tip)
+                tile.setAccessibleName(tip)
+                tile.setStyleSheet(cell_qss)
+
+                def _pick(_checked: bool = False, va: Any = v_a, ha: Any = h_a) -> None:
+                    apply_cell_align(va, ha)
+                    close_fn = getattr(self, "close_pop", None)
+                    if callable(close_fn):
+                        close_fn()
+
+                tile.clicked.connect(_pick)
+                glay.addWidget(tile, r_i, c_i)
+            self.open_pop(align_btn, grid_host)
 
         align_btn = self.txt_btn(
             "Cell Align",

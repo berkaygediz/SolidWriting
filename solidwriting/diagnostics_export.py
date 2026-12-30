@@ -177,13 +177,25 @@ def build_preview(
     )
 
 
+def _default_app_version() -> str:
+    version_file = Path(__file__).resolve().parents[1] / "VERSION"
+    try:
+        text = version_file.read_text(encoding="utf-8").strip()
+        if text:
+            return text
+    except OSError:
+        pass
+    return "2.5.0"
+
+
 def write_preview_zip(
     preview: DiagnosticPreview,
     destination: Path,
     *,
-    app_version: str = "2.1.0",
+    app_version: str | None = None,
 ) -> Path:
     """Write the already previewed/redacted diagnostics as a local zip file."""
+    resolved_version = app_version or _default_app_version()
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -200,7 +212,7 @@ def write_preview_zip(
             )
         manifest = {
             "application": "SolidWriting",
-            "version": app_version,
+            "version": resolved_version,
             "created_at": preview.created_at,
             "platform": preview.platform_name,
             "python": preview.python_version,

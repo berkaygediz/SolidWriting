@@ -33,6 +33,6 @@ body:
     id: version
     attributes:
       label: SolidWriting version
-      placeholder: "2.4.1"
+      placeholder: "2.5.0"
     validations:
       required: true

@@ -667,6 +667,7 @@ def test_ui_audit_symbol_picker_picks_unicode_and_drops_legacy_pua_recent(
 
 
 def test_ui_audit_quick_insert_table_action_inserts_table(qapp: QApplication) -> None:
+    from solidwriting.editor.commands import insert_table
     from solidwriting.ui.main_window import ViewOptions, mount_editor
 
     doc = Document(section=_SECTION, blocks=(_paragraph("p0", ""),))
@@ -681,8 +682,8 @@ def test_ui_audit_quick_insert_table_action_inserts_table(qapp: QApplication) ->
         assert manager is not None
         manager.refresh()
         by_id = {bar.id: bar for bar in manager.toolbars}
-        bar = by_id["insert-menu"]
-        bar.buttons["table"].click()
+        assert "insert-menu" not in by_id
+        editor.runtime.dispatch(insert_table(3, 3))
         QApplication.processEvents()
         tables = [
             block for block in editor.runtime.doc.blocks if getattr(block, "kind", "") == "table"

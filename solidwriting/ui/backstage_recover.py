@@ -214,7 +214,7 @@ class _DraftRowDelegate(QStyledItemDelegate):
 
     def sizeHint(self, option: QStyleOptionViewItem, index: Any) -> QSize:
         del option, index
-        return QSize(0, 52)
+        return QSize(0, 56)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: Any) -> None:
         t = tokens_for(self._owner._theme)
@@ -229,38 +229,38 @@ class _DraftRowDelegate(QStyledItemDelegate):
             background = QColor(t.surface_hover)
         else:
             background = QColor(t.surface_card)
-        painter.setPen(Qt.PenStyle.NoPen)
+        card_rect = QRectF(rect).adjusted(2.0, 2.0, -2.0, -2.0)
+        painter.setPen(
+            QPen(QColor(t.accent_fill if selected else t.border_subtle), 1.0)
+        )
         painter.setBrush(background)
-        painter.drawRect(rect)
-        painter.setPen(QPen(QColor(t.border_subtle), 1))
-        painter.drawLine(rect.left(), rect.bottom(), rect.right(), rect.bottom())
+        painter.drawRoundedRect(card_rect, float(RADIUS_SM), float(RADIUS_SM))
         title = str(index.data(Qt.ItemDataRole.UserRole + 1) or "")
         when = str(index.data(Qt.ItemDataRole.UserRole + 2) or "")
         preview = str(index.data(Qt.ItemDataRole.UserRole + 3) or "")
         badge = str(index.data(Qt.ItemDataRole.UserRole + 4) or "DRAFT")
-        if selected:
-            ink = t.ink_primary
-            muted = t.ink_secondary
-            detail = t.ink_secondary
-            badge_fg = QColor(t.accent_text)
-        else:
-            ink = t.ink_primary
-            muted = t.ink_muted
-            detail = t.ink_muted
-            badge_fg = QColor(t.ink_muted)
-        left = rect.left() + 10
-        right = rect.right() - 10
+        ink = t.ink_primary
+        muted = t.ink_secondary if selected else t.ink_muted
+        detail = t.ink_secondary if selected else t.ink_muted
+        pill_bg = QColor(t.accent_fill if selected else t.accent_subtle)
+        pill_fg = QColor(t.accent_ink if selected else t.accent_text)
+        left = rect.left() + 12
+        right = rect.right() - 12
         badge_font = QFont(option.font)
         badge_font.setPixelSize(10)
         badge_font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(badge_font)
         badge_text = badge.upper()
-        badge_w = QFontMetrics(badge_font).horizontalAdvance(badge_text)
-        badge_rect = QRectF(right - badge_w, rect.top() + 8, badge_w, 16)
-        painter.setPen(badge_fg)
+        badge_text_w = QFontMetrics(badge_font).horizontalAdvance(badge_text)
+        badge_w = badge_text_w + 12
+        badge_rect = QRectF(right - badge_w, rect.top() + 8, badge_w, 18)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(pill_bg)
+        painter.drawRoundedRect(badge_rect, 4.0, 4.0)
+        painter.setPen(pill_fg)
         painter.drawText(
             badge_rect,
-            int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+            int(Qt.AlignmentFlag.AlignCenter),
             badge_text,
         )
 
@@ -271,7 +271,7 @@ class _DraftRowDelegate(QStyledItemDelegate):
         title_width = max(20, int(right - left - badge_w - 10))
         painter.setPen(QColor(ink))
         painter.drawText(
-            QRectF(left, rect.top() + 7, title_width, 19),
+            QRectF(left, rect.top() + 8, title_width, 19),
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
             QFontMetrics(title_font).elidedText(
                 title or tl("Recovered document"),
@@ -286,7 +286,7 @@ class _DraftRowDelegate(QStyledItemDelegate):
         if when:
             painter.setPen(QColor(muted))
             painter.drawText(
-                QRectF(right - when_width, rect.top() + 28, when_width, 16),
+                QRectF(right - when_width, rect.top() + 30, when_width, 16),
                 int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
                 when,
             )
@@ -297,7 +297,7 @@ class _DraftRowDelegate(QStyledItemDelegate):
             painter.setPen(QColor(detail))
             prev_w = max(20, int(right - left - (when_width + 10 if when_width else 0)))
             painter.drawText(
-                QRectF(left, rect.top() + 28, prev_w, 16),
+                QRectF(left, rect.top() + 30, prev_w, 16),
                 int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                 QFontMetrics(preview_font).elidedText(
                     preview, Qt.TextElideMode.ElideRight, prev_w
@@ -640,7 +640,9 @@ class RecoverPage(QWidget):
         else:
             drafts = self.store.drafts()
         for draft in drafts:
-            when = draft.modified.astimezone().strftime("%d-%m-%Y")
+            local_dt = draft.modified.astimezone()
+            when = local_dt.strftime("%d-%m-%Y %H:%M")
+            when_full = local_dt.strftime("%d-%m-%Y %H:%M:%S")
             details = f"{draft.title}  -  {when}"
             text = f"{details}\n{draft.preview}" if draft.preview else details
             item = QListWidgetItem(text)
@@ -648,8 +650,8 @@ class RecoverPage(QWidget):
             item.setData(Qt.ItemDataRole.UserRole + 1, draft.title)
             item.setData(Qt.ItemDataRole.UserRole + 2, when)
             item.setData(Qt.ItemDataRole.UserRole + 3, draft.preview or "")
-            item.setData(Qt.ItemDataRole.UserRole + 4, "DRAFT")
-            item.setToolTip(tl("Saved snapshot from {when}").format(when=when))
+            item.setData(Qt.ItemDataRole.UserRole + 4, tl("DRAFT"))
+            item.setToolTip(tl("Saved snapshot from {when}").format(when=when_full))
             self.list.addItem(item)
         if self.list.count():
             self.list.setCurrentRow(0)

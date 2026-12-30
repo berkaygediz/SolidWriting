@@ -1256,6 +1256,7 @@ class SelectionController:
                         deps.enter_shape_text(sid, inside)
                         return
                 deps.select_object(None)
+        entered_band = False
         if story is not None:
             if band == story.band:
                 # Same story, possibly a different page - re-pin the scope there.
@@ -1279,6 +1280,7 @@ class SelectionController:
             # release handler runs insert.editHeader before the caret.set).
             deps.ensure_band(margin, pt.page_index)
             deps.set_story(BandScope(band=margin, page_index=pt.page_index))
+            entered_band = True
 
         pos = self._pos_from_event(ev)
         if pos is None:
@@ -1287,6 +1289,10 @@ class SelectionController:
                 if seeded is not None:
                     ev.prevent_default()
                     deps.set_selection(DocSelection(anchor=seeded, focus=seeded))
+            return
+        if entered_band:
+            ev.prevent_default()
+            deps.set_selection(DocSelection(anchor=pos, focus=pos))
             return
         # A plain single click ON an inline equation selects its one U+FFFC
         # char; a shift-click falls through to range-extend.
@@ -1732,6 +1738,15 @@ class SelectionController:
             return False
         block = block_by_id(self._deps.get_doc(), pos.block_id)
         return block is not None and block.style.toc_entry is not None
+
+    def cancel_drag(self) -> None:
+        """Abort any active pointer drag session without committing a move."""
+        self._drag = None
+        self._col_drag = None
+        self._row_drag = None
+        self._table_move = None
+        self._table_corner = None
+        self._stop_auto_scroll()
 
     def on_hover_leave(self) -> None:
         self._hover_event = None  # a queued hover must not re-apply after leave

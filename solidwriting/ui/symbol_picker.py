@@ -781,8 +781,11 @@ def show_symbol_picker(
     grid.setObjectName("sw-symp-grid")  
     grid.setWidgetResizable(True)
     grid.setFrameShape(QScrollArea.Shape.NoFrame)
+    grid.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     if not mobile_symbols:
         grid.setMaximumHeight(_GRID_MAX_HEIGHT_PX)  # the design's cap, in code
+    else:
+        grid.setMaximumHeight(min(_GRID_MAX_HEIGHT_PX, max(180, symbol_height - 260)))
     grid.setPalette(build_palette(theme))
     grid.verticalScrollBar().setStyleSheet(scrollbar_stylesheet(theme))
     grid_host = QWidget()
@@ -801,11 +804,11 @@ def show_symbol_picker(
     # pick + renderers
     shown: tuple[RecentSymbol, ...] = ()
     if mobile_symbols:
-        # QPushButton's native 80px minimum width: reflow the grid so every
-        # visible cell fits the sheet width without sideways scrolling.
-        cell_span = 80 + 3
-        avail = max(240, symbol_width - 52)
-        grid_columns = max(2, min(_GRID_COLUMNS, (avail + 3) // cell_span))
+        # Compact 44x44px touch buttons with zero extra padding fit 5-7 columns
+        # cleanly inside the mobile sheet width with zero horizontal overflow.
+        cell_span = 44 + 3
+        avail = max(180, symbol_width - 76)
+        grid_columns = max(5, min(_GRID_COLUMNS, (avail + 3) // cell_span))
     else:
         grid_columns = _GRID_COLUMNS
 
@@ -829,6 +832,8 @@ def show_symbol_picker(
                 fill=theme_pick(_RECENT_FILL, theme),
             )
             b.setAccessibleName(entry.tooltip)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet("min-width: 0px; padding: 0px;")
             if mobile_symbols:
                 b.setFixedSize(44, 44)
             else:
@@ -851,6 +856,8 @@ def show_symbol_picker(
                 fill=theme_pick(_CELL_FILL, theme),
             )
             b.setAccessibleName(entry.tooltip)
+            b.setMinimumWidth(0)
+            b.setStyleSheet("min-width: 0px; padding: 0px;")
             b.setFixedHeight(44 if mobile_symbols else 34)
             b.clicked.connect(
                 lambda _c=False, f=entry.font, ch=entry.char: pick(f, ch)

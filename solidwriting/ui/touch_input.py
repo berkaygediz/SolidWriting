@@ -110,6 +110,10 @@ class PinchZoomTracker:
         scale = max(1.0, finger_distance_px) / self._start_dist
         return max(self._min_zoom, min(self._max_zoom, self._base_zoom * scale))
 
+    @property
+    def active(self) -> bool:
+        return self._active
+
     def end(self) -> None:
         self._active = False
 
@@ -255,6 +259,9 @@ class TouchViewportController(QObject):
         on_tap: Callable[[QPoint], None] | None = None,
         on_double_tap: Callable[[QPoint], None] | None = None,
         on_handle_drag: Callable[[Literal["start", "end"], QPoint], None] | None = None,
+        on_object_drag_begin: Callable[[QPoint], bool] | None = None,
+        on_object_drag_move: Callable[[QPoint], None] | None = None,
+        on_object_drag_end: Callable[[QPoint], None] | None = None,
     ) -> None:
         vp = view.viewport()
         super().__init__(vp)
@@ -264,6 +271,10 @@ class TouchViewportController(QObject):
         self._on_long_press = on_long_press
         self._on_tap = on_tap
         self._on_double_tap = on_double_tap
+        self._on_object_drag_begin = on_object_drag_begin
+        self._on_object_drag_move = on_object_drag_move
+        self._on_object_drag_end = on_object_drag_end
+        self._object_drag_active = False
         self.state = TouchSimulationState()
         self.scroller = KineticScroller()
         self.pinch = PinchZoomTracker()
@@ -293,6 +304,15 @@ class TouchViewportController(QObject):
         self._long_press_timer = QTimer(self)
         self._long_press_timer.setSingleShot(True)
         self._long_press_timer.timeout.connect(self._on_long_press_timeout)
+
+    def _effective_slop_px(self) -> float:
+        """Scale touch drag slop by device pixel ratio so taps stay reliable on HiDPI."""
+        dpr = max(1.0, float(self._view.devicePixelRatioF()))
+        return max(self.state.slop_px, 10.0 * dpr)
+
+    def _effective_double_tap_px(self) -> float:
+        dpr = max(1.0, float(self._view.devicePixelRatioF()))
+        return max(36.0, 24.0 * dpr)
 
     def _scroll_by(self, dx: float, dy: float) -> None:
         hbar = self._view.horizontalScrollBar()
@@ -351,11 +371,25 @@ class TouchViewportController(QObject):
             self._long_press_timer.stop()
             self.long_press.release()
             self._last_pt = None
+            if self._object_drag_active:
+                self._object_drag_active = False
+                end_pos = (
+                    QPoint(round(_point_xy(pts[0]).x()), round(_point_xy(pts[0]).y()))
+                    if pts
+                    else QPoint(self._press_pos)
+                )
+                if self._on_object_drag_end is not None:
+                    self._on_object_drag_end(end_pos)
+                event.accept()
+                return True
             was_pinching = self._pinching
             if self._pinching:
                 self.pinch.end()
                 self._pinching = False
             elif self._moved and self.scroller.release():
+                from solidwriting.ui.smooth_motion import display_frame_interval_ms
+
+                self._coast_timer.setInterval(display_frame_interval_ms(self._view))
                 self._coast_timer.start()
             elif (
                 etype == QEvent.Type.TouchEnd
@@ -369,7 +403,7 @@ class TouchViewportController(QObject):
                     prev is not None
                     and (now_ms - self._last_tap_ms) <= 380
                     and math.hypot(self._press_pos.x() - prev.x(), self._press_pos.y() - prev.y())
-                    <= 36.0
+                    <= self._effective_double_tap_px()
                 )
                 if is_double and self._on_double_tap is not None:
                     self._last_tap_ms = 0
@@ -412,20 +446,35 @@ class TouchViewportController(QObject):
                 self.scroller.begin_drag()
                 self._moved = False
                 self._long_press_fired = False
+                self._object_drag_active = False
                 self._scroll_rem_x = 0.0
                 self._scroll_rem_y = 0.0
                 self._last_pt = (pos.x(), pos.y())
                 self._last_ms = int(monotonic() * 1000)
                 self._press_pos = QPoint(round(pos.x()), round(pos.y()))
+                if (
+                    self._on_object_drag_begin is not None
+                    and self._on_object_drag_begin(QPoint(self._press_pos))
+                ):
+                    self._object_drag_active = True
+                    event.accept()
+                    return True
+                self.long_press._slop_px = self._effective_slop_px()
                 self.long_press.press(pos.x(), pos.y(), self._last_ms)
                 self._long_press_timer.start(self.state.long_press_ms)
             elif etype == QEvent.Type.TouchUpdate:
+                if self._object_drag_active:
+                    if self._on_object_drag_move is not None:
+                        self._on_object_drag_move(QPoint(round(pos.x()), round(pos.y())))
+                    self._last_pt = (pos.x(), pos.y())
+                    event.accept()
+                    return True
                 now_ms = int(monotonic() * 1000)
                 self.long_press.move(pos.x(), pos.y())
                 if (
                     not self._moved
                     and math.hypot(pos.x() - self._press_pos.x(), pos.y() - self._press_pos.y())
-                    > self.state.slop_px
+                    > self._effective_slop_px()
                 ):
                     self._moved = True
                 if self._long_press_timer.isActive() and not self.long_press.is_armed:

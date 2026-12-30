@@ -122,7 +122,6 @@ BUILTIN_CONTEXT_TOOLBAR_PRIORITIES: Final[Mapping[str, int]] = MappingProxyType(
         # Staged bar - datum kept for the matrix only.
         "text-format": 20,
         "list": 18,
-        "insert-menu": 16,
     }
 )
 

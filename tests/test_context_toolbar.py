@@ -133,7 +133,6 @@ def test_the_priority_matrix_matches_the_expected_registrations() -> None:
         "toc": 22,
         "text-format": 20,
         "list": 18,
-        "insert-menu": 16,
     }
     priorities = tuple(matrix.values())
     assert priorities == tuple(sorted(priorities, reverse=True))  # stored descending

@@ -1,8 +1,8 @@
 # Deployment
 
 SolidWriting keeps a single source of version truth in `VERSION`, checked by
-`tools/check_version.py`. The technical version is `2.4.1`; derived values are
-the tag `2.4.1`, MSIX version `2.4.1.0`, and Android version code `2040100`.
+`tools/check_version.py`. The technical version is `2.5.0`; derived values are
+the tag `2.5.0`, MSIX version `2.5.0.0`, and Android version code `2050000`.
 
 ## Preflight
 

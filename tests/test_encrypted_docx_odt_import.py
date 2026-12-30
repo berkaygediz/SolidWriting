@@ -4,13 +4,7 @@
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import io
 import json
-import secrets
-import zipfile
-import zlib
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +12,7 @@ import pytest
 from unified_libs.ooxml_crypto import (
     EncryptedDocumentError,
     InvalidPasswordError,
-    PurePythonAesCipher,
+    encrypt_odt,
     encrypt_ooxml_agile,
 )
 
@@ -43,65 +37,6 @@ def _make_plain_docx(text: str) -> bytes:
     return run_export(builder.build(), "docx").bytes
 
 
-def _encrypt_odt_package(plain_odt: bytes, password: str) -> bytes:
-    """Encrypt content.xml in an exported ODT package using ODF 1.2 AES-256-CBC."""
-    cipher = PurePythonAesCipher()
-    with zipfile.ZipFile(io.BytesIO(plain_odt)) as src:
-        names = src.namelist()
-        blobs = {name: src.read(name) for name in names}
-
-    content_plain = blobs["content.xml"]
-    salt = secrets.token_bytes(16)
-    iv = secrets.token_bytes(16)
-    iterations = 1024
-    start_key = hashlib.sha256(password.encode("utf-8")).digest()
-    derived_key = hashlib.pbkdf2_hmac("sha1", start_key, salt, iterations, dklen=32)
-
-    compressor = zlib.compressobj(level=6, method=zlib.DEFLATED, wbits=-15)
-    compressed = compressor.compress(content_plain) + compressor.flush()
-    pad_len = 16 - (len(compressed) % 16)
-    padded = compressed + secrets.token_bytes(pad_len - 1) + bytes([pad_len])
-    encrypted_content = cipher.encrypt_cbc(derived_key, iv, padded)
-    checksum = hashlib.sha256(compressed[:1024]).digest()
-
-    manifest_xml = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" '
-        'manifest:version="1.3">'
-        '<manifest:file-entry manifest:full-path="/" '
-        'manifest:media-type="application/vnd.oasis.opendocument.text"/>'
-        f'<manifest:file-entry manifest:full-path="content.xml" '
-        f'manifest:media-type="text/xml" manifest:size="{len(content_plain)}">'
-        '<manifest:encryption-data '
-        'manifest:checksum-type="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256-1k" '
-        f'manifest:checksum="{base64.b64encode(checksum).decode("ascii")}">'
-        '<manifest:algorithm '
-        'manifest:algorithm-name="http://www.w3.org/2001/04/xmlenc#aes256-cbc" '
-        f'manifest:initialisation-vector="{base64.b64encode(iv).decode("ascii")}"/>'
-        '<manifest:key-derivation manifest:key-derivation-name="PBKDF2" '
-        f'manifest:key-size="32" manifest:iteration-count="{iterations}" '
-        f'manifest:salt="{base64.b64encode(salt).decode("ascii")}"/>'
-        '<manifest:start-key-generation '
-        'manifest:start-key-generation-name="http://www.w3.org/2000/09/xmldsig#sha256" '
-        'manifest:key-size="32"/>'
-        "</manifest:encryption-data>"
-        "</manifest:file-entry>"
-        '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
-        "</manifest:manifest>"
-    ).encode()
-
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w") as dst:
-        dst.writestr("mimetype", blobs["mimetype"], compress_type=zipfile.ZIP_STORED)
-        dst.writestr("content.xml", encrypted_content, compress_type=zipfile.ZIP_STORED)
-        dst.writestr("META-INF/manifest.xml", manifest_xml, compress_type=zipfile.ZIP_DEFLATED)
-        for name in names:
-            if name in {"mimetype", "content.xml", "META-INF/manifest.xml"}:
-                continue
-            dst.writestr(name, blobs[name], compress_type=zipfile.ZIP_DEFLATED)
-    return out.getvalue()
-
-
 def test_encrypted_docx_import_requires_password_and_decrypts() -> None:
     plain_docx = _make_plain_docx("Gizli DOCX içeriği — Faz 2A")
     encrypted = encrypt_ooxml_agile(plain_docx, "Parola-2026!", spin_count=100)
@@ -124,7 +59,7 @@ def test_encrypted_odt_import_requires_password_and_decrypts() -> None:
     builder = DocumentBuilder.create()
     builder.paragraph("Gizli ODT içeriği — Faz 2A")
     plain_odt = run_export(builder.build(), "odt").bytes
-    encrypted_odt = _encrypt_odt_package(plain_odt, "OdtSifre-42!")
+    encrypted_odt = encrypt_odt(plain_odt, "OdtSifre-42!", iterations=1024)
 
     with pytest.raises(DocImportError) as direct_err:
         run_odt_import(encrypted_odt)

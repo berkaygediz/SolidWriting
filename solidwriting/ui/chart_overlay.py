@@ -8,8 +8,18 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Literal
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPaintEvent, QPen, QPixmap
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QIcon,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+    QPixmap,
+    QWheelEvent,
+)
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -34,7 +44,10 @@ from solidwriting.ui.chart_data_dialog import (
     chart_spec_from_table_grid,
     table_grid_from_chart_spec,
 )
-from solidwriting.ui.native_theme import ThemeName, resolve_theme_name
+from solidwriting.ui.icons import ICONS
+from solidwriting.ui.mobile_sheet import install_touch_scroll
+from solidwriting.ui.native_theme import ThemeName, resolve_theme_name, scrollbar_stylesheet
+from solidwriting.ui.ribbon_widgets import set_control_icon
 
 __all__ = [
     "ChartElementsPopover",
@@ -476,7 +489,7 @@ def _chart_btn_icon(kind: str, ink_hex: str, accent_hex: str, bg_hex: str = "#ff
 
 
 class ChartFloatingToolbar(QFrame):
-    """4 vertical icon buttons beside a selected chart: Layout, Elements +, Styles, Filters."""
+    """Vertical icon buttons beside a selected chart: Layout, Elements, Styles, Filters, Data."""
 
     def __init__(
         self,
@@ -486,9 +499,11 @@ class ChartFloatingToolbar(QFrame):
         on_elements: Callable[[QWidget], None],
         on_styles: Callable[[QWidget], None],
         on_filters: Callable[[QWidget], None],
+        on_edit_data: Callable[[QWidget], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("sw-chart-floating-toolbar")
+        self.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(2, 2, 2, 2)
         lay.setSpacing(4)
@@ -497,7 +512,21 @@ class ChartFloatingToolbar(QFrame):
         self.elements_btn = self._make_btn("Chart Elements", on_elements)
         self.styles_btn = self._make_btn("Chart Styles & Colors", on_styles)
         self.filters_btn = self._make_btn("Chart Filters", on_filters)
-        for btn in (self.layout_btn, self.elements_btn, self.styles_btn, self.filters_btn):
+        self.edit_data_btn: QToolButton | None = (
+            self._make_btn("Edit Chart Data", on_edit_data)
+            if on_edit_data is not None
+            else None
+        )
+        self._all_btns: list[QToolButton] = [
+            self.layout_btn,
+            self.elements_btn,
+            self.styles_btn,
+            self.filters_btn,
+        ]
+        if self.edit_data_btn is not None:
+            self.edit_data_btn.setObjectName("sw-chart-btn-edit-data")
+            self._all_btns.append(self.edit_data_btn)
+        for btn in self._all_btns:
             lay.addWidget(btn)
         self.apply_theme("light")
         self.adjustSize()
@@ -513,10 +542,20 @@ class ChartFloatingToolbar(QFrame):
         btn.setIconSize(QSize(18, 18))
         btn.setToolTip(tooltip)
         btn.setAccessibleName(tooltip)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
         btn.setFixedSize(28, 28)
         btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn.clicked.connect(lambda _c=False, b=btn: cb(b))
         return btn
+
+    def apply_touch_metrics(self, mobile: bool) -> None:
+        sz = 44 if mobile else 28
+        ic = 20 if mobile else 18
+        for btn in self._all_btns:
+            btn.setFixedSize(sz, sz)
+            btn.setIconSize(QSize(ic, ic))
+        self.adjustSize()
 
     def apply_theme(self, theme: ThemeName | str) -> None:
         from solidwriting.ui.ui_tokens import tokens_for
@@ -527,7 +566,7 @@ class ChartFloatingToolbar(QFrame):
         self.setStyleSheet(
             "QFrame#sw-chart-floating-toolbar { background: transparent; border: none; }"
             f"QToolButton {{ background-color: {tok.surface_card}; color: {tok.ink_primary};"
-            f"  border: 1px solid {tok.border_strong}; border-radius: 3px; padding: 3px; }}"
+            f"  border: 1px solid {tok.border_strong}; border-radius: 4px; padding: 0px; }}"
             f"QToolButton:hover {{ background-color: {tok.surface_hover};"
             f"  border-color: {tok.accent_fill}; }}"
             f"QToolButton:pressed {{ background-color: {tok.accent_subtle};"
@@ -545,6 +584,8 @@ class ChartFloatingToolbar(QFrame):
         self.filters_btn.setIcon(
             _chart_btn_icon("filters", tok.ink_primary, tok.accent_fill, tok.surface_card)
         )
+        if self.edit_data_btn is not None:
+            set_control_icon(self.edit_data_btn, ICONS["table"], 16, ink=tok.ink_primary)
 
 
 class ChartInlineDataOverlay(QFrame):
@@ -561,8 +602,9 @@ class ChartInlineDataOverlay(QFrame):
         super().__init__(parent)
         self.setObjectName("sw-chart-inline-data")
         self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setMinimumSize(380, 152)
-        self.resize(430, 162)
+        self.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
+        self.setMinimumSize(220, 152)
+        self.resize(430, 180)
         self._block_id: str | None = None
         self._spec: ChartSpec | None = None
         self._syncing = False
@@ -583,26 +625,36 @@ class ChartInlineDataOverlay(QFrame):
         self._title_lbl.setFont(tf)
         hdr.addWidget(self._title_lbl, 1)
 
+        self._action_btns: list[QPushButton] = []
         add_row_btn = QPushButton("+ Row", self)
-        add_row_btn.setFixedHeight(22)
+        add_row_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        add_row_btn.setFixedHeight(24)
         add_row_btn.clicked.connect(self._add_row)
         hdr.addWidget(add_row_btn)
+        self._action_btns.append(add_row_btn)
 
         add_col_btn = QPushButton("+ Series", self)
-        add_col_btn.setFixedHeight(22)
+        add_col_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        add_col_btn.setFixedHeight(24)
         add_col_btn.clicked.connect(self._add_col)
         hdr.addWidget(add_col_btn)
+        self._action_btns.append(add_col_btn)
 
         if on_open_in_solidsheets is not None:
             ss_btn = QPushButton("SolidSheets", self)
-            ss_btn.setFixedHeight(22)
+            ss_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            ss_btn.setFixedHeight(24)
             ss_btn.setToolTip("Edit chart data in SolidSheets")
             ss_btn.clicked.connect(self._open_in_sheets)
             hdr.addWidget(ss_btn)
+            self._action_btns.append(ss_btn)
 
         close_btn = QToolButton(self)
-        close_btn.setText("\u00d7")
-        close_btn.setFixedSize(22, 22)
+        close_btn.setObjectName("sw-chart-data-close")
+        close_btn.setFixedSize(26, 26)
+        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_btn.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
+        close_btn.setToolTip("Close inline chart data sheet")
         close_btn.setAccessibleName("Close inline chart data sheet")
 
         def _handle_close() -> None:
@@ -616,17 +668,54 @@ class ChartInlineDataOverlay(QFrame):
         root.addLayout(hdr)
 
         self._table = QTableWidget(self)
+        self._table.setVerticalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
+        self._table.setHorizontalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
         self._table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self._table.verticalHeader().setDefaultSectionSize(22)
+        self._table.verticalHeader().setDefaultSectionSize(24)
         self._table.itemChanged.connect(self._on_cell_changed)
+        self._table.viewport().installEventFilter(self)
+        install_touch_scroll(self._table, vertical=True, horizontal=True)
         root.addWidget(self._table, 1)
 
         self.apply_theme("light")
         self.hide()
 
+    def is_editing(self) -> bool:
+        """True while the user is actively editing a table cell."""
+        return self._table.state() == QTableWidget.State.EditingState
+
+    def apply_touch_metrics(self, mobile: bool) -> None:
+        btn_h = 38 if mobile else 24
+        for btn in self._action_btns:
+            btn.setFixedHeight(btn_h)
+        self._close_btn.setFixedSize(40 if mobile else 26, 40 if mobile else 26)
+        self._table.verticalHeader().setDefaultSectionSize(36 if mobile else 24)
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 - Qt API
+        event.accept()
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
+        if obj is self._table.viewport() and event.type() == QEvent.Type.Wheel:
+            self._table.wheelEvent(event)  # type: ignore[arg-type]
+            event.accept()
+            return True
+        return super().eventFilter(obj, event)
+
     def apply_theme(self, theme: ThemeName | str) -> None:
+        from solidwriting.ui.ui_tokens import tokens_for
+
         self._theme = apply_dialog_theme(self, theme)
-        self._close_btn.setStyleSheet("padding: 0px; font-weight: 700;")
+        tok = tokens_for(self._theme)
+        sb_qss = scrollbar_stylesheet(self._theme)
+        self._table.verticalScrollBar().setStyleSheet(sb_qss)
+        self._table.horizontalScrollBar().setStyleSheet(sb_qss)
+        self._close_btn.setStyleSheet(
+            f"QToolButton {{ background: {tok.surface_subtle}; color: {tok.ink_primary}; "
+            f"border: 1px solid {tok.border_subtle}; border-radius: 4px; padding: 0px; }}"
+            f"QToolButton:hover {{ background: {tok.surface_hover}; "
+            f"border-color: {tok.border_strong}; }}"
+        )
+        set_control_icon(self._close_btn, ICONS["close"], 14, ink=tok.ink_primary)
 
     def load_chart(self, block_id: str, spec: ChartSpec) -> None:
         self._syncing = True

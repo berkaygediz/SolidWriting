@@ -71,7 +71,6 @@ TS_BUILTIN_ORDER: tuple[tuple[str, int], ...] = (
     ("toc", 22),
     ("text-format", 20),
     ("list", 18),
-    ("insert-menu", 16),
 )
 
 _VIEWPORT = Viewport(width=1000.0, height=800.0, top=0.0)

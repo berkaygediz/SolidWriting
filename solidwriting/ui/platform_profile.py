@@ -563,6 +563,19 @@ def detect_platform_profile(
         elif platform_family == "web":
             source = "user_agent"
 
+    if (
+        platform_family == "desktop"
+        and source == "linux"
+        and pointer is None
+        and has_hover is None
+        and qpa_l in ("", "xcb", "wayland", "wayland-egl", "offscreen", "minimal")
+    ):
+        # Linux desktop sessions (X11/Wayland/WSL) must stay in the desktop
+        # shell even when libinput/Qt reports a laptop touchscreen first or
+        # omits the Hover flag on a virtual pointer.
+        pointer_value = "fine"
+        hover_value = True
+
     tier_touch = (
         pointer_value == "coarse"
         or not hover_value

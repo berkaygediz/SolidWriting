@@ -8,7 +8,7 @@ import gc
 import math
 import re
 import sys
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import date as _date
@@ -4890,6 +4890,10 @@ class _Artifacts:
     #: Compared by VALUE identity (``_same_lists``): the outer dict is
     #: copy-on-construct, but the frozen values keep their identity.
     lists_ref: dict[str, ListDefinition] | None
+    section_ends: tuple[int, ...] = ()
+    has_notes: bool = False
+    footnotes_ref: object = None
+    endnotes_ref: object = None
 
 
 class _FlowSlot:
@@ -5344,12 +5348,7 @@ def _layout_document(
     # edit rebuilds the props object (``_with_container_blocks``), and the
     # band CONTENT is gated separately where it matters (flow content boxes).
     prev_art_pre: _Artifacts | None = None
-    if (
-        flow_cache is not None
-        and raw_band is None
-        and doc.footnotes is None
-        and doc.endnotes is None
-    ):
+    if flow_cache is not None and raw_band is None:
         # Candidate selection: normally the newest artifacts win, but an
         # undo/redo bounce (A→B→A) leaves BOTH states in the ring - pick the
         # candidate sharing the longest (block id, revision) prefix with the
@@ -5370,6 +5369,8 @@ def _layout_document(
             if not (
                 _same_section_geom(doc.section, pre.doc_section)
                 and _same_lists(doc.lists, pre.lists_ref)
+                and doc.footnotes is pre.footnotes_ref
+                and doc.endnotes is pre.endnotes_ref
                 and _mirror == pre.mirror
                 and len(sections) == len(pre.sections_key)
                 and all(
@@ -5601,8 +5602,11 @@ def _layout_document(
                 if (
                     not isinstance(block, Paragraph)
                     or not isinstance(old, Paragraph)
-                    or block.style.list is not None
-                    or old.style.list is not None
+                    or block.style.list != old.style.list
+                    or (
+                        block.style.list is not None
+                        and _numbering_relevance(block) != _numbering_relevance(old)
+                    )
                     or block.style.section_break != old.style.section_break
                     or old is block
                     or (wanted is not None and block.id not in wanted)
@@ -5696,15 +5700,19 @@ def _layout_document(
     else:
         counter_ids = set()
         number_candidates(doc.blocks)
-    # Matching section geometry does not prove that an unchanged block still
-    # belongs to the same section after a structural edit. Reusing its old
-    # measured lines/table widths there could apply the wrong column width.
-    # A proven in-place paragraph edit cannot move a section boundary; for
-    # other multi-section edits conservatively measure again.
+    # Matching section geometry proves unchanged blocks reuse their measured
+    # lines/table widths so long as each adopted block remains in a section
+    # with identical geometry (verified per-block on multi-section structural
+    # edits via ``prev_section_ends``).
+    multi_sec_verified = (
+        prev_art_pre is not None
+        and len(prev_art_pre.section_ends) == len(sections)
+        and len(prev_art_pre.sections_key) == len(sections)
+    )
     measure_reuse = (
         prev_art_pre is not None
         and markers == prev_art_pre.markers
-        and (len(sections) == 1 or fast_dirty is not None)
+        and (len(sections) == 1 or fast_dirty is not None or multi_sec_verified)
     )
     if publish_markers is not None:
         publish_markers(markers)
@@ -5733,7 +5741,18 @@ def _layout_document(
     # Adopted ids batch here - one bulk mark at loop end instead of a method
     # call per adopted block (18k+ calls on a huge warm keystroke).
     touched_ids: list[str] = []
-    bulk = adopt_ok and measure_reuse
+    cur_sec_ends = tuple(s.end_block for s in sections)
+    cur_sec_keys = tuple(s.props for s in sections)
+    sections_unchanged = (
+        prev_art_pre is not None
+        and prev_art_pre.section_ends == cur_sec_ends
+        and len(prev_art_pre.sections_key) == len(cur_sec_keys)
+        and all(
+            _same_section_geom(a, b)
+            for a, b in zip(cur_sec_keys, prev_art_pre.sections_key, strict=False)
+        )
+    )
+    bulk = adopt_ok and measure_reuse and (len(sections) == 1 or sections_unchanged)
     if bulk:
         # Bulk adoption (the warm keystroke case): the verify sweep above
         # proved every prior entry sits at its own doc index, so copy the whole
@@ -5779,7 +5798,14 @@ def _layout_document(
     # the identity map is built LAZILY, at the first block the cursor cannot
     # explain, and only for the prior entries still ahead of it: an edit near the
     # end of a 64k-page document never allocates it (904k entries, ~60MB, ~150ms).
-    prev_by_block: dict[int, _Measured] = {}
+    prev_by_block: dict[int, tuple[_Measured, int]] = {}
+    prev_sec_ends: tuple[int, ...] = (
+        prev_art_pre.section_ends if prev_art_pre is not None else ()
+    )
+    prev_sec_keys: tuple[SectionProps, ...] = (
+        prev_art_pre.sections_key if prev_art_pre is not None else ()
+    )
+    check_sec_geom = len(sections) > 1 and not bulk and bool(prev_sec_ends)
     follow_drift = not bulk and n_prev > 0
     if budget is not None:
         budget.measure_total = len(doc.blocks)
@@ -5807,21 +5833,56 @@ def _layout_document(
             prev_entry: _Measured | None = None
             if follow_drift:
                 if prev_by_block:
-                    prev_entry = prev_by_block.get(id(block))
+                    hit = prev_by_block.get(id(block))
+                    if hit is not None:
+                        cand_entry, cand_sec = hit
+                        if not check_sec_geom or (
+                            cand_sec < len(prev_sec_keys)
+                            and _same_section_geom(
+                                sections[m_sec].props, prev_sec_keys[cand_sec]
+                            )
+                        ):
+                            prev_entry = cand_entry
                 else:
                     if pi < n_prev and prev_md[pi] == bi:
                         if prev_m[pi].block is block:
-                            prev_entry = prev_m[pi]
+                            if not check_sec_geom:
+                                prev_entry = prev_m[pi]
+                            else:
+                                cand_sec = bisect_left(prev_sec_ends, prev_md[pi])
+                                if cand_sec < len(prev_sec_keys) and _same_section_geom(
+                                    sections[m_sec].props, prev_sec_keys[cand_sec]
+                                ):
+                                    prev_entry = prev_m[pi]
                         pi += 1
                     if prev_entry is None:
                         # The cursor cannot explain this block (a split/merge
                         # shifted the doc index, or a hidden-skip broke the
                         # alignment): switch the rest of the walk to identity.
-                        prev_by_block = {
-                            id(entry.block): entry
-                            for entry in prev_m[max(0, pi - 1) :]
-                        }
-                        prev_entry = prev_by_block.get(id(block))
+                        start_idx = max(0, pi - 1)
+                        if check_sec_geom:
+                            prev_by_block = {
+                                id(prev_m[k].block): (
+                                    prev_m[k],
+                                    bisect_left(prev_sec_ends, prev_md[k]),
+                                )
+                                for k in range(start_idx, n_prev)
+                            }
+                        else:
+                            prev_by_block = {
+                                id(entry.block): (entry, 0)
+                                for entry in prev_m[start_idx:]
+                            }
+                        hit = prev_by_block.get(id(block))
+                        if hit is not None:
+                            cand_entry, cand_sec = hit
+                            if not check_sec_geom or (
+                                cand_sec < len(prev_sec_keys)
+                                and _same_section_geom(
+                                    sections[m_sec].props, prev_sec_keys[cand_sec]
+                                )
+                            ):
+                                prev_entry = cand_entry
             if prev_entry is not None:
                 # Identity implies unchanged revision/style/hidden state, and
                 # the width inputs (sections, lists, markers) were gated - the
@@ -7587,6 +7648,25 @@ def _layout_document(
     shifted_start_page: int | None = None
     _pending_shift_delta: int | None = None
 
+    def _block_has_parity_float(blk: Block) -> bool:
+        if isinstance(blk, TableBlock):
+            fl = blk.float_props
+            return fl is not None and (
+                fl.left_align in ("inside", "outside")
+                or fl.top_align in ("inside", "outside")
+            )
+        if isinstance(blk, (ImageBlock, ShapeBlock)):
+            anc = blk.anchor
+            return anc is not None and (
+                getattr(anc, "align_h", None) in ("inside", "outside")
+                or getattr(anc, "horz_align", None) in ("inside", "outside")
+            )
+        return False
+
+    has_parity_float = any(
+        _block_has_parity_float(b) for b in doc.blocks if not isinstance(b, Paragraph)
+    )
+
     def state_matches_shifted(c: _Ckpt, live_bi: int, target_bi: int) -> int | None:
         if not can_shift_splice or prev_art is None:
             return None
@@ -7601,6 +7681,7 @@ def _layout_document(
             and sec_idx == c[5]
             and sec is c[6]
             and (not _mirror or _even_page == c[7])
+            and (not has_parity_float or page_delta % 2 == 0)
             and tuple(floats) == c[8]
             and len(page.blocks) == c[9]
             and len(page_marks[page.index]) == c[10]
@@ -7676,7 +7757,11 @@ def _layout_document(
     # Flow outputs shared by both driver paths (annotated once for mypy).
     # Declared here - before the nested generators - so their nonlocal/closure
     # references (jump_at, prev_art, suf, live_ckpts) all bind ahead of use.
-    prev_art: _Artifacts | None = prev_art_pre
+    prev_art: _Artifacts | None = (
+        prev_art_pre
+        if prev_art_pre is not None and not prev_art_pre.has_notes
+        else None
+    )
     band_sections_rebuilt = False
     whole_body_adopted = False
     n_flow = 0
@@ -8164,8 +8249,8 @@ def _layout_document(
     # the edited window instead of re-placing every block from block 0 - before this branch
     # existed, every keystroke on a completed 707-page document re-flowed all 18615 blocks
     warm_adopt = (
-        prev_art_pre is not None
-        and len(prev_art_pre.ckpts) == len(prev_art_pre.measured) + 1
+        prev_art is not None
+        and len(prev_art.ckpts) == len(prev_art.measured) + 1
     )
     if budget is not None and not warm_adopt:
         # Cold full pass: any prior artifacts cover only the seed prefix (or a
@@ -9627,12 +9712,8 @@ def _layout_document(
     # One tuple for both consumers: the artifacts carry it and the tree exposes
     # it, so building it twice copied 64k pointers for nothing.
     frozen_tuple = tuple(frozen_pages)
-    if (
-        flow_cache is not None
-        and raw_band is None
-        and doc.footnotes is None
-        and doc.endnotes is None
-    ):
+    if flow_cache is not None and raw_band is None:
+        doc_has_notes = bool(doc.footnotes or doc.endnotes)
         # Per-page mark/note lists are published as tuples, but an adopted page
         # carries the prior pass's inner list verbatim (``restore_prefix`` /
         # ``restore_suffix`` share it), so converting it again would rebuild
@@ -9658,7 +9739,7 @@ def _layout_document(
             content_boxes=tuple(content_box_of(s.props) for s in sections),
             doc_section=doc.section,
             mirror=_mirror,
-            ckpts=ckpts_out,
+            ckpts=() if doc_has_notes else ckpts_out,
             pages=tuple(pages),
             page_sections=tuple(page_sections),
             page_marks=tuple(marks_out),
@@ -9675,6 +9756,10 @@ def _layout_document(
             markers=dict(markers),
             numbering_ids=frozenset(counter_ids),
             lists_ref=doc.lists,
+            section_ends=tuple(s.end_block for s in sections),
+            has_notes=doc_has_notes,
+            footnotes_ref=doc.footnotes,
+            endnotes_ref=doc.endnotes,
         ))
     diag.phase("tree", pages=len(frozen_pages))
     yield LayoutTree(

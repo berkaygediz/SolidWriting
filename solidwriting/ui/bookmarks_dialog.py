@@ -8,6 +8,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -18,8 +19,14 @@ from PySide6.QtWidgets import (
 )
 
 from solidwriting.ui.dialog_shell import DialogShell, DialogShellOptions, create_dialog_shell
-from solidwriting.ui.native_theme import ThemeName, palette_with, pin_text_ink_deep
-from solidwriting.ui.ui_tokens import CTRL_H, SPACE_SM, style_primary_button, tokens_for
+from solidwriting.ui.mobile_sheet import install_touch_scroll
+from solidwriting.ui.native_theme import (
+    ThemeName,
+    palette_with,
+    pin_text_ink_deep,
+    scrollbar_stylesheet,
+)
+from solidwriting.ui.ui_tokens import CTRL_H, RADIUS_SM, SPACE_SM, style_primary_button, tokens_for
 
 __all__ = [
     "BookmarksDialogHandle",
@@ -59,6 +66,7 @@ def show_bookmarks_dialog(opts: BookmarksDialogOptions) -> BookmarksDialogHandle
             min_width=400,
             body_gap=8,
             on_close=opts.on_close,
+            mobile_fullscreen=True,
         )
     )
     body = shell.body_layout
@@ -91,6 +99,14 @@ def show_bookmarks_dialog(opts: BookmarksDialogOptions) -> BookmarksDialogHandle
 
     bookmark_list = QListWidget()
     bookmark_list.setMinimumHeight(160)
+    bookmark_list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+    bookmark_list.setStyleSheet(
+        f"QListWidget {{ background: {t.surface_card}; color: {t.ink_primary}; "
+        f"border: 1px solid {t.border_subtle}; border-radius: {RADIUS_SM}px; }}"
+        f"QListWidget::item:selected {{ background: {t.accent_subtle}; color: {t.ink_primary}; }}"
+    )
+    bookmark_list.verticalScrollBar().setStyleSheet(scrollbar_stylesheet(opts.theme))
+    install_touch_scroll(bookmark_list, vertical=True, horizontal=False)
     for name in opts.bookmarks:
         bookmark_list.addItem(name)
     if bookmark_list.count() > 0:
@@ -99,9 +115,12 @@ def show_bookmarks_dialog(opts: BookmarksDialogOptions) -> BookmarksDialogHandle
 
     act_row = QHBoxLayout()
     act_row.setSpacing(SPACE_SM)
+    add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
     goto_btn = QPushButton("Go To")
+    goto_btn.setCursor(Qt.CursorShape.PointingHandCursor)
     goto_btn.setFixedHeight(CTRL_H)
     delete_btn = QPushButton("Delete")
+    delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
     delete_btn.setFixedHeight(CTRL_H)
     act_row.addWidget(goto_btn)
     act_row.addWidget(delete_btn)

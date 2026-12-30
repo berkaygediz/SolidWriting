@@ -520,12 +520,64 @@ def scrollbar_stylesheet(theme: ThemeName = "light", *, large_handle: bool = Fal
     )
 
 
+def native_menu_stylesheet(theme: ThemeName = "light") -> str:
+    """Theme-safe stylesheet for native QMenu popups (e.g. QLineEdit right-click).
+
+    Prevents dark-mode OS defaults from painting light text onto a light QMenu
+    surface when the app uses the Light theme.
+    """
+    from solidwriting.ui.ui_tokens import tokens_for
+
+    t = tokens_for(theme)
+    return (
+        f"QMenu {{ background-color: {t.surface_card}; color: {t.ink_primary}; "
+        f"border: 1px solid {t.border_strong}; border-radius: 6px; padding: 4px; }}"
+        f"QMenu::item {{ color: {t.ink_primary}; padding: 5px 18px 5px 10px; border-radius: 4px; }}"
+        f"QMenu::item:selected {{ background-color: {t.accent_subtle}; color: {t.ink_primary}; }}"
+        f"QMenu::item:disabled {{ color: {t.disabled_ink}; background-color: transparent; }}"
+        f"QMenu::separator {{ height: 1px; background: {t.border_subtle}; margin: 4px 6px; }}"
+    )
+
+
+class _NativeMenuThemeFilter(QObject):
+    """Apply theme-safe QMenu styling per-popup without setting a global QApp stylesheet.
+
+    Setting ``QApplication.setStyleSheet`` switches the entire application into
+    ``QStyleSheetStyle``, breaking pure-palette inheritance across dialogs.
+    Styling each ``QMenu`` on polish/show keeps native right-click menus legible
+    in Light and Dark themes while leaving ``QApplication.styleSheet()`` empty.
+    """
+
+    def __init__(self, theme: ThemeName = "light") -> None:
+        super().__init__()
+        self._theme: ThemeName = theme
+        self._qss: str = native_menu_stylesheet(theme)
+
+    def set_theme(self, theme: ThemeName) -> None:
+        self._theme = theme
+        self._qss = native_menu_stylesheet(theme)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: ANN201
+        if isinstance(watched, QMenu) and event.type() in (
+            QEvent.Type.Polish,
+            QEvent.Type.Show,
+        ):
+            if not watched.styleSheet() or watched.property("_sw_menu_qss_applied"):
+                watched.setStyleSheet(self._qss)
+                watched.setProperty("_sw_menu_qss_applied", True)
+        return False
+
+
+_NATIVE_MENU_FILTER: _NativeMenuThemeFilter | None = None
+
+
 def apply_native_theme(app: QApplication, theme: ThemeName = "light") -> None:
     """Make ``theme``'s palette the application-wide default.
 
     Widgets with no stylesheet and no palette of their own resolve through
     this one, which is how a native dialog knows its background colour.
     """
+    global _NATIVE_MENU_FILTER
     current_key = int(app.palette().cacheKey())
     if (
         app.property("_sw_native_theme") == theme
@@ -534,6 +586,11 @@ def apply_native_theme(app: QApplication, theme: ThemeName = "light") -> None:
         return
     palette = build_palette(theme)
     app.setPalette(palette)
+    if _NATIVE_MENU_FILTER is None:
+        _NATIVE_MENU_FILTER = _NativeMenuThemeFilter(theme)
+        app.installEventFilter(_NATIVE_MENU_FILTER)
+    else:
+        _NATIVE_MENU_FILTER.set_theme(theme)
     app.setProperty("_sw_native_theme", theme)
     app.setProperty("_sw_native_palette_cache_key", int(app.palette().cacheKey()))
 

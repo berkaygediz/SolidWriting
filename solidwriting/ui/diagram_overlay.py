@@ -6,15 +6,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeyEvent
+from PySide6.QtCore import QEvent, QObject, QSize, Qt
+from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -28,7 +27,10 @@ from solidwriting.ui.chart_data_dialog import (
     outline_from_diagram_spec,
 )
 from solidwriting.ui.i18n import tl
-from solidwriting.ui.native_theme import ThemeName, resolve_theme_name
+from solidwriting.ui.icons import ICONS
+from solidwriting.ui.mobile_sheet import install_touch_scroll
+from solidwriting.ui.native_theme import ThemeName, resolve_theme_name, scrollbar_stylesheet
+from solidwriting.ui.ribbon_widgets import set_control_icon
 
 __all__ = ["DiagramTextPaneOverlay", "DiagramToggleHandle"]
 
@@ -36,37 +38,68 @@ _LAYOUT_LABELS: dict[str, str] = dict(DIAGRAM_LAYOUTS)
 
 
 class DiagramToggleHandle(QToolButton):
-    """Small '<' / '>' chevron handle pinned to a selected diagram's left edge."""
+    """Crisp chevron handle pinned to a selected diagram's left edge."""
 
     def __init__(self, parent: QWidget, *, on_toggle: Callable[[], None]) -> None:
         super().__init__(parent)
         self.setObjectName("sw-diagram-toggle-handle")
-        self.setFixedSize(16, 28)
+        self.setFixedSize(22, 34)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setToolTip(tl("Show / Hide Text Pane"))
-        self.setAccessibleName(tl("Show / Hide Text Pane"))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
+        self.setToolTip(tl("Show / Hide Diagram Text Pane"))
+        self.setAccessibleName(tl("Show / Hide Diagram Text Pane"))
         self._expanded = False
-        self.setText(">")
+        self._theme: ThemeName = "light"
+        self.setText("")
         self.clicked.connect(on_toggle)
         self.apply_theme("light")
         self.hide()
 
     def set_expanded(self, expanded: bool) -> None:
         self._expanded = bool(expanded)
-        self.setText("<" if self._expanded else ">")
+        self.update()
+
+    def apply_touch_metrics(self, mobile: bool) -> None:
+        if mobile:
+            self.setFixedSize(36, 44)
+        else:
+            self.setFixedSize(22, 34)
 
     def apply_theme(self, theme: ThemeName | str) -> None:
         from solidwriting.ui.ui_tokens import tokens_for
 
         resolved = resolve_theme_name(theme)
+        self._theme = resolved
         tok = tokens_for(resolved)
         self.setStyleSheet(
             f"QToolButton {{ background-color: {tok.surface_card}; color: {tok.ink_primary};"
-            f"  border: 1px solid {tok.border_strong}; border-radius: 3px;"
-            "  font-weight: 700; padding: 0px; }"
+            f"  border: 1px solid {tok.border_strong}; border-radius: 5px; padding: 0px; }}"
             f"QToolButton:hover {{ background-color: {tok.surface_hover};"
             f"  border-color: {tok.accent_fill}; }}"
         )
+        self.update()
+
+    def paintEvent(self, event: object) -> None:  # noqa: N802 - Qt API
+        super().paintEvent(event)  # type: ignore[arg-type]
+        from solidwriting.ui.ui_tokens import tokens_for
+
+        tok = tokens_for(self._theme)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        pen = QPen(QColor(tok.ink_primary), 1.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        cx = self.width() / 2.0
+        cy = self.height() / 2.0
+        if self._expanded:
+            p.drawLine(int(cx + 2), int(cy - 5), int(cx - 3), int(cy))
+            p.drawLine(int(cx - 3), int(cy), int(cx + 2), int(cy + 5))
+        else:
+            p.drawLine(int(cx - 2), int(cy - 5), int(cx + 3), int(cy))
+            p.drawLine(int(cx + 3), int(cy), int(cx - 2), int(cy + 5))
+        p.end()
 
 
 class _OutlineListWidget(QListWidget):
@@ -145,9 +178,12 @@ class DiagramTextPaneOverlay(QFrame):
         title.setFont(tf)
         hdr.addWidget(title, 1)
         close_btn = QToolButton(self)
-        close_btn.setText("\u00d7")
-        close_btn.setFixedSize(22, 22)
-        close_btn.setAccessibleName("Close diagram text pane")
+        close_btn.setObjectName("sw-diagram-pane-close")
+        close_btn.setFixedSize(26, 26)
+        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_btn.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
+        close_btn.setToolTip(tl("Close diagram text pane"))
+        close_btn.setAccessibleName(tl("Close diagram text pane"))
 
         def _handle_close() -> None:
             self.hide()
@@ -165,26 +201,51 @@ class DiagramTextPaneOverlay(QFrame):
             on_promote=self.promote_selected,
             on_add_after=self.add_shape_after,
         )
+        self._list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self._list.itemChanged.connect(self._on_item_edited)
         self._list.currentRowChanged.connect(self._on_row_selected)
+        self._list.viewport().installEventFilter(self)
+        install_touch_scroll(self._list, vertical=True, horizontal=False)
         root.addWidget(self._list, 1)
 
         btn_row = QHBoxLayout()
         btn_row.setSpacing(4)
-        for lbl, tip, cb in (
-            ("+", "Add shape after", self.add_shape_after),
-            ("-", "Remove selected shape", self.remove_selected),
-            ("<", "Promote (Shift+Tab)", self.promote_selected),
-            (">", "Demote (Tab)", self.demote_selected),
-            ("Up", "Move up", self.move_up),
-            ("Dn", "Move down", self.move_down),
+        self._action_btns: list[tuple[QToolButton, str]] = []
+        for obj_name, icon_key, tip, cb in (
+            ("sw-diagram-act-add", "plus", tl("Add shape after"), self.add_shape_after),
+            (
+                "sw-diagram-act-remove",
+                "minus",
+                tl("Remove selected shape"),
+                self.remove_selected,
+            ),
+            (
+                "sw-diagram-act-promote",
+                "indentDecrease",
+                tl("Promote (Shift+Tab)"),
+                self.promote_selected,
+            ),
+            (
+                "sw-diagram-act-demote",
+                "indentIncrease",
+                tl("Demote (Tab)"),
+                self.demote_selected,
+            ),
+            ("sw-diagram-act-up", "chevronUp", tl("Move up"), self.move_up),
+            ("sw-diagram-act-down", "chevronDown", tl("Move down"), self.move_down),
         ):
-            b = QPushButton(lbl, self)
+            b = QToolButton(self)
+            b.setObjectName(obj_name)
             b.setToolTip(tip)
-            b.setFixedHeight(24)
-            b.setMinimumWidth(24)
+            b.setAccessibleName(tip)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
+            b.setFixedSize(28, 28)
+            b.setIconSize(QSize(14, 14))
             b.clicked.connect(cb)
             btn_row.addWidget(b)
+            self._action_btns.append((b, icon_key))
+        btn_row.addStretch(1)
         root.addLayout(btn_row)
 
         self._layout_footer = QLabel("Diagram", self)
@@ -193,12 +254,57 @@ class DiagramTextPaneOverlay(QFrame):
         self.apply_theme("light")
         self.hide()
 
+    def is_editing(self) -> bool:
+        """True while the user has an inline item text editor open."""
+        return self._list.state() == QListWidget.State.EditingState
+
+    def apply_touch_metrics(self, mobile: bool) -> None:
+        if mobile:
+            self.setMinimumWidth(220)
+            self.setMaximumWidth(16777215)
+            self._close_btn.setFixedSize(40, 40)
+            for b, _ik in self._action_btns:
+                b.setFixedSize(40, 40)
+                b.setIconSize(QSize(18, 18))
+        else:
+            self.setMinimumWidth(185)
+            self.setMaximumWidth(260)
+            self._close_btn.setFixedSize(26, 26)
+            for b, _ik in self._action_btns:
+                b.setFixedSize(28, 28)
+                b.setIconSize(QSize(14, 14))
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 - Qt API
+        event.accept()
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
+        if obj is self._list.viewport() and event.type() == QEvent.Type.Wheel:
+            self._list.wheelEvent(event)  # type: ignore[arg-type]
+            event.accept()
+            return True
+        return super().eventFilter(obj, event)
+
     def apply_theme(self, theme: ThemeName | str) -> None:
+        from solidwriting.ui.ui_tokens import tokens_for
+
         self._theme = resolve_theme_name(theme)
         apply_dialog_theme(self, self._theme)
-        cf = self._close_btn.font()
-        cf.setBold(True)
-        self._close_btn.setFont(cf)
+        tok = tokens_for(self._theme)
+        sb_qss = scrollbar_stylesheet(self._theme)
+        self._list.verticalScrollBar().setStyleSheet(sb_qss)
+        self._list.horizontalScrollBar().setStyleSheet(sb_qss)
+        btn_qss = (
+            f"QToolButton {{ background: {tok.surface_subtle}; color: {tok.ink_primary}; "
+            f"border: 1px solid {tok.border_subtle}; border-radius: 4px; padding: 0px; }}"
+            f"QToolButton:hover {{ background: {tok.surface_hover}; "
+            f"border-color: {tok.border_strong}; }}"
+        )
+        self._close_btn.setStyleSheet(btn_qss)
+        set_control_icon(self._close_btn, ICONS["close"], 14, ink=tok.ink_primary)
+        for b, ik in self._action_btns:
+            b.setStyleSheet(btn_qss)
+            if ik in ICONS:
+                set_control_icon(b, ICONS[ik], 14, ink=tok.ink_primary)
 
     def load_diagram(self, block_id: str, spec: DiagramSpec) -> None:
         """Load `spec` into the live outline pane."""

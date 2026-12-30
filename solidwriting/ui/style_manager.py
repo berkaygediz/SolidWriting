@@ -383,10 +383,37 @@ def sample_spec(
     ``ink`` overrides ONLY the emitted colour, leaving family, size, weight and style as the
     document style's. A swatch is data about the style, so the default stays the style's own
     """
-    stack = char.get("font_family", FALLBACK_CHAR["font_family"])
-    family = str(stack).split(",")[0].strip().strip("\"'")
+    stack = str(char.get("font_family", FALLBACK_CHAR["font_family"]))
+    from PySide6.QtGui import QFontDatabase
+
+    _font_subst: dict[str, tuple[str, ...]] = {
+        "calibri": ("Carlito", "Liberation Sans"),
+        "cambria": ("Caladea", "Liberation Serif"),
+        "times new roman": ("Liberation Serif", "Tinos"),
+        "arial": ("Liberation Sans", "Arimo"),
+        "georgia": ("Gelasio", "Liberation Serif"),
+        "courier new": ("Liberation Mono", "Cousine"),
+    }
+    available = {f.lower(): f for f in QFontDatabase.families()}
+    family = ""
+    candidates = [p.strip().strip("\"'") for p in stack.split(",") if p.strip().strip("\"'")]
+    for cand in candidates:
+        low = cand.lower()
+        if low in available:
+            family = available[low]
+            break
+        for alt in _font_subst.get(low, ()):
+            if alt.lower() in available:
+                family = available[alt.lower()]
+                break
+        if family:
+            break
     if not family:
-        family = str(FALLBACK_CHAR["font_family"]).split(",")[0]
+        family = (
+            candidates[0]
+            if candidates
+            else str(FALLBACK_CHAR["font_family"]).split(",")[0]
+        )
     px = float(char.get("font_size_px", FALLBACK_CHAR["font_size_px"]))
     bold = bool(char.get("bold", False))
     italic = bool(char.get("italic", False))

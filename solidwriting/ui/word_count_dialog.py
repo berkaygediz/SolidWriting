@@ -10,10 +10,12 @@ from dataclasses import dataclass
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QPainter, QPaintEvent, QPalette
 from PySide6.QtWidgets import (
+    QFrame,
     QGridLayout,
     QLabel,
     QPushButton,
     QSizePolicy,
+    QVBoxLayout,
 )
 
 from solidwriting.ui.dialog_shell import (
@@ -26,9 +28,9 @@ from solidwriting.ui.native_theme import ThemeName, pin_text_ink_deep
 from solidwriting.ui.ui_tokens import (
     SPACE_MD,
     SPACE_SM,
-    make_divider,
     style_primary_button,
     style_section_heading,
+    tokens_for,
 )
 
 __all__ = [
@@ -124,6 +126,18 @@ def show_word_count_dialog(opts: WordCountDialogOptions) -> WordCountDialogHandl
     style_section_heading(heading, opts.theme)
     body.addWidget(heading)
 
+    tok = tokens_for(opts.theme)
+    card = QFrame()
+    card.setObjectName("sw-wc-card")
+    card.setStyleSheet(
+        f"QFrame#sw-wc-card {{ background: {tok.surface_card}; "
+        f"border: 1px solid {tok.border_subtle}; border-radius: 8px; }}"
+        f"QFrame#sw-wc-card QLabel {{ background: transparent; color: {tok.ink_primary}; }}"
+    )
+    card_lay = QVBoxLayout(card)
+    card_lay.setContentsMargins(12, 10, 12, 10)
+    card_lay.setSpacing(6)
+
     grid = QGridLayout()
     grid.setHorizontalSpacing(4 if narrow else SPACE_MD)
     grid.setVerticalSpacing(SPACE_SM)
@@ -212,17 +226,18 @@ def show_word_count_dialog(opts: WordCountDialogOptions) -> WordCountDialogHandl
             grid.addWidget(s_lbl, idx, 2)
 
     grid.setColumnStretch(0, 1)
-    body.addLayout(grid)
-    body.addWidget(make_divider(opts.theme))
+    card_lay.addLayout(grid)
+    body.addWidget(card)
 
     close_btn = QPushButton("Close")
     close_btn.setDefault(True)
+    close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
     style_primary_button(close_btn, opts.theme)
     close_btn.clicked.connect(shell.close)
     shell.foot_layout.addStretch(1)
     shell.foot_layout.addWidget(close_btn)
 
-    pin_text_ink_deep(shell.dialog)
+    pin_text_ink_deep(shell.dialog, theme=opts.theme)
     shell.show()
     return WordCountDialogHandle(
         shell=shell, grid=grid, document_labels=document_labels

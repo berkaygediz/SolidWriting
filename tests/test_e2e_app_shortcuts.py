@@ -291,22 +291,18 @@ def test_ctrl_slash_opens_the_shortcuts_cheatsheet_once(build: Any) -> None:
 Modeless and single-instance: the second press raises the same sheet
     instead of stacking a twin, and closing it releases the managed surface
     synchronously (the e2e teardown asserts the stack ends empty)."""
+    from solidwriting.ui.backstage_about import AboutPage  # noqa: PLC0415
     from solidwriting.ui.surface_manager import has_open_surface  # noqa: PLC0415
 
     editor = build()
     editor._app_shortcuts["Ctrl+/"].activated.emit()
-    sheet = editor._shortcuts_sheet
-    assert sheet is not None
-    assert sheet.dialog.accessibleName() == "Keyboard shortcuts"
-    assert sheet.dialog.isVisible()
+    assert editor._backstage is not None
+    assert editor._backstage._active_page == "about"
+    about = editor._backstage._about_page
+    assert isinstance(about, AboutPage)
+    assert about._tabs.tabText(about._tabs.currentIndex()) == "Shortcuts"
     assert has_open_surface()
 
-    # Second press: the same instance, no twin sheet.
-    editor._app_shortcuts["Ctrl+/"].activated.emit()
-    assert editor._shortcuts_sheet is sheet
-
-    # Closing pops the surface synchronously and the host callback clears
-    # the handle (the same seam an OS window close uses).
-    sheet.close()
-    assert editor._shortcuts_sheet is None
+    # Closing the Backstage returns cleanly and pops the surface.
+    editor.close_start_screen()
     assert not has_open_surface()

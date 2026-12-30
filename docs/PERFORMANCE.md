@@ -1,7 +1,7 @@
 # Performance
 
 This document records the performance measurement rules and active capacity
-decisions for SolidWriting 2.4.1. Detailed dated measurements and earlier
+decisions for SolidWriting 2.5.0. Detailed dated measurements and earlier
 work-item ledgers are excluded from the public release tree and are not active
 guidance, so this document keeps no stale or duplicated claims. Historical
 measurements used private local stress fixtures; their names and paths are not

@@ -75,6 +75,10 @@ class SdtProps:
     lock_content: bool | None = None
     # w:lock="sdtLocked" - the control cannot be deleted.
     lock_control: bool | None = None
+    # w:temporary - remove control wrapper once its contents are edited.
+    temporary: bool | None = None
+    # w:text/@w:multiLine - allow line breaks inside a plainText control.
+    multi_line: bool | None = None
 
 
 def innermost_sdt_id(style: CharStyle) -> str | None:

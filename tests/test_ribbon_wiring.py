@@ -141,7 +141,8 @@ def test_responsive_side_panes_start_columns_and_dialog_clamp(build: Any, qapp: 
     editor.window.resize(1280, 800)
     editor.apply_responsive_layout(1280, 800)
     qapp.processEvents()
-    assert pane.y() == 96
+    assert not editor.a11y_dock.isHidden()
+    assert pane.parentWidget() is editor.a11y_dock.widget()
 
     # BackstageView adapts the horizontal template rows to the available width.
     screen = BackstageView(

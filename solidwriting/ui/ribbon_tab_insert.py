@@ -545,33 +545,88 @@ class InsertTabMixin:
     # ------------------------------------------------------------------
 
     def link_dialog(self: Any, anchor: QWidget, url: str = "") -> None:
-        """Web address, or a place in this document (top / heading /
+        """Web address, email, or a place in this document (top / heading /
         bookmark); ``#name`` preselects the bookmark, Remove / Apply /
         Enter-to-apply."""
+        from solidwriting.ui.native_theme import scrollbar_stylesheet
+        from solidwriting.ui.ui_tokens import RADIUS_SM, style_primary_button, tokens_for
+
+        theme = self.app.theme_name
+        tok = tokens_for(theme)
         doc = self.app.runtime.doc
         places = link_targets(doc)
         bookmarks = places.bookmarks
         start_internal = url.startswith("#")
+        start_email = url.lower().startswith("mailto:")
         wrap = QWidget()
-        wrap.setMinimumWidth(260)
+        wrap.setObjectName("sw-link-popover")
+        wrap.setMinimumWidth(290)
         outer = QVBoxLayout(wrap)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(6)
+        outer.setContentsMargins(6, 6, 6, 6)
+        outer.setSpacing(8)
+
+        tab_qss = (
+            f"QPushButton {{ background: {tok.surface_subtle}; color: {tok.ink_secondary}; "
+            f"border: 1px solid {tok.border_subtle}; border-radius: {RADIUS_SM}px; "
+            "padding: 4px 10px; font-weight: 600; }"
+            f"QPushButton:hover {{ background: {tok.surface_hover}; color: {tok.ink_primary}; }}"
+            f"QPushButton[active='true'] {{ background: {tok.accent_subtle}; "
+            f"color: {tok.accent_text}; border: 1px solid {tok.accent_fill}; }}"
+        )
+        input_qss = (
+            f"QLineEdit {{ background: {tok.surface_card}; color: {tok.ink_primary}; "
+            f"border: 1px solid {tok.border_strong}; border-radius: {RADIUS_SM}px; "
+            "padding: 4px 8px; }"
+            f"QLineEdit:focus {{ border-color: {tok.accent_fill}; }}"
+        )
 
         modes = QWidget(wrap)
         mode_layout = QHBoxLayout(modes)
         mode_layout.setContentsMargins(0, 0, 0, 0)
         mode_layout.setSpacing(4)
         web_tab = QPushButton(tl("Web address"), modes)
+        email_tab = QPushButton(tl("Email"), modes)
         doc_tab = QPushButton(tl("This document"), modes)
-        mode_layout.addWidget(web_tab)
-        mode_layout.addWidget(doc_tab)
+        for tb in (web_tab, email_tab, doc_tab):
+            tb.setCursor(Qt.CursorShape.PointingHandCursor)
+            tb.setMinimumHeight(28)
+            tb.setStyleSheet(tab_qss)
+            mode_layout.addWidget(tb, 1)
         outer.addWidget(modes)
 
         address = QLineEdit(wrap)
+        address.setObjectName("sw-link-url-input")
         address.setPlaceholderText("https://example.com")
-        address.setText("" if start_internal else url)
+        address.setMinimumHeight(30)
+        address.setStyleSheet(input_qss)
+        address.setText("" if (start_internal or start_email) else url)
         outer.addWidget(address)
+
+        email_host = QWidget(wrap)
+        email_lay = QVBoxLayout(email_host)
+        email_lay.setContentsMargins(0, 0, 0, 0)
+        email_lay.setSpacing(6)
+        email_addr = QLineEdit(email_host)
+        email_addr.setObjectName("sw-link-email-input")
+        email_addr.setPlaceholderText("name@example.com")
+        email_addr.setMinimumHeight(30)
+        email_addr.setStyleSheet(input_qss)
+        email_subj = QLineEdit(email_host)
+        email_subj.setObjectName("sw-link-email-subject")
+        email_subj.setPlaceholderText(tl("Subject (optional)"))
+        email_subj.setMinimumHeight(30)
+        email_subj.setStyleSheet(input_qss)
+        if start_email:
+            raw_mail = url[7:]
+            if "?subject=" in raw_mail:
+                m_addr, m_subj = raw_mail.split("?subject=", 1)
+                email_addr.setText(m_addr)
+                email_subj.setText(m_subj)
+            else:
+                email_addr.setText(raw_mail)
+        email_lay.addWidget(email_addr)
+        email_lay.addWidget(email_subj)
+        outer.addWidget(email_host)
 
         bm_host = QWidget(wrap)
         bm_layout = QVBoxLayout(bm_host)
@@ -580,12 +635,18 @@ class InsertTabMixin:
         bm_label = QLabel(tl("Select a place in this document:"), bm_host)
         bm_label.setWordWrap(True)
         bm_select = QListWidget(bm_host)
-        # stay out of Qt's focus chain so a click on the place list
-        # never takes the keyboard from the view (ribbon-button rule).
         bm_select.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         bm_select.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+        bm_select.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         bm_select.setMinimumHeight(120)
-        bm_select.setMaximumHeight(240)
+        bm_select.setMaximumHeight(220)
+        bm_select.setStyleSheet(
+            f"QListWidget {{ background: {tok.surface_card}; color: {tok.ink_primary}; "
+            f"border: 1px solid {tok.border_subtle}; border-radius: {RADIUS_SM}px; }}"
+            f"QListWidget::item:selected {{ background: {tok.accent_subtle}; "
+            f"color: {tok.ink_primary}; }}"
+        )
+        bm_select.verticalScrollBar().setStyleSheet(scrollbar_stylesheet(theme))
         _place_items(bm_select, places)
         if start_internal:
             _match_place(bm_select, url[1:])
@@ -596,28 +657,34 @@ class InsertTabMixin:
         )
         note.setObjectName("sw-grid-label")
         note.setWordWrap(True)
-        _paint_pop_label(note, self.app.theme_name)
+        _paint_pop_label(note, theme)
         note.setVisible(not bookmarks)
         bm_layout.addWidget(note)
         outer.addWidget(bm_host)
 
         state: dict[str, str] = {
-            "mode": "doc" if start_internal else "web"
+            "mode": "doc" if start_internal else ("email" if start_email else "web")
         }
 
         def apply_mode() -> None:
-            web = state["mode"] == "web"
-            address.setVisible(web)
-            bm_host.setVisible(not web)
-            note.setVisible(not web and not bookmarks)
-            _class_with(web_tab, "active", web)
-            _class_with(doc_tab, "active", not web)
-            # The place list always offers the top of the document, so the
-            # doc tab never runs out of a target the way the old bookmark
-            # combo did.
+            mode = state["mode"]
+            address.setVisible(mode == "web")
+            email_host.setVisible(mode == "email")
+            bm_host.setVisible(mode == "doc")
+            note.setVisible(mode == "doc" and not bookmarks)
+            for tb, active in (
+                (web_tab, mode == "web"),
+                (email_tab, mode == "email"),
+                (doc_tab, mode == "doc"),
+            ):
+                tb.setProperty("active", "true" if active else "false")
+                tb.style().unpolish(tb)
+                tb.style().polish(tb)
+                _class_with(tb, "active", active)
             apply.setEnabled(True)
 
         web_tab.clicked.connect(lambda _c=False: _set_mode("web"))
+        email_tab.clicked.connect(lambda _c=False: _set_mode("email"))
         doc_tab.clicked.connect(lambda _c=False: _set_mode("doc"))
 
         def _set_mode(mode: str) -> None:
@@ -625,26 +692,53 @@ class InsertTabMixin:
             apply_mode()
             if mode == "web":
                 address.setFocus()
+            elif mode == "email":
+                email_addr.setFocus()
 
         rows = QWidget(wrap)
         row_layout = QHBoxLayout(rows)
-        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setContentsMargins(0, 2, 0, 0)
         row_layout.setSpacing(6)
         remove = QPushButton(tl("Remove"), rows)
         remove.setObjectName("danger")
+        remove.setCursor(Qt.CursorShape.PointingHandCursor)
+        remove.setMinimumHeight(30)
+        remove.setStyleSheet(
+            f"QPushButton {{ background: {tok.surface_subtle}; color: {tok.danger_ink}; "
+            f"border: 1px solid {tok.border_strong}; border-radius: {RADIUS_SM}px; "
+            "padding: 4px 12px; font-weight: 600; }"
+            f"QPushButton:hover {{ background: {tok.danger_fill}; color: {tok.danger_ink}; }}"
+        )
         apply = QPushButton(tl("Apply"), rows)
         apply.setObjectName("primary")
+        apply.setCursor(Qt.CursorShape.PointingHandCursor)
+        apply.setMinimumHeight(30)
+        style_primary_button(apply, theme)
+        apply.setStyleSheet(
+            f"QPushButton {{ background: {tok.accent_fill}; color: {tok.accent_ink}; "
+            f"border: 1px solid {tok.accent_fill}; border-radius: {RADIUS_SM}px; "
+            "padding: 4px 14px; font-weight: 600; }"
+            f"QPushButton:hover {{ background: {tok.accent_hover_fill}; }}"
+        )
         row_layout.addStretch(1)
         row_layout.addWidget(remove)
         row_layout.addWidget(apply)
         outer.addWidget(rows)
 
         def do_apply() -> None:
-            if state["mode"] == "doc":
+            mode = state["mode"]
+            if mode == "doc":
                 item = bm_select.currentItem()
                 if item is None:
                     return
                 kind, value = _place_of(item)
+            elif mode == "email":
+                mail = email_addr.text().strip()
+                if not mail:
+                    return
+                subj = email_subj.text().strip()
+                target_url = f"mailto:{mail}" + (f"?subject={subj}" if subj else "")
+                kind, value = ("url", target_url)
             else:
                 text = address.text().strip()
                 kind, value = ("url", text) if text else ("none", None)
@@ -662,6 +756,8 @@ class InsertTabMixin:
         apply.clicked.connect(lambda _c=False: do_apply())
         remove.clicked.connect(lambda _c=False: self._remove_link())
         address.returnPressed.connect(do_apply)
+        email_addr.returnPressed.connect(do_apply)
+        email_subj.returnPressed.connect(do_apply)
         apply_mode()
         self.open_pop(anchor, wrap)
 
@@ -1172,6 +1268,16 @@ class InsertTabMixin:
             "place the caret in a content control",
         )
         self.end_col(prev)
+        prev_dm = self.begin_col()
+        design_btn = self.small_btn(
+            ICONS["sdtProps"],
+            "Design Mode",
+            "Toggle Design Mode to highlight all content controls",
+            lambda: self.app.toggle_sdt_design_mode(),
+        )
+        design_btn.setObjectName("sw-sdt-design-mode")
+        self.toggle(design_btn, lambda _f: bool(getattr(self.app, "_sdt_design_mode", False)))
+        self.end_col(prev_dm)
 
     def _build_picture_tab(self: Any) -> None:
         panel = self.tabs_by_id["picture"].panel
@@ -1180,6 +1286,26 @@ class InsertTabMixin:
             self.btn(
                 ICONS["image"],
                 "Format Picture inspector (size, position, crop, alt text)",
+                lambda: self.app.open_format_object_inspector(),
+            ),
+            lambda f: f.image_selected,
+            "select an image first",
+        )
+        self.enable(
+            self.small_btn(
+                ICONS["image"],
+                "Change",
+                "Replace picture file while keeping size and wrap",
+                self._change_selected_picture,
+            ),
+            lambda f: f.image_selected,
+            "select an image first",
+        )
+        self.enable(
+            self.small_btn(
+                ICONS["comment"],
+                "Alt Text",
+                "Edit alternative text for accessibility",
                 lambda: self.app.open_format_object_inspector(),
             ),
             lambda f: f.image_selected,
@@ -1261,6 +1387,9 @@ class InsertTabMixin:
             self.btn(ICONS["crop"], "Crop", lambda: self.app.toggle_crop_mode()),
             lambda f: f.image_selected,
             "select an image first",
+        )
+        self._pic_w_spin, self._pic_h_spin, self._pic_rot_spin = self._build_inline_size_spins(
+            panel, kind="image"
         )
         self.enable(
             self.btn(
@@ -1430,6 +1559,9 @@ class InsertTabMixin:
         self.enable(conn_btn, lambda f: f.shape_selected, "select a shape first")
 
         self.group(panel, "Size")
+        self._shp_w_spin, self._shp_h_spin, self._shp_rot_spin = self._build_inline_size_spins(
+            panel, kind="shape"
+        )
         self.enable(
             self.btn(
                 ICONS["ruler"],
@@ -1624,6 +1756,155 @@ class InsertTabMixin:
         self._dispatch(
             set_image_props(obj_id, ImagePropsPatch(crop=None, rotation=0.0))
         )
+
+    def _build_inline_size_spins(
+        self: Any, panel: Any, *, kind: str
+    ) -> tuple[Any, Any, Any]:
+        """Build inline numeric W / H / Rotation spinboxes in a contextual Size group."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QDoubleSpinBox, QHBoxLayout, QLabel, QWidget
+
+        prev = self.begin_col(spacing=2)
+        spins: list[QDoubleSpinBox] = []
+        for idx, (field, suffix, lo, hi) in enumerate(
+            (
+                ("W", " px", 8.0, 2400.0),
+                ("H", " px", 8.0, 2400.0),
+                ("Rot", "°", -360.0, 360.0),
+            )
+        ):
+            if idx == 2:
+                self.end_col(prev)
+                prev = self.begin_col(spacing=2)
+            row = QWidget(panel)
+            rlay = QHBoxLayout(row)
+            rlay.setContentsMargins(0, 0, 0, 0)
+            rlay.setSpacing(3)
+            lbl = QLabel(f"{field}:", row)
+            lbl.setFixedWidth(24)
+            spin = QDoubleSpinBox(row)
+            spin.setObjectName(f"sw-ribbon-{kind}-{field.lower()}")
+            spin.setRange(lo, hi)
+            spin.setDecimals(0)
+            spin.setSingleStep(5.0 if field != "Rot" else 15.0)
+            spin.setSuffix(suffix)
+            spin.setFixedWidth(74)
+            spin.setFixedHeight(22)
+            spin.setKeyboardTracking(False)
+            spin.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+            spin.valueChanged.connect(
+                lambda val, f=field, k=kind: self._apply_inline_object_metric(k, f, float(val))
+            )
+            rlay.addWidget(lbl)
+            rlay.addWidget(spin)
+            col_lay = self.controls.layout()
+            if col_lay is not None:
+                col_lay.addWidget(row)
+            spins.append(spin)
+        self.end_col(prev)
+        return spins[0], spins[1], spins[2]
+
+    def _apply_inline_object_metric(self: Any, kind: str, field: str, value: float) -> None:
+        if getattr(self, "_syncing_object_spins", False):
+            return
+        obj_id = self._selected_obj_id()
+        if obj_id is None:
+            return
+        if kind == "image":
+            if field == "W":
+                self._dispatch(set_image_props(obj_id, ImagePropsPatch(width_px=max(8.0, value))))
+            elif field == "H":
+                self._dispatch(set_image_props(obj_id, ImagePropsPatch(height_px=max(8.0, value))))
+            elif field == "Rot":
+                self._dispatch(set_image_props(obj_id, ImagePropsPatch(rotation=value % 360.0)))
+        else:
+            if field == "W":
+                self._dispatch(set_shape_props(obj_id, ShapePropsPatch(width_px=max(8.0, value))))
+            elif field == "H":
+                self._dispatch(set_shape_props(obj_id, ShapePropsPatch(height_px=max(8.0, value))))
+            elif field == "Rot":
+                self._dispatch(set_shape_props(obj_id, ShapePropsPatch(rotation=value % 360.0)))
+
+    def sync_object_size_controls(self: Any) -> None:
+        """Keep inline W / H / Rotation spinboxes synchronized with the selected object."""
+        from solidwriting.editor.commands import locate_image, locate_shape
+
+        obj_id = self._selected_obj_id()
+        doc = self.app.runtime.doc
+        img_loc = locate_image(doc, obj_id) if obj_id else None
+        shp_loc = locate_shape(doc, obj_id) if (obj_id and img_loc is None) else None
+        blk: Any = (
+            img_loc.image
+            if img_loc is not None
+            else (shp_loc.block if shp_loc is not None else None)
+        )
+        w = float(getattr(blk, "width_px", 120.0) or 120.0)
+        h = float(getattr(blk, "height_px", 80.0) or 80.0)
+        rot = float(getattr(blk, "rotation", 0.0) or 0.0)
+        is_img = img_loc is not None
+        is_shp = shp_loc is not None
+        self._syncing_object_spins = True
+        try:
+            for pair, enabled in (
+                (
+                    (
+                        getattr(self, "_pic_w_spin", None),
+                        getattr(self, "_pic_h_spin", None),
+                        getattr(self, "_pic_rot_spin", None),
+                    ),
+                    is_img,
+                ),
+                (
+                    (
+                        getattr(self, "_shp_w_spin", None),
+                        getattr(self, "_shp_h_spin", None),
+                        getattr(self, "_shp_rot_spin", None),
+                    ),
+                    is_shp,
+                ),
+            ):
+                ws, hs, rs = pair
+                if ws is not None and hs is not None and rs is not None:
+                    ws.setEnabled(enabled)
+                    hs.setEnabled(enabled)
+                    rs.setEnabled(enabled)
+                    if enabled:
+                        ws.setValue(w)
+                        hs.setValue(h)
+                        rs.setValue(rot)
+        finally:
+            self._syncing_object_spins = False
+
+    def _change_selected_picture(self: Any) -> None:
+        from PySide6.QtWidgets import QFileDialog
+
+        from solidwriting.editor.commands import locate_image
+        from solidwriting.ui.image_registry import register_image
+
+        obj_id = self._selected_obj_id()
+        if obj_id is None:
+            return
+        img_loc = locate_image(self.app.runtime.doc, obj_id)
+        if img_loc is None:
+            return
+        blk = img_loc.image
+        path, _ = QFileDialog.getOpenFileName(
+            self.app.window,
+            "Change Picture",
+            "",
+            "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp)",
+        )
+        if not path:
+            return
+        with open(path, "rb") as fh:
+            data = fh.read()
+        src = str(getattr(blk, "src", "") or "")
+        if not src:
+            return
+        register_image(src, data)
+        if hasattr(self.app, "view") and hasattr(self.app.view, "layer"):
+            self.app.view.layer.repaint_all_live()
+        self._flash("Picture replaced.")
 
     def _selected_obj_id(self: Any) -> str | None:
         obj = self.selected_object()

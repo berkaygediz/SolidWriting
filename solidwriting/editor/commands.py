@@ -1518,14 +1518,21 @@ def split_paragraph() -> Command:
         split_block = state.focus_block
         at_index: int | None = None
         if split_block is not None and split_block.id == base.at.block_id:
-            # A top-level body paragraph has a block index; pass it so apply_op
-            # can skip the whole location index. The identity scan is cheap for
-            # the caret paragraph (usually at the end); table and shape
-            # paragraphs miss and keep the location path.
-            for i in range(len(state.doc.blocks) - 1, -1, -1):
-                if state.doc.blocks[i] is split_block:
-                    at_index = i
-                    break
+            from solidwriting.model.text import warm_top_paragraph_index
+
+            warm_idx = warm_top_paragraph_index(state.doc, split_block.id)
+            if (
+                warm_idx is not None
+                and 0 <= warm_idx < len(state.doc.blocks)
+                and state.doc.blocks[warm_idx] is split_block
+            ):
+                at_index = warm_idx
+            else:
+                # Fallback scan for cold documents or non-top-level paragraphs.
+                for i in range(len(state.doc.blocks) - 1, -1, -1):
+                    if state.doc.blocks[i] is split_block:
+                        at_index = i
+                        break
         else:
             # First Enter after opening or clicking elsewhere: one scan of the
             # top-level blocks replaces the full paragraph-index build.
@@ -2836,6 +2843,26 @@ def find_sdt_ranges(doc: Document, id: str) -> tuple[SdtRange, ...]:
     return tuple(out)
 
 
+def sdt_boundary_at_position(
+    doc: Document, pos: DocPosition
+) -> tuple[str | None, str | None]:
+    """Return ``(before_sdt_id, after_sdt_id)`` for inline runs around ``pos``."""
+    block = block_by_id(doc, pos.block_id)
+    if block is None:
+        return (None, None)
+    off = 0
+    before: str | None = None
+    after: str | None = None
+    for r in block.runs:
+        end = off + u16_len(r.text)
+        if pos.offset > off and pos.offset <= end:
+            before = innermost_sdt_id(r.style)
+        if pos.offset >= off and pos.offset < end:
+            after = innermost_sdt_id(r.style)
+        off = end
+    return (before, after)
+
+
 def sdt_at_position(doc: Document, pos: DocPosition) -> str | None:
     """
     The control containing a position (the run at the caret, either side). An
@@ -3460,6 +3487,8 @@ def insert_content_control(type: SdtType, props: Mapping[str, Any] | None = None
             )
             return tr(ops, sel, "command")
         # Collapsed caret: insert gray placeholder content (checkbox: the glyph).
+        # Never blindly nest inside an existing inline control when inserting at
+        # a collapsed caret (especially adjacent to a checkbox/dropdown).
         at = sel.focus if sel.is_collapsed else ordered_range(state, sel)[0]
         block = block_by_id(state.doc, at.block_id)
         if block is None:
@@ -3471,12 +3500,15 @@ def insert_content_control(type: SdtType, props: Mapping[str, Any] | None = None
         if not is_checkbox:
             full = replace(full, placeholder=True)
         ops.append(SetSdtPropsOp(id=id, props=full))
+        base_path: tuple[str, ...] | None = None
+        if not sel.is_collapsed:
+            base_path = inherited.sdt_path
         # Clear the inherited link and footnote reference explicitly while
-        # setting the placeholder colour and optional path.
+        # setting the placeholder colour and clean control path.
         style = replace(
             inherited,
             color=inherited.color if is_checkbox else SDT_PLACEHOLDER_COLOR,
-            sdt_path=push_sdt(inherited.sdt_path, id),
+            sdt_path=push_sdt(base_path, id),
             link=None,
             footnote_ref=None,
         )
@@ -3484,10 +3516,16 @@ def insert_content_control(type: SdtType, props: Mapping[str, Any] | None = None
         ops.append(InsertTextOp(at=at, text=text, style=style))
         # UTF-16: the selected placeholder span counts UTF-16 code units.
         length = u16_len(text)
-        selection = DocSelection(
-            anchor=DocPosition(block_id=at.block_id, offset=at.offset),
-            focus=DocPosition(block_id=at.block_id, offset=at.offset + length),
-        )
+        if is_checkbox:
+            # Place collapsed caret right after the checkbox so the user can
+            # type label text immediately without getting trapped inside it.
+            end_pos = DocPosition(block_id=at.block_id, offset=at.offset + length)
+            selection = DocSelection(anchor=end_pos, focus=end_pos)
+        else:
+            selection = DocSelection(
+                anchor=DocPosition(block_id=at.block_id, offset=at.offset),
+                focus=DocPosition(block_id=at.block_id, offset=at.offset + length),
+            )
         return tr(ops, selection, "command")
 
     return command
@@ -6205,6 +6243,44 @@ def delete_table_cmd() -> Command:
         return tr(
             [RemoveBlockOp(block_id=ctx.table.id)],
             caret_after_table(state, ctx.bi),
+            "command",
+        )
+
+    return command
+
+
+def split_table_at_row() -> Command:
+    """Split the active table into two tables at the current row with a paragraph between."""
+
+    def command(state: EditorState) -> Transaction | None:
+        ctx = cell_context(state)
+        if ctx is None or ctx.ri <= 0 or ctx.ri >= len(ctx.table.rows):
+            return None
+        top_table = replace(
+            ctx.table,
+            rows=ctx.table.rows[: ctx.ri],
+            revision=ctx.table.revision + 1,
+        )
+        bot_table = replace(
+            ctx.table,
+            id=fresh_block_id(),
+            rows=ctx.table.rows[ctx.ri :],
+            revision=0,
+        )
+        sep_para = Paragraph(
+            id=fresh_block_id(),
+            revision=0,
+            runs=(),
+            style=DEFAULT_PARA_STYLE,
+        )
+        return tr(
+            [
+                RemoveBlockOp(block_id=ctx.table.id),
+                InsertBlockOp(index=ctx.bi, block=top_table, where="body"),
+                InsertBlockOp(index=ctx.bi + 1, block=sep_para, where="body"),
+                InsertBlockOp(index=ctx.bi + 2, block=bot_table, where="body"),
+            ],
+            caret(sep_para.id, 0),
             "command",
         )
 

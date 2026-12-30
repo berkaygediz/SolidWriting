@@ -357,7 +357,9 @@ class HomeTabMixin:
         if edit is not None:
             edit.setPlaceholderText("Font family")
             edit.setCursorPosition(0)
+            edit.setCursor(Qt.CursorShape.PointingHandCursor)
             edit.editingFinished.connect(lambda: self._on_font_family(font_select))
+            self._install_combo_body_click_popup(font_select, edit)
         self._font_select: QComboBox | None = font_select
 
         # - an editable point size with a caret menu of OOXML
@@ -383,9 +385,11 @@ class HomeTabMixin:
         )
         size_line = size_combo.lineEdit()
         if size_line is not None:
+            size_line.setCursor(Qt.CursorShape.PointingHandCursor)
             size_line.editingFinished.connect(
                 lambda: self._on_size_committed(size_combo)
             )
+            self._install_combo_body_click_popup(size_combo, size_line)
 
         self.txt_btn(
             "A+",
@@ -529,6 +533,29 @@ class HomeTabMixin:
             clear_label="Automatic",
             on_clear=lambda: self._set_char_style({"color": "#202124"}),
         )
+
+    def _install_combo_body_click_popup(
+        self: Any, combo: QComboBox, line_edit: Any
+    ) -> None:
+        """Open the combo dropdown when clicking directly on its text box."""
+        from PySide6.QtCore import QEvent, QObject, QTimer
+
+        class _BodyClickPopup(QObject):
+            def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
+                if (
+                    obj is line_edit
+                    and event.type() == QEvent.Type.MouseButtonPress
+                    and getattr(event, "button", lambda: None)() == Qt.MouseButton.LeftButton
+                    and combo.isEnabled()
+                ):
+                    view = combo.view()
+                    if view is None or not view.isVisible():
+                        QTimer.singleShot(0, combo.showPopup)
+                return False
+
+        flt = _BodyClickPopup(line_edit)
+        line_edit.installEventFilter(flt)
+        line_edit._sw_combo_popup_filter = flt
 
     def _on_font_family(self: Any, combo: QComboBox) -> None:
         text = combo.currentText().strip()
@@ -823,13 +850,18 @@ class HomeTabMixin:
         return self.app.document.stylesheet or self.app.config.stylesheet
 
     def _used_style_ids(self: Any) -> set[str]:
+        doc = self.app.document
+        cached = getattr(self, "_used_style_ids_cache", None)
+        if cached is not None and cached[0] is doc:
+            return cached[1]
         used: set[str] = set()
-        for p in paragraphs_of(self.app.document):
+        for p in paragraphs_of(doc):
             if p.style.named_style:
                 used.add(p.style.named_style)
             for r in p.runs:
                 if r.style.char_style_id:
                     used.add(r.style.char_style_id)
+        self._used_style_ids_cache = (doc, used)
         return used
 
     def _style_preview_spec(self: Any, sheet: Stylesheet, style_id: str) -> SampleSpec:

@@ -306,7 +306,7 @@ class ChartTabMixin:
         blk = self._selected_chart_block()
         if blk is None or blk.chart is None:
             return
-        opener = getattr(self._app, "open_chart_in_solidsheets", None)
+        opener = getattr(self.app, "open_chart_in_solidsheets", None)
         if callable(opener):
             opener(blk.id)
             return

@@ -240,6 +240,7 @@ REQUIRED_REGRESSION_TESTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "test_security_gate_required_regression_tests_exist",
             "test_security_gate_url_schema_allowlist_corpus",
             "test_security_gate_open_external_url_rejects_unsafe_schemes",
+            "test_security_gate_forbids_pillow_imagemath_usage",
         ),
     ),
 )
@@ -644,13 +645,27 @@ class _PythonSecurityVisitor(ast.NodeVisitor):
                 self.subprocess_modules.add(local)
             elif alias.name == "os":
                 self.os_modules.add(local)
+            elif alias.name == "PIL.ImageMath" or alias.name.startswith("PIL.ImageMath."):
+                self._add(
+                    node,
+                    "pillow-imagemath",
+                    "PIL.ImageMath is forbidden (CWE-190 integer divide/modulo SIGFPE risk)",
+                    alias.name,
+                )
         self.generic_visit(node)
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
         module = node.module or ""
         for alias in node.names:
             local = alias.asname or alias.name
-            if module == "pickle" and alias.name in {"load", "loads"}:
+            if module == "PIL.ImageMath" or (module == "PIL" and alias.name == "ImageMath"):
+                self._add(
+                    node,
+                    "pillow-imagemath",
+                    "PIL.ImageMath is forbidden (CWE-190 integer divide/modulo SIGFPE risk)",
+                    f"{module}.{alias.name}",
+                )
+            elif module == "pickle" and alias.name in {"load", "loads"}:
                 self.pickle_functions.add(local)
             elif module == "yaml" and alias.name == "load":
                 self.yaml_functions.add(local)

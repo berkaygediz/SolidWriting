@@ -11,7 +11,7 @@ Unicode True
 !include "FileFunc.nsh"
 
 !ifndef MyAppVersion
-  !define MyAppVersion "2.4.1"
+  !define MyAppVersion "2.5.0"
 !endif
 !define MyAppName "SolidWriting"
 !define MyAppPublisher "Berkay Gediz"

@@ -62,7 +62,7 @@ def _btn_palette(theme: ThemeName, *, hover: bool = False, active: bool = False)
     elif hover:
         bg, fg = t.surface_hover, t.ink_primary
     else:
-        bg, fg = t.surface_card, t.ink_primary
+        bg, fg = t.surface_subtle, t.ink_primary
     return palette_with(
         theme,
         {
@@ -70,6 +70,7 @@ def _btn_palette(theme: ThemeName, *, hover: bool = False, active: bool = False)
             QPalette.ColorRole.Button: bg,
             QPalette.ColorRole.WindowText: fg,
             QPalette.ColorRole.ButtonText: fg,
+            QPalette.ColorRole.Mid: t.border_subtle,
         },
     )
 
@@ -81,6 +82,7 @@ class _MiniButton(QPushButton):
         super().__init__(parent)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAutoFillBackground(False)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._active = False
         self._hovered = False
 
@@ -99,6 +101,8 @@ class _MiniButton(QPushButton):
             QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), _BTN_RADIUS, _BTN_RADIUS
         )
         painter.fillPath(path, self.palette().color(QPalette.ColorRole.Button))
+        painter.setPen(self.palette().color(QPalette.ColorRole.Mid))
+        painter.drawPath(path)
         opt = QStyleOptionButton()
         self.initStyleOption(opt)
         self.style().drawControl(QStyle.ControlElement.CE_PushButtonLabel, opt, painter, self)

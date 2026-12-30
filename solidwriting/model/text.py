@@ -653,7 +653,7 @@ _loc_key_cache: Final[WeakIdentityMap[tuple[object, ...]]] = WeakIdentityMap()
 _loc_index_store: tuple[tuple[object, ...], dict[str, ParaLocation | int]] | None = None
 
 
-_SPLIT_OVERLAY_LIMIT: Final = 8
+_SPLIT_OVERLAY_LIMIT: Final = 32
 
 
 @dataclass(frozen=True, slots=True)
@@ -703,6 +703,15 @@ class _SplitLocations(Mapping[str, ParaLocation | int]):
 
     def __len__(self) -> int:
         return len(self.parent) + 1
+
+
+def warm_top_paragraph_index(doc: Document, block_id: str) -> int | None:
+    """Return a top-level body paragraph index in O(1) if the loc cache is already warm."""
+    locations = _loc_index_cache.get(doc)
+    if locations is None:
+        return None
+    hit = locations.get(block_id)
+    return hit if isinstance(hit, int) else None
 
 
 def _warm_split_indexes(

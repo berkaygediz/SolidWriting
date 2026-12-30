@@ -318,3 +318,20 @@ def test_security_gate_flags_local_user_paths(tmp_path: Path) -> None:
     leaks = [f for f in findings if f.code == "local-user-path"]
     assert len(leaks) == 3
     assert all(str(f.path).endswith("leak.py") for f in leaks)
+
+
+def test_security_gate_forbids_pillow_imagemath_usage(tmp_path: Path) -> None:
+    """PIL.ImageMath imports are rejected to stay immune to Pillow CWE-190 SIGFPE."""
+    sample_a = tmp_path / "solidwriting" / "math_a.py"
+    sample_a.parent.mkdir(parents=True, exist_ok=True)
+    sample_a.write_text("from PIL import ImageMath\n", encoding="utf-8")
+
+    sample_b = tmp_path / "solidwriting" / "math_b.py"
+    sample_b.write_text("import PIL.ImageMath\n", encoding="utf-8")
+
+    findings, _scanned = check_security.scan_paths(tmp_path, ["solidwriting"])
+    imagemath_hits = [f for f in findings if f.code == "pillow-imagemath"]
+    assert len(imagemath_hits) == 2
+
+    repo_findings, _ = check_security.scan_paths(REPO_ROOT)
+    assert not any(f.code == "pillow-imagemath" for f in repo_findings)

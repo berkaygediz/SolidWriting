@@ -67,7 +67,7 @@ _SEP_FILL: Final[dict[ThemeName, str]] = {
 }
 
 _ICON_BUTTON_PX: Final = 28
-_TOUCH_BUTTON_PX: Final = 36
+_TOUCH_BUTTON_PX: Final = 44
 _ICON_PX: Final = 16
 _TOUCH_ICON_PX: Final = 18
 _SEP_WIDTH: Final = 1
@@ -260,6 +260,7 @@ class _TableBar:
             )
             el.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         el.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        el.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
         el.setObjectName("sw-ctxbar")
         el.setProperty("role", "toolbar")
         el.setAccessibleName(aria_label)
@@ -297,6 +298,15 @@ class _TableBar:
         if parent is not None:
             max_w = max(120, parent.width() - 16)
             eff_w = min(size.width(), max_w)
+            if mobile:
+                left = max(8, (parent.width() - eff_w) // 2)
+                top = max(8, parent.height() - size.height() - 10)
+                self.el.resize(eff_w, size.height())
+                self.el.move(int(left), int(top))
+                self.el.raise_()
+                self.el.show()
+                self._shown = True
+                return
             origin = parent.mapFromGlobal(QPoint(int(anchor.left), int(anchor.top)))
             local_anchor = AnchorRect(
                 left=float(origin.x()),

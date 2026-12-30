@@ -6,12 +6,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QDialog, QLabel, QLineEdit, QPushButton
 
 from solidwriting.ui.dialog_shell import DialogShell, DialogShellOptions, create_dialog_shell
-from solidwriting.ui.native_theme import ThemeName, colors_for, palette_with
-from solidwriting.ui.ui_tokens import accent_button_palette, tokens_for
+from solidwriting.ui.native_theme import ThemeName, colors_for, palette_with, pin_text_ink_deep
+from solidwriting.ui.ui_tokens import accent_button_palette, style_primary_button, tokens_for
 
 __all__ = ["InputDialogHandle", "InputDialogOptions", "show_input_dialog"]
 
@@ -95,10 +96,24 @@ def show_input_dialog(o: InputDialogOptions) -> InputDialogHandle:
     shell.body_layout.addWidget(line_edit)
     shell.body_layout.addWidget(err)
 
+    tok = tokens_for(theme)
+    line_edit.setStyleSheet(
+        f"QLineEdit {{ background: {tok.surface_card}; color: {tok.ink_primary}; "
+        f"border: 1px solid {tok.border_strong}; border-radius: 6px; padding: 6px 10px; }}"
+        f"QLineEdit:focus {{ border-color: {tok.accent_fill}; }}"
+    )
     cancel = QPushButton("Cancel")
+    cancel.setCursor(Qt.CursorShape.PointingHandCursor)
+    cancel.setStyleSheet(
+        f"QPushButton {{ background: {tok.surface_card}; color: {tok.ink_primary}; "
+        f"border: 1px solid {tok.border_strong}; border-radius: 6px; padding: 5px 14px; }}"
+        f"QPushButton:hover {{ background: {tok.surface_hover}; border-color: {tok.accent_fill}; }}"
+    )
     ok = QPushButton(o.ok_label)
     ok.setProperty("primary", True)
+    ok.setCursor(Qt.CursorShape.PointingHandCursor)
     ok.setPalette(accent_button_palette(theme))
+    style_primary_button(ok, theme)
     shell.foot_layout.addWidget(cancel)
     shell.foot_layout.addWidget(ok)
 
@@ -129,6 +144,7 @@ def show_input_dialog(o: InputDialogOptions) -> InputDialogHandle:
     ok.clicked.connect(submit)
     validate_now()
 
+    pin_text_ink_deep(shell.dialog, theme=theme)
     shell.show()
     line_edit.setFocus()  
     line_edit.selectAll()

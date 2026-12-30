@@ -11,7 +11,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from itertools import chain
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from PySide6.QtCore import QCoreApplication, QTimer
 
@@ -223,6 +223,10 @@ class PaintHost(Protocol):
 # --- the layer ---------------------------------------------------------------
 
 
+_UNSET: Any = object()
+_DETACHED_RASTER_CAP: int = 12
+
+
 class PaintLayer:
     """The implemented ``PaintScheduler``.
     Construct it through :func:`create_paint_layer`; every public method is the"""
@@ -253,6 +257,7 @@ class PaintLayer:
         "_blink_enabled",
         "_blink_visible",
         "_caret_pushed",
+        "_detached_rasters",
         "_memos",
         "_mount_refresh_suspended",
         "_mounted",
@@ -313,6 +318,7 @@ class PaintLayer:
             # A host subclass may assign its saved DPR after super().__init__().
             self._raster_dpr = 1.0
         self._raster_lru: OrderedDict[int, None] = OrderedDict()
+        self._detached_rasters: OrderedDict[int, tuple[tuple[object, ...], Any]] = OrderedDict()
         self._tree: LayoutTree | None = None
         # Page boxes by index. A slot is a live surface ONLY while its page is
         # mounted (or while an overlay forced one via ensure_surface); None is
@@ -445,7 +451,9 @@ class PaintLayer:
         return index if index < len(self._geometry) else None
 
     # damage: set_tree + the rebuild
-    def set_tree(self, tree: LayoutTree) -> None:
+    def set_tree(
+        self, tree: LayoutTree, *, extent_pages: int | None | object = _UNSET
+    ) -> None:
         """Swap the layout tree and repaint only what changed.
 
         Page-set changes reconcile the placeholder boxes, but dirtying is
@@ -458,6 +466,14 @@ class PaintLayer:
         if self._destroyed:
             return
         self._preview_pending = False
+        extent_changed = False
+        if extent_pages is not _UNSET:
+            norm_extent = (
+                None if extent_pages is None else max(0, int(extent_pages))  # type: ignore[call-overload]
+            )
+            if norm_extent != self._extent_pages:
+                self._extent_pages = norm_extent
+                extent_changed = True
         previous = self._tree
         if previous is not None and len(previous.pages) == len(tree.pages):
             # Both digests known: compare two ints (see LayoutTree.dims_rev).
@@ -478,7 +494,7 @@ class PaintLayer:
             # The lazy selection resolved its endpoints against the OLD tree;
             # damage its pages so the next flush asks for fresh rects.
             self._mark(self._selection_pages)
-        if dims_changed:
+        if dims_changed or extent_changed:
             # Surviving pages keep their index (a progressive open only grows
             # the tail), so their prev entries stay valid - prune past the new
             # end instead of dropping them wholesale.
@@ -486,6 +502,8 @@ class PaintLayer:
                 del self._prev_pages[key]
             for key in [k for k in self._filled if k >= len(tree.pages)]:
                 del self._filled[key]
+            for key in [k for k in self._detached_rasters if k >= len(tree.pages)]:
+                del self._detached_rasters[key]
             self._rebuild_placeholders()
         for index in tuple(self._mounted):
             # A windowed mount paints its ADOPTED fill, not the placeholder the
@@ -744,6 +762,7 @@ class PaintLayer:
         fall back to whatever pages the current tree actually carries.
         """
         self._filled.clear()
+        self._detached_rasters.clear()
 
     def release_document_caches(self) -> None:
         """Drop cached references to the outgoing document's pages and overlays."""
@@ -751,10 +770,42 @@ class PaintLayer:
         self._prev_pages.clear()
         self._dirty.clear()
         self._raster_lru.clear()
+        self._detached_rasters.clear()
         self._selection_provider = None
         self._selection_pages = ()
         self._selection_static = ()
         self._search_rects = ()
+
+    def _detached_tag(self, page: Page) -> tuple[object, ...] | None:
+        """Cache key for detached clean page rasters; None when overlays vary."""
+        if (
+            self._selection_static
+            or self._selection_provider is not None
+            or self._search_rects
+            or self._band_edit is not None
+            or self._hovered_band is not None
+            or self._col_guide is not None
+            or self._row_guide is not None
+            or self._table_move_handle is not None
+            or self._sdt is not None
+            or self._field is not None
+            or self._inspector is not None
+            or self._debug
+            or self._review is not EMPTY_REVIEW_DECOS
+            or self._decorations is not EMPTY_DECORATIONS
+        ):
+            return None
+        return (
+            id(page),
+            round(self._zoom, 4),
+            round(self._raster_dpr, 3),
+            self._chrome,
+            id(self._theme),
+            self._show_marks,
+            self._show_grid,
+            self._grid_spacing,
+            self._watermark,
+        )
 
     def _mount(self, index: int) -> None:
         tree = self._tree
@@ -783,7 +834,19 @@ class PaintLayer:
                     page = filled
         surface.mount()
         self._mounted[index] = surface
-        self._dirty[index] = None
+        adopted = False
+        cached = self._detached_rasters.pop(index, None)
+        if cached is not None:
+            cached_tag, cached_img = cached
+            cur_tag = self._detached_tag(page)
+            adopt_fn = getattr(surface, "adopt_raster", None)
+            if cur_tag is not None and cached_tag == cur_tag and callable(adopt_fn):
+                adopt_fn(cached_img)
+                adopted = True
+        if not adopted:
+            self._dirty[index] = None
+        else:
+            self._touch_raster_lru(index)
         self._prev_pages[index] = page
         # Overlays were pushed while this slot was an empty hole (or before
         # the page was born) - re-push for THIS surface only.
@@ -795,16 +858,27 @@ class PaintLayer:
             self._caret_pushed = (index, surface)
         if self._remote:
             surface.set_remote_overlays(self._remote)
-        self.schedule()
+        if not adopted:
+            self.schedule()
 
     def _unmount(self, index: int) -> None:
         surface = self._mounted.pop(index, None)
         if surface is None:
             return
         self._raster_lru.pop(index, None)
+        prev_page = self._prev_pages.pop(index, None)
+        was_dirty = self._dirty.pop(index, _UNSET) is not _UNSET
+        if not was_dirty and prev_page is not None and not self._destroyed:
+            tag = self._detached_tag(prev_page)
+            take_fn = getattr(surface, "take_raster", None)
+            if tag is not None and callable(take_fn):
+                img = take_fn()
+                if img is not None:
+                    self._detached_rasters[index] = (tag, img)
+                    self._detached_rasters.move_to_end(index)
+                    while len(self._detached_rasters) > _DETACHED_RASTER_CAP:
+                        self._detached_rasters.popitem(last=False)
         surface.unmount()
-        self._dirty.pop(index, None)
-        self._prev_pages.pop(index, None)
         # The item's life ends here: drop it from the scene so an unmount on
         # scroll-away frees the Qt item instead of keeping every visited page
         # alive until close (destroy would pay 21.9s dropping 16k items).
@@ -1108,6 +1182,7 @@ class PaintLayer:
 
     def repaint_all_live(self) -> None:
         """Repaint every mounted page."""
+        self._detached_rasters.clear()
         for index in tuple(self._mounted):
             self._dirty[index] = None
         self.schedule()
@@ -1793,6 +1868,7 @@ class PaintLayer:
         self._prev_pages.clear()
         self._filled.clear()
         self._raster_lru.clear()
+        self._detached_rasters.clear()
 
 
 def create_paint_layer(host: PaintHost, opts: PaintLayerOptions | None = None) -> PaintLayer:

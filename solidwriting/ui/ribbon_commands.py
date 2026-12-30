@@ -91,6 +91,7 @@ from solidwriting.ui.native_theme import (
     colors_for,
     format_shortcut,
     palette_with,
+    pin_text_ink_deep,
 )
 from solidwriting.ui.organize_pages import (
     OrganizePagesEditor,
@@ -224,6 +225,7 @@ class _RibbonDropButton(QToolButton):
         super().__init__(parent)
         self._drop_caret = False
         self._caret_only = False
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def set_drop_caret(self, enabled: bool, *, caret_only: bool = False) -> None:
         if self._drop_caret == enabled and self._caret_only == caret_only:
@@ -247,14 +249,14 @@ class _RibbonDropButton(QToolButton):
 
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 - Qt widget API
         del event
+        from solidwriting.ui.native_theme import resolve_theme_name
+
+        win = self.window()
+        raw_theme = win.property("sw_theme") if win is not None else None
+        theme_key = resolve_theme_name(raw_theme if isinstance(raw_theme, str) else "light")
+        tok = tokens_for(theme_key)
         active = self.property("active") is True
         if active:
-            from solidwriting.ui.native_theme import resolve_theme_name
-
-            win = self.window()
-            raw_theme = win.property("sw_theme") if win is not None else None
-            theme_key = resolve_theme_name(raw_theme if isinstance(raw_theme, str) else "light")
-            tok = tokens_for(theme_key)
             sp = QStylePainter(self)
             sp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             opt = QStyleOptionToolButton()
@@ -269,7 +271,7 @@ class _RibbonDropButton(QToolButton):
             rect = self.rect().adjusted(1, 1, -1, -1)
             sp.setPen(QPen(border, 1.25))
             sp.setBrush(fill)
-            sp.drawRoundedRect(rect, 4.0, 4.0)
+            sp.drawRoundedRect(rect, 5.0, 5.0)
             bar_pen = QPen(
                 border,
                 2.0,
@@ -288,26 +290,35 @@ class _RibbonDropButton(QToolButton):
             opt.state &= ~QStyle.StateFlag.State_Raised
             sp.drawControl(QStyle.ControlElement.CE_ToolButtonLabel, opt)
             sp.end()
-        elif (
-            self._drop_caret
-            and self.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextUnderIcon
-            and self.text()
-        ):
+        else:
             opt = QStyleOptionToolButton()
             self.initStyleOption(opt)
             sp = QStylePainter(self)
+            sp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            is_sunken = bool(
+                opt.state & (QStyle.StateFlag.State_Sunken | QStyle.StateFlag.State_On)
+            )
+            is_hover = bool(opt.state & QStyle.StateFlag.State_MouseOver)
+            if self.isEnabled() and (is_sunken or is_hover):
+                rect = self.rect().adjusted(1, 1, -1, -1)
+                fill = QColor(tok.accent_subtle if is_sunken else tok.surface_hover)
+                border = QColor(tok.accent_fill if is_sunken else tok.border_subtle)
+                sp.setPen(QPen(border, 1.0))
+                sp.setBrush(fill)
+                sp.drawRoundedRect(rect, 5.0, 5.0)
             if (
-                opt.state & QStyle.StateFlag.State_MouseOver
-                or opt.state & QStyle.StateFlag.State_Sunken
-                or opt.state & QStyle.StateFlag.State_On
+                self._drop_caret
+                and self.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextUnderIcon
+                and self.text()
             ):
-                sp.drawPrimitive(QStyle.PrimitiveElement.PE_PanelButtonTool, opt)
-            opt.rect = self.rect().adjusted(0, -1, 0, -9)
+                opt.rect = self.rect().adjusted(0, -1, 0, -9)
+            opt.state &= ~(
+                QStyle.StateFlag.State_On
+                | QStyle.StateFlag.State_Sunken
+                | QStyle.StateFlag.State_Raised
+            )
             sp.drawControl(QStyle.ControlElement.CE_ToolButtonLabel, opt)
             sp.end()
-        else:
-            super().paintEvent(event_unused := QPaintEvent(self.rect()))
-            del event_unused
         if not self._drop_caret:
             return
         painter = QPainter(self)
@@ -1719,6 +1730,7 @@ class RibbonController(
         # Light keeps the exact inactive colours: #ffffff panel, #323130 row ink.
         pop.setAutoFillBackground(True)
         pop.setPalette(build_palette(self.app.theme_name))
+        pin_text_ink_deep(pop, theme=self.app.theme_name)
         self.active_pop = pop
         # the anchor wears ``active`` while the popover is up
         # .
@@ -3812,7 +3824,8 @@ class RibbonController(
             # still typing into (the line edit owns the focus in Qt).
             line = self._size_input.lineEdit()
             if line is None or not line.hasFocus():
-                self._size_input.setEditText(text_value(px_to_pt(fmt.font_size_px)))
+                pt_val = round(px_to_pt(fmt.font_size_px), 1)
+                self._size_input.setEditText(f"{pt_val:g}")
         self._cur_line_height = fmt.line_height  # - read by the menu
         for binding in self.toggle_buttons:  # - pressed state
             _class_with(binding.widget, "active", binding.active(fmt))
@@ -3825,7 +3838,9 @@ class RibbonController(
             gate.widget.setToolTip(title)
             gate.widget.setAccessibleName(title)
         self.sync_qat()
-        self.sync_layout_paragraph_controls()  
+        self.sync_layout_paragraph_controls()
+        if hasattr(self, "sync_object_size_controls"):
+            self.sync_object_size_controls()
         ctx_changed = False
         for contextual in self.contextual_tabs:  
             show = contextual.pred(fmt)

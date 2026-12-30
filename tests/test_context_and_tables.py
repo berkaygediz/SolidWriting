@@ -237,7 +237,6 @@ def test_phase1_overlay_bars_replace_all_staged_placeholders(build: Any) -> None
         "note",
         "toc",
         "list",
-        "insert-menu",
     ):
         bar = by_id[bar_id]
         assert isinstance(bar, OverlayActionToolbar), f"{bar_id} must be real OverlayActionToolbar"

@@ -119,6 +119,17 @@ class PageItem(QGraphicsItem):
         self._image = None
         self.update()
 
+    def take_raster(self) -> QImage | None:
+        """Detach and return the current backing raster without copying."""
+        img = self._image
+        self._image = None
+        return img
+
+    def adopt_raster(self, image: QImage) -> None:
+        """Reuse a clean detached raster immediately without re-painting."""
+        self._image = image
+        self.update()
+
     def is_mounted(self) -> bool:
         return self._mounted
 
@@ -699,8 +710,11 @@ class PaintView(QGraphicsView):
         provider = self.ime_enabled_provider
         enabled = bool(provider()) if provider is not None else True
         # QGraphicsView clears WA_InputMethodEnabled on focus-in when no child
-        # QGraphicsItem accepts input methods; keep the canvas editable.
+        # QGraphicsItem accepts input methods; keep both view and viewport editable.
         self.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, enabled)
+        vp = self.viewport()
+        if vp is not None:
+            vp.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, enabled)
 
     def inputMethodQuery(self, query: Qt.InputMethodQuery) -> object:  # noqa: N802 - Qt API
         if query == Qt.InputMethodQuery.ImEnabled:

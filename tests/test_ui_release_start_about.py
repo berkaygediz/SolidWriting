@@ -255,9 +255,8 @@ def test_release_home_smooth_scroll_desktop_wheel_trackpad_and_touch(
 
         vbar.setValue(0)
         _send_wheel(recent.viewport(), angle=QPoint(0, 0), pixel=QPoint(0, -40))
-        assert bs._recent_scroller._anim is not None
         bs._recent_scroller.finish_animation()
-        assert vbar.value() > 0
+        assert vbar.value() >= 40
 
         slider = bs._home_tpl_slider
         assert slider is not None
@@ -679,12 +678,14 @@ def test_release_about_in_app_desktop_and_mobile_navigation(qapp: Any) -> None:
         title = about.findChild(QLabel, "sw-backstage-about-title")
         assert title is not None and title.text() == "About"
         tabs = about.findChild(QTabWidget, "sw-backstage-about-tabs")
-        assert tabs is not None and tabs.count() == 3
+        assert tabs is not None and tabs.count() == 5
         tab_names = [tabs.tabText(index) for index in range(tabs.count())]
         assert tab_names == [
-            "Legal notices",
+            "Overview",
             "Licenses",
             "Contributors",
+            "User Guide",
+            "Shortcuts",
         ]
         name_lbl = about.findChild(QLabel, "sw-backstage-about-name")
         version_lbl = about.findChild(QLabel, "sw-backstage-about-version")
@@ -756,7 +757,7 @@ def test_release_about_in_app_desktop_and_mobile_navigation(qapp: Any) -> None:
         strip = about.findChild(QScrollArea, "sw-backstage-about-tab-strip")
         assert strip is not None and strip.isVisible()
         buttons = about.findChildren(QPushButton, "sw-backstage-about-tab-btn")
-        assert len(buttons) == 3
+        assert len(buttons) == 5
         assert all(button.height() >= 44 for button in buttons)
         back = about.findChild(QPushButton, "sw-backstage-about-back")
         assert back is not None and back.isVisible()
@@ -775,7 +776,7 @@ def test_release_about_in_app_desktop_and_mobile_navigation(qapp: Any) -> None:
             assert strip.horizontalScrollBar().value() > 0
         buttons[-1].click()
         _flush(qapp)
-        assert tabs.currentIndex() == 2
+        assert tabs.currentIndex() == 4
         back.click()
         _flush(qapp)
         assert mobile._active_page == "home"
@@ -1484,7 +1485,7 @@ def test_recover_rows_use_dd_mm_yyyy_and_recent_design_language(
         item = page.list.item(0)
         assert item is not None
         date_text = str(item.data(Qt.ItemDataRole.UserRole + 2) or "")
-        assert re.fullmatch(r"\d{2}-\d{2}-\d{4}", date_text) is not None
+        assert re.fullmatch(r"\d{2}-\d{2}-\d{4} \d{2}:\d{2}", date_text) is not None
         assert item.data(Qt.ItemDataRole.UserRole + 4) == "DRAFT"
         from PySide6.QtWidgets import QStyleOptionViewItem
 

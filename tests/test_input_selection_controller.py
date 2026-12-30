@@ -569,9 +569,9 @@ def test_a_double_click_in_a_margin_band_enters_story_mode_and_selects():
     h = Harness(section=section)
     h.press(x_at(3), 60.0, detail=2)
     assert h.called("set_story") == [("set_story", BandScope(band="header", page_index=0))]
-    # The caret/word logic then runs SCOPED to the band: UTF-16 offset 3 of
-    # "header text" → the word "header" (0..6).
-    assert h.selection == DocSelection(anchor=pos("h1", 0), focus=pos("h1", 6))
+    # Entering header/footer by double-clicking places a collapsed typing caret
+    # without selecting a word (subsequent double-clicks inside the band select words).
+    assert h.selection == DocSelection(anchor=pos("h1", 3), focus=pos("h1", 3))
 
 
 def test_a_double_click_in_an_empty_margin_seeds_the_band_then_enters_it():

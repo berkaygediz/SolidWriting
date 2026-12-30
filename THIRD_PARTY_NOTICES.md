@@ -203,7 +203,7 @@ family name does not use the Reserved Font Name `Source`. See `the project licen
 ### Additional SIL OFL 1.1 font license records
 
 The following font families are recorded here for license and provenance
-completeness. They are not bundled in the current 2.4.1
+completeness. They are not bundled in the current 2.5.0
 repository payload (`solidwriting/assets/fonts/` contains only the
 families listed in the table above). The full SIL Open Font License v1.1 text
 reproduced at the start of this section applies to each record.

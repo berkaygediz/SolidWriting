@@ -385,6 +385,23 @@ ICONS: Final[dict[str, str]] = {
         '<rect x="9.8" y="10.5" width="4.4" height="3.2" rx=".7"/>'
         '<path d="M8 5.2v2.6M4 10.5V7.8h8v2.7"/>'
     ),
+    'play': svg('<polygon points="5,3 13,8 5,13" fill="currentColor" stroke="none"/>'),
+    'pause': svg(
+        '<rect x="4" y="3" width="2.8" height="10" rx=".6" fill="currentColor" stroke="none"/>'
+        '<rect x="9.2" y="3" width="2.8" height="10" rx=".6" fill="currentColor" stroke="none"/>'
+    ),
+    'skipPrev': svg(
+        '<path d="M4 3.5v9"/>'
+        '<polygon points="12.5,3.5 6,8 12.5,12.5" fill="currentColor" stroke="none"/>'
+    ),
+    'skipNext': svg(
+        '<path d="M12 3.5v9"/>'
+        '<polygon points="3.5,3.5 10,8 3.5,12.5" fill="currentColor" stroke="none"/>'
+    ),
+    'readAloud': svg(
+        '<path d="M2.5 6.2h2.6L8.5 3.5v9L5.1 9.8H2.5z"/>'
+        '<path d="M11 5.6a3.2 3.2 0 0 1 0 4.8M12.9 3.8a5.6 5.6 0 0 1 0 8.4"/>'
+    ),
 }
 
 IconName = Literal[
@@ -517,4 +534,9 @@ IconName = Literal[
     "close",
     "chart",
     "diagram",
+    "play",
+    "pause",
+    "skipPrev",
+    "skipNext",
+    "readAloud",
 ]

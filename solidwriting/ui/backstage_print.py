@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from math import ceil, sqrt
+from math import ceil, hypot, sqrt
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
@@ -15,6 +15,7 @@ from typing import Any
 import shiboken6
 from PySide6.QtCore import (
     QAbstractListModel,
+    QEasingCurve,
     QEvent,
     QMarginsF,
     QModelIndex,
@@ -25,6 +26,7 @@ from PySide6.QtCore import (
     QSizeF,
     Qt,
     QTimer,
+    QVariantAnimation,
 )
 from PySide6.QtGui import (
     QColor,
@@ -41,6 +43,7 @@ from PySide6.QtGui import (
     QShortcut,
     QStandardItem,
     QStandardItemModel,
+    QTouchEvent,
     QWheelEvent,
 )
 from PySide6.QtPrintSupport import QPrinter, QPrinterInfo
@@ -456,6 +459,13 @@ class _SheetDelegate(QStyledItemDelegate):
             self.panel.preview_paper_points(),
         )
         image = self.cache.get(key)
+        if image is None and self.panel._zoom_preview_active:
+            # Stage 1 smooth zoom/pinch: scale an existing cached bitmap for this
+            # sheet row instead of blocking the UI thread with synchronous raster.
+            for cached_key, cached_img in reversed(self.cache.items()):
+                if cached_key[0] == row and cached_key[3:] == key[3:]:
+                    image = cached_img
+                    break
         if image is None:
             image = _sheet_image(
                 model.sheets[row],
@@ -469,15 +479,16 @@ class _SheetDelegate(QStyledItemDelegate):
                 paper_points=self.panel.preview_paper_points(),
             )
             self.cache[key] = image
-            if len(self.cache) > 12:
+            if len(self.cache) > 24:
                 self.cache.popitem(last=False)
-        else:
+        elif key in self.cache:
             self.cache.move_to_end(key)
         image_rect = self.image_rect(option.rect, size)
         if theme != "high_contrast":
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 52))
             painter.drawRoundedRect(QRectF(image_rect).translated(2.0, 3.0), 3.0, 3.0)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
         painter.drawImage(image_rect, image)
         border = QColor(t.border_subtle if theme == "high_contrast" else t.border_strong)
         painter.setPen(QPen(border, 1))
@@ -901,7 +912,21 @@ class PrintPreview(QWidget):
         self._delegate = _SheetDelegate(self, preview)
         preview.setModel(self._model)
         preview.setItemDelegate(self._delegate)
+        from solidwriting.ui.touch_input import PinchZoomTracker
+
+        self._render_zoom: float = float(self.zoom.value())
+        self._zoom_preview_active: bool = False
+        self._zoom_anim: QVariantAnimation | None = None
+        self._zoom_commit_timer = QTimer(self)
+        self._zoom_commit_timer.setSingleShot(True)
+        self._zoom_commit_timer.setInterval(90)
+        self._zoom_commit_timer.timeout.connect(self._commit_crisp_zoom)
+        self._pinch_tracker = PinchZoomTracker(
+            min_zoom=float(self.zoom.minimum()),
+            max_zoom=float(self.zoom.maximum()),
+        )
         self._scroller = install_touch_scroll(preview, horizontal=True, vertical=True)
+        preview.viewport().setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
         preview.viewport().installEventFilter(self)
         self._preview = preview
         root.addWidget(preview, 1)
@@ -1217,21 +1242,84 @@ class PrintPreview(QWidget):
         return int(self.n_up.currentData())
 
     def sheet_size(self) -> QSize:
-        width = max(90, round(5.4 * self.zoom.value()))
+        z = (
+            self._render_zoom
+            if getattr(self, "_zoom_preview_active", False)
+            else float(self.zoom.value())
+        )
+        width = max(90, round(5.4 * z))
         return QSize(width, max(1, round(width * self._size_ratio)))
 
     def _on_zoom_spin_changed(self, _value: int) -> None:
         if not self._setting_zoom:
             self._auto_fit = False
+        self._render_zoom = float(self.zoom.value())
         self._on_zoom_changed()
 
     def _on_zoom_changed(self) -> None:
+        self._zoom_preview_active = False
         self._delegate.cache.clear()
         self._preview.doItemsLayout()
         self._preview.viewport().update()
 
-    def _apply_zoom(self, value: float, *, auto: bool = False) -> None:
-        clamped = max(self.zoom.minimum(), min(self.zoom.maximum(), int(round(value))))
+    def _commit_crisp_zoom(self) -> None:
+        """Stage 2: commit crisp HiDPI preview sheets after smooth zoom or pinch settles."""
+        self._zoom_commit_timer.stop()
+        self._zoom_preview_active = False
+        self._render_zoom = float(self.zoom.value())
+        self._delegate.cache.clear()
+        self._preview.doItemsLayout()
+        self._preview.viewport().update()
+
+    def finish_zoom_animation(self) -> None:
+        """Complete any in-flight smooth zoom animation immediately."""
+        if self._zoom_anim is not None:
+            self._zoom_anim.stop()
+            self._zoom_anim = None
+        if self._zoom_preview_active or self._zoom_commit_timer.isActive():
+            self._commit_crisp_zoom()
+
+    def _apply_zoom(self, value: float, *, auto: bool = False, smooth: bool = False) -> None:
+        clamped_f = max(float(self.zoom.minimum()), min(float(self.zoom.maximum()), float(value)))
+        clamped = int(round(clamped_f))
+        if (
+            smooth
+            and self.isVisible()
+            and QApplication.platformName() != "offscreen"
+            and abs(clamped_f - self._render_zoom) >= 0.5
+        ):
+            self._auto_fit = auto
+            if self._zoom_anim is not None:
+                self._zoom_anim.stop()
+            start_z = self._render_zoom
+            self._zoom_preview_active = True
+            self._setting_zoom = True
+            try:
+                self.zoom.setValue(clamped)
+            finally:
+                self._setting_zoom = False
+            anim = QVariantAnimation(self)
+            anim.setStartValue(start_z)
+            anim.setEndValue(clamped_f)
+            anim.setDuration(140)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+            def _step(val: object) -> None:
+                self._render_zoom = float(val)  # type: ignore[arg-type]
+                self._preview.doItemsLayout()
+                self._preview.viewport().update()
+
+            anim.valueChanged.connect(_step)
+            anim.finished.connect(self._zoom_commit_timer.start)
+            self._zoom_anim = anim
+            anim.start()
+            return
+        if self._zoom_anim is not None:
+            self._zoom_anim.stop()
+            self._zoom_anim = None
+        self._zoom_commit_timer.stop()
+        self._zoom_preview_active = False
+        self._render_zoom = float(clamped)
         self._setting_zoom = True
         try:
             self._auto_fit = auto
@@ -1241,23 +1329,42 @@ class PrintPreview(QWidget):
         if self.zoom.value() == clamped:
             self._on_zoom_changed()
 
+    def _apply_pinch_zoom(self, value: float) -> None:
+        """Apply continuous two-finger pinch scaling without synchronous re-raster."""
+        clamped_f = max(float(self.zoom.minimum()), min(float(self.zoom.maximum()), float(value)))
+        clamped = int(round(clamped_f))
+        if self._zoom_anim is not None:
+            self._zoom_anim.stop()
+            self._zoom_anim = None
+        self._auto_fit = False
+        self._zoom_preview_active = True
+        self._render_zoom = clamped_f
+        self._setting_zoom = True
+        try:
+            self.zoom.setValue(clamped)
+        finally:
+            self._setting_zoom = False
+        self._preview.doItemsLayout()
+        self._preview.viewport().update()
+        self._zoom_commit_timer.start()
+
     def zoom_in(self) -> None:
         """Zoom the preview in by one step."""
-        self._apply_zoom(self.zoom.value() + 10)
+        self._apply_zoom(self.zoom.value() + 10, smooth=True)
 
     def zoom_out(self) -> None:
         """Zoom the preview out by one step."""
-        self._apply_zoom(self.zoom.value() - 10)
+        self._apply_zoom(self.zoom.value() - 10, smooth=True)
 
     def reset_zoom(self) -> None:
         """Return the preview to 100%."""
-        self._apply_zoom(100)
+        self._apply_zoom(100, smooth=True)
 
     def zoom_by_factor(self, factor: float) -> None:
         """Apply a pinch-style multiplicative zoom change."""
         if factor <= 0:
             return
-        self._apply_zoom(self.zoom.value() * factor)
+        self._apply_zoom(self._render_zoom * factor, smooth=True)
 
     def fit_to_width(self) -> None:
         """Fit the current page width inside the preview viewport."""
@@ -1280,21 +1387,58 @@ class PrintPreview(QWidget):
 
     def eventFilter(self, watched: object, event: QEvent) -> bool:  # noqa: N802 - Qt API
         if watched is self._preview.viewport():
-            if event.type() == QEvent.Type.Wheel and isinstance(event, QWheelEvent):
+            etype = event.type()
+            if etype in (
+                QEvent.Type.TouchBegin,
+                QEvent.Type.TouchUpdate,
+                QEvent.Type.TouchEnd,
+                QEvent.Type.TouchCancel,
+            ) and isinstance(event, QTouchEvent):
+                pts = list(event.points())
+                if len(pts) >= 2 and etype in (QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate):
+                    if self._scroller is not None:
+                        self._scroller._cancel_gesture()
+
+                    def _pt_xy(pt: Any) -> tuple[float, float]:
+                        pos = pt.position()
+                        if pos.x() != 0.0 or pos.y() != 0.0:
+                            return float(pos.x()), float(pos.y())
+                        scene = pt.scenePosition()
+                        if scene.x() != 0.0 or scene.y() != 0.0:
+                            return float(scene.x()), float(scene.y())
+                        gpos = pt.globalPosition()
+                        return float(gpos.x()), float(gpos.y())
+
+                    x0, y0 = _pt_xy(pts[0])
+                    x1, y1 = _pt_xy(pts[1])
+                    dist = hypot(x1 - x0, y1 - y0)
+                    if not self._pinch_tracker.active:
+                        self._pinch_tracker.begin(self._render_zoom, dist)
+                    else:
+                        new_zoom = self._pinch_tracker.update(dist)
+                        self._apply_pinch_zoom(new_zoom)
+                    event.accept()
+                    return True
+                if self._pinch_tracker.active and (
+                    etype in (QEvent.Type.TouchEnd, QEvent.Type.TouchCancel) or len(pts) < 2
+                ):
+                    self._pinch_tracker.end()
+                    self._zoom_commit_timer.start()
+                    event.accept()
+                    return True
+            if etype == QEvent.Type.Wheel and isinstance(event, QWheelEvent):
                 if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
                     delta = event.angleDelta().y()
                     if delta:
-                        if delta > 0:
-                            self.zoom_in()
-                        else:
-                            self.zoom_out()
+                        factor = 1.1 ** (delta / 120.0)
+                        self._apply_zoom(self._render_zoom * factor, smooth=True)
                         event.accept()
                         return True
-            elif event.type() == QEvent.Type.NativeGesture and isinstance(
+            elif etype == QEvent.Type.NativeGesture and isinstance(
                 event, QNativeGestureEvent
             ):
                 if event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture:
-                    self.zoom_by_factor(1.0 + event.value())
+                    self._apply_pinch_zoom(self._render_zoom * (1.0 + event.value()))
                     event.accept()
                     return True
         return False

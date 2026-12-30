@@ -331,6 +331,13 @@ _VERT_MEMO_MAX = 4_096
 _VERT_MEMO: dict[tuple[str, str], tuple[float, float]] = {}
 
 
+def _evict_quarter(cache: dict[Any, Any]) -> None:
+    """Drop the oldest 25% of entries instead of thrashing the whole cache."""
+    drop = max(1, len(cache) // 4)
+    for key in tuple(cache)[:drop]:
+        cache.pop(key, None)
+
+
 def _canvas_fm(
     font: str, word_spacing: str, qfont: QFont
 ) -> tuple[QFontMetricsF, tuple[float, float]]:
@@ -346,13 +353,13 @@ def _canvas_fm(
     if fm is None:
         fm = QFontMetricsF(qfont)
         if len(_FM_CACHE) >= _FM_CACHE_MAX:
-            _FM_CACHE.clear()
+            _evict_quarter(_FM_CACHE)
         _FM_CACHE[key] = fm
     vert = _VERT_MEMO.get(key)
     if vert is None:
         vert = (fm.ascent(), fm.descent())
         if len(_VERT_MEMO) >= _VERT_MEMO_MAX:
-            _VERT_MEMO.clear()
+            _evict_quarter(_VERT_MEMO)
         _VERT_MEMO[key] = vert
     return fm, vert
 
@@ -370,7 +377,7 @@ def _text_advance(font: str, word_spacing: str, qfont: QFont, text: str) -> floa
         fm, _vert = _canvas_fm(font, word_spacing, qfont)
         advance = fm.horizontalAdvance(text)
         if len(_ADV_MEMO) >= _ADV_MEMO_MAX:
-            _ADV_MEMO.clear()
+            _evict_quarter(_ADV_MEMO)
         _ADV_MEMO[key] = advance
     return advance
 
@@ -410,7 +417,7 @@ class QtMeasureContext:
             qfont, factor = qfont_for_canvas_font(self._font)
             hit = (factor, QFontMetricsF(qfont))
             if len(self._fms) >= _MEASURE_FONT_CACHE_MAX:
-                self._fms.clear()
+                _evict_quarter(self._fms)
             self._fms[self._font] = hit
         return hit
 
@@ -428,7 +435,7 @@ class QtMeasureContext:
                 font_bounding_box_descent=fm.descent() * factor,
             )
             if len(self._widths) >= _MEASURE_WIDTH_CACHE_MAX:
-                self._widths.clear()
+                _evict_quarter(self._widths)
             self._widths[key] = hit
         return hit
 
@@ -710,7 +717,7 @@ class QPainterPaintSurface:
         if cached is None:
             qfont, factor = qfont_for_canvas_font(raw)  # word spacing: per-draw
             if len(self._font_cache) >= _FONT_CACHE_MAX:
-                self._font_cache.clear()
+                _evict_quarter(self._font_cache)
             self._font_cache[raw] = (qfont, factor)
         else:
             qfont, factor = cached
@@ -1125,21 +1132,58 @@ class QPainterPaintSurface:
         painter.save()
         painter.setFont(qfont)
         painter.setPen(qcolor(self._state.fill_style))
-        if abs(factor - 1.0) < 1e-6:
-            for text, cx in items:
-                if not text:
-                    continue
-                ox = round((x + cx) * _u) / _u
-                painter.drawText(QPointF(ox, oy), text)
-        else:
-            inv = 1.0 / factor if factor else 1.0
+        fm, _vert = _canvas_fm(self._state.font, self._state.word_spacing, qfont)
+        inv = 1.0 / factor if factor else 1.0
+        scaled = abs(factor - 1.0) >= 1e-6
+        if scaled:
             painter.scale(factor, factor)
             sy = oy * inv
-            for text, cx in items:
-                if not text:
-                    continue
-                ox = round((x + cx) * _u) / _u
-                painter.drawText(QPointF(ox * inv, sy), text)
+        else:
+            sy = oy
+
+        # Batch consecutive clusters whose Qt advance matches the layout
+        # prefix advance within sub-pixel tolerance (0.4px). Whenever a cluster
+        # diverges (kerning/justification/script boundary), flush the chunk and
+        # snap the next chunk to the exact layout ox so caret alignment and
+        # zero-shimmer guarantees hold while cutting drawText calls 5x-10x.
+        run_start_cx: float | None = None
+        run_expected_dx: float = 0.0
+        run_parts: list[str] = []
+
+        def _flush_run() -> None:
+            nonlocal run_start_cx, run_expected_dx
+            if run_start_cx is None or not run_parts:
+                run_parts.clear()
+                run_start_cx = None
+                run_expected_dx = 0.0
+                return
+            chunk = "".join(run_parts)
+            ox = round((x + run_start_cx) * _u) / _u
+            if scaled:
+                painter.drawText(QPointF(ox * inv, sy), chunk)
+            else:
+                painter.drawText(QPointF(ox, sy), chunk)
+            run_parts.clear()
+            run_start_cx = None
+            run_expected_dx = 0.0
+
+        for text, cx in items:
+            if not text:
+                continue
+            if run_start_cx is None:
+                run_start_cx = cx
+                run_parts.append(text)
+                run_expected_dx = fm.horizontalAdvance(text) * factor
+                continue
+            if abs((cx - run_start_cx) - run_expected_dx) <= 0.4:
+                run_parts.append(text)
+                run_expected_dx += fm.horizontalAdvance(text) * factor
+            else:
+                _flush_run()
+                run_start_cx = cx
+                run_parts.append(text)
+                run_expected_dx = fm.horizontalAdvance(text) * factor
+        _flush_run()
         painter.restore()
 
     def measure_text(self, text: str) -> QtTextMetrics:

@@ -83,6 +83,7 @@ from solidwriting.ui.native_theme import (
     build_palette,
     palette_with,
     pin_text_ink_deep,
+    scrollbar_stylesheet,
 )
 from solidwriting.ui.platform_profile import (
     PlatformProfile,
@@ -253,7 +254,7 @@ def _recent_location(raw: str) -> str:
 
 
 def _recent_timestamp(raw: str) -> str:
-    """Return a numeric DD-MM-YYYY modification date for a recent row."""
+    """Return a numeric DD-MM-YYYY modification timestamp for a recent row."""
     if raw.startswith("content://"):
         return ""
     try:
@@ -2681,6 +2682,7 @@ class BackstageOptions:
     on_save: Callable[[], object] | None = None
     on_save_as: Callable[[], object] | None = None
     on_close_document: Callable[[], object] | None = None
+    on_export_diagnostics: Callable[[], object] | None = None
     theme: ThemeName = "light"
     platform_profile: PlatformProfile | None = None
 
@@ -3240,12 +3242,24 @@ class BackstageView(QWidget):
             f"{tpl.path.name if tpl.path is not None else ''}".casefold()
         )
 
+    def _on_about_tab_changed(self, _index: int) -> None:
+        self._scroll.verticalScrollBar().setValue(0)
+        self._update_stack_size()
+
+    def select_about_tab(self, tab_key: str) -> None:
+        """Open the About page and focus a specific tab (overview/shortcuts/guide/licenses)."""
+        self.select_page("about")
+        if self._about_page is not None and hasattr(self._about_page, "select_tab"):
+            self._about_page.select_tab(tab_key)
+
     def _build_about_page(self) -> QWidget:
         from solidwriting.ui.backstage_about import AboutPage
 
         page = AboutPage(
             self._theme,
             on_back=lambda: self.select_page("home"),
+            on_export_diagnostics=self._opts.on_export_diagnostics,
+            on_tab_changed=self._on_about_tab_changed,
             compact=self._compact_rail,
         )
         self._about_page = page
@@ -5144,8 +5158,9 @@ class BackstageView(QWidget):
                 lay.setContentsMargins(pad_x, 18, pad_x, 18)
                 lay.setSpacing(SPACE_MD)
         self._sync_new_filter_layout(want_compact)
+        sb_desktop = scrollbar_stylesheet(self._theme)
         self._rail_scroll.horizontalScrollBar().setStyleSheet(
-            _compact_rail_scrollbar_qss(self._theme) if want_compact else ""
+            _compact_rail_scrollbar_qss(self._theme) if want_compact else sb_desktop
         )
         self._rail_scroll.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAsNeeded
@@ -5158,14 +5173,14 @@ class BackstageView(QWidget):
                 Qt.ScrollBarPolicy.ScrollBarAsNeeded
             )
             self._recent_list.verticalScrollBar().setStyleSheet(
-                _compact_rail_scrollbar_qss(self._theme) if want_compact else ""
+                _compact_rail_scrollbar_qss(self._theme) if want_compact else sb_desktop
             )
         if self._open_list is not None:
             self._open_list.setVerticalScrollBarPolicy(
                 Qt.ScrollBarPolicy.ScrollBarAsNeeded
             )
             self._open_list.verticalScrollBar().setStyleSheet(
-                _compact_rail_scrollbar_qss(self._theme) if want_compact else ""
+                _compact_rail_scrollbar_qss(self._theme) if want_compact else sb_desktop
             )
         for slider in self._template_sliders:
             slider.set_compact(want_compact)
@@ -5173,7 +5188,7 @@ class BackstageView(QWidget):
             Qt.ScrollBarPolicy.ScrollBarAsNeeded
         )
         self._scroll.verticalScrollBar().setStyleSheet(
-            _compact_rail_scrollbar_qss(self._theme) if want_compact else ""
+            _compact_rail_scrollbar_qss(self._theme) if want_compact else sb_desktop
         )
         if self._open_sel_btn is not None:
             if self._open_sel_btn.text() != tl("Open"):

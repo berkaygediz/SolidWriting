@@ -4,6 +4,45 @@ All notable changes to SolidWriting are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use
 [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-30
+
+### Added
+
+- Display-native 60–1000 Hz smooth motion (`DisplayClockAnimation`,
+  `display_refresh_hz`, `display_frame_interval_ms`) and true clip-reveal
+  side-pane slide animations for Navigation, Inspector, Comments, Markdown
+  Source, and Accessibility Checker without canvas jitter or width shrinkage.
+- Upgraded Read Aloud with Windows UTF-8 SAPI input encoding, Android PyJNIus
+  `TextToSpeech` backend, sentence-level queue with selection/scroll follow,
+  auto-advance timer, vector playback icons, and responsive mobile bar.
+- Added Content Control (SDT) `Design Mode`, `temporary` and `multi_line`
+  properties, interactive Display/Value editor, Picture `Change`/`Alt Text`,
+  inline numeric `W`/`H`/`Rot` spinboxes, Table Layout `Select`/`View
+  Gridlines`/`Split Table` and visual 3×3 alignment grid, and mobile touch
+  handle/object drag priority before kinetic scrolling.
+- Reorganized Backstage `About` (`Overview`, `Licenses`, `Contributors`,
+  `User Guide`, `Shortcuts`), added System Information card, responsive
+  2-column `<kbd>` shortcuts grid, Recovery Drafts timestamps, and two-finger
+  Print Preview touch pinch zoom.
+
+### Fixed
+
+- Fixed `ESC` tofu insertion, Focus/Print/2-Page compounding 110% zoom,
+  header/footer double-click selection jumps, rapid zoom skew, empty-line
+  insert popup, Read Mode exit on document close/replace, and desktop dialog
+  centering on offset/multi-monitor windows.
+- Fixed Light theme button/menu visibility via per-`QMenu` theme filtering
+  (keeping `QApplication.styleSheet()` empty for pure-palette dialogs), removed
+  ribbon tab switch gray-out fade, rounded font size display to 1 decimal with
+  click-anywhere dropdown opening, and unified rounded ribbon button chrome.
+- Unlocked multi-section `measure_reuse`, `SplitParagraphOp` dirty hints,
+  list-typing `fast_dirty`, batched `fill_clusters` drawing, bounded detached
+  page raster LRU, non-blocking Android `content://` saves, mobile soft-keyboard
+  activation, and Linux desktop profile lock (never booting mobile layout).
+- Fixed Chart/Diagram selection frame remnants, Chart Data wheel isolation,
+  Diagram `Ctrl+Z` overlay sync, `SolidSheets` launch typo, symbol picker
+  mobile columns, CodeQL alert #4, and Pillow `ImageMath` CWE-190 security gate.
+
 ## [2.4.1] - 2026-12-29
 
 ### Added

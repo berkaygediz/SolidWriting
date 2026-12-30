@@ -315,6 +315,7 @@ class SettingsWindow(QDialog):
         rail_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         rail_scroll.setWidget(self._rail)
         rail_scroll.setFixedWidth(216)
+        install_touch_scroll(rail_scroll, horizontal=False, vertical=True)
         self._rail_scroll = rail_scroll
         main.addWidget(rail_scroll)
         right_col = QVBoxLayout()
@@ -361,6 +362,7 @@ class SettingsWindow(QDialog):
             on_sc = self._on_shortcuts
             sc_btn = QPushButton(tl("Shortcuts"))
             sc_btn.setObjectName("sw-set-shortcuts")
+            sc_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             sc_btn.setMinimumHeight(34)
             sc_btn.clicked.connect(lambda _c=False: on_sc())
             foot_layout.addWidget(sc_btn)
@@ -368,6 +370,7 @@ class SettingsWindow(QDialog):
         foot_layout.addStretch(1)
         done = QPushButton(tl("Done"))
         done.setObjectName("sw-set-done")
+        done.setCursor(Qt.CursorShape.PointingHandCursor)
         done.setMinimumWidth(104)
         done.setMinimumHeight(36)
         done.clicked.connect(self.close_window)
@@ -497,6 +500,7 @@ class SettingsWindow(QDialog):
             scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
             scroll.setMinimumWidth(0)
+            install_touch_scroll(scroll, horizontal=False, vertical=True)
             page = QWidget(scroll)
             page.setObjectName("sw-set-page")
             page.setMinimumWidth(0)

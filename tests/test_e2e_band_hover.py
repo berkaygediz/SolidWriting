@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from PySide6.QtWidgets import QLabel, QPushButton
+from PySide6.QtWidgets import QLabel
 
 from solidwriting.input import PagePoint
 from solidwriting.layout.geometry import BandScope
@@ -82,65 +82,59 @@ def _texts(view: Any) -> list[str]:
 
 
 def test_header_and_footer_regions_show_full_width_line_without_text_labels(shell: Any) -> None:
-    """Both margin bands arm the full-width hover highlight without Header/Footer text labels."""
+    """Hovering header and footer margins keeps the Edit chip hidden."""
     editor = shell
     view = editor._band_hover_view
     page = editor.tree.pages[0]
     assert view.isHidden(), "affordance must start parked"
 
-    _aim(editor, 10.0, 1.0)  # left margin edge counts too (full paper width)
+    _aim(editor, 10.0, 1.0)
     editor._update_band_hover(0.0, 0.0)
-    assert not view.isHidden()
+    assert view.isHidden()
     assert _texts(view) == []
-    assert editor.view.layer._hovered_band == ("header", 0)
+    assert editor.view.layer._hovered_band is None
 
-    _aim(editor, page.width_px - 10.0, page.height_px - 1.0)  # footer band right edge
+    _aim(editor, page.width_px - 10.0, page.height_px - 1.0)
     editor._update_band_hover(0.0, 0.0)
-    assert not view.isHidden()
+    assert view.isHidden()
     assert _texts(view) == []
-    assert editor.view.layer._hovered_band == ("footer", 0)
+    assert editor.view.layer._hovered_band is None
 
 
 def test_body_and_off_page_hovers_park_the_affordance(shell: Any) -> None:
-    """A body point (no band) and an off-page point both hide the overlay."""
+    """Header, body, and off-page hovers all keep the hover chip hidden."""
     editor = shell
     view = editor._band_hover_view
     page = editor.tree.pages[0]
 
-    _aim(editor, page.margin_px.left + 1, 1.0)  # arm first
-    editor._update_band_hover(0.0, 0.0)
-    assert not view.isHidden()
-
-    _aim(editor, page.width_px / 2, page.height_px / 2)  # body center
+    _aim(editor, page.margin_px.left + 1, 1.0)
     editor._update_band_hover(0.0, 0.0)
     assert view.isHidden()
 
-    _aim(editor, page.margin_px.left + 1, 1.0)  # re-arm
+    _aim(editor, page.width_px / 2, page.height_px / 2)
     editor._update_band_hover(0.0, 0.0)
-    assert not view.isHidden()
+    assert view.isHidden()
 
-    _aim(editor, page.margin_px.left + 1, 1.0, inside=False)  # off the page
+    _aim(editor, page.margin_px.left + 1, 1.0, inside=False)
     editor._update_band_hover(0.0, 0.0)
     assert view.isHidden()
 
 
 def test_story_mode_owns_the_boundary_and_button_is_simplified(shell: Any) -> None:
-    """Story mode yields no hover overlay; the Edit button reads "Edit" cleanly."""
+    """Entering and leaving header story mode never shows the hover Edit chip."""
     editor = shell
     view = editor._band_hover_view
     page = editor.tree.pages[0]
     _aim(editor, page.margin_px.left + 1, 1.0)
     editor._update_band_hover(0.0, 0.0)
-    assert not view.isHidden()
-    buttons = [b.text() for b in view.findChildren(QPushButton)]
-    assert "Edit" in buttons, buttons
+    assert view.isHidden()
 
     editor.set_band_story(BandScope(band="header", page_index=0))
-    assert view.isHidden(), "entering story mode must park the affordance"
+    assert view.isHidden()
     assert editor.view.layer._hovered_band is None
     editor._update_band_hover(0.0, 0.0)
-    assert view.isHidden(), "hover must stay off while story mode is active"
+    assert view.isHidden()
 
     editor.set_band_story(None)
     editor._update_band_hover(0.0, 0.0)
-    assert not view.isHidden(), "affordance re-arms after leaving story mode"
+    assert view.isHidden()

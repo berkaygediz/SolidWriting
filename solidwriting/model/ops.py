@@ -1491,6 +1491,9 @@ def apply_op(doc: Document, op: Op) -> ApplyResult:
                 inverse=MergeParagraphsOp(first_block_id=para.id),
                 map_position=map_split,
                 dirty_block_ids=(para.id, op.new_block_id),
+                dirty_block_indices=(
+                    (sloc.bi, sloc.bi + 1) if isinstance(sloc, TopLocation) else ()
+                ),
                 new_paragraphs=(head, tail),
             )
 

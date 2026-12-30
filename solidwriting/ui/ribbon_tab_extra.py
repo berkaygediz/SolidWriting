@@ -231,7 +231,7 @@ class HelpTabMixin:
             ICONS["toc"],
             "User\nGuide",
             "Read the SolidWriting user guide",
-            lambda: app.open_about_guide_dialog(initial_tab="guide"),
+            lambda: app.open_about_tab("guide"),
         )
         self.big_btn(
             ICONS["wordCount"],

@@ -11,29 +11,36 @@ from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 import shiboken6
-from PySide6.QtCore import QEvent, QObject, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QFont, QGuiApplication, QPalette
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QCheckBox,
+    QComboBox,
     QDialog,
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
 from solidwriting.model.document import Block
-from solidwriting.model.sdt import SdtListItem, SdtProps, SdtType
+from solidwriting.model.sdt import SdtListItem, SdtProps, SdtSymbol, SdtType
 from solidwriting.ui.dialog_shell import DialogShell, DialogShellOptions, create_dialog_shell
+from solidwriting.ui.mobile_sheet import dialog_viewport_bounds, is_mobile_viewport
 from solidwriting.ui.native_theme import (
     THEME_NAMES,
     ThemeName,
     colors_for,
     palette_with,
+    scrollbar_stylesheet,
     theme_pick,
 )
 from solidwriting.ui.paragraph_dialog import _BorderFrame
@@ -418,12 +425,13 @@ def _pills_widget(pills: tuple[str, ...], *, theme: ThemeName) -> QWidget:
     return wrap
 
 
-def _mk_btn(label: str, *, primary: bool, theme: ThemeName) -> QPushButton:
+def _mk_btn(label: str, *, primary: bool, theme: ThemeName, mobile: bool = False) -> QPushButton:
     b = QPushButton(label)
     b.setObjectName("sw-sdt-btn")
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
     if primary:
         b.setProperty("primary", True)
-    b.setFixedHeight(_BTN_HEIGHT_PX)  # the button height
+    b.setFixedHeight(44 if mobile else _BTN_HEIGHT_PX)
     rest = _button_palette(theme, primary=primary)
     b.setPalette(rest)
     _HoverSwap(b, rest, _button_hover_palette(theme, primary=primary))
@@ -464,9 +472,9 @@ def show_sdt_inspector(
             title=title,
             head_extras=(badge,),
             on_close=opts.on_close,
-            width=960,  # panel width
-            head_gap=10,  # the head gap
-            foot_gap=8,  # the foot gap
+            width=960,
+            head_gap=10,
+            foot_gap=8,
             theme=theme,
             mobile_fullscreen=True,
         )
@@ -478,10 +486,16 @@ def show_sdt_inspector(
     panel_font.setPixelSize(_PANEL_FONT_PX)  # the panel font
     shell.dialog.setFont(panel_font)
 
+    vbounds = dialog_viewport_bounds(shell.dialog)
+    mobile = is_mobile_viewport(vbounds[2], vbounds[3], shell.dialog)
+    if mobile and isinstance(shell.body_layout, QBoxLayout):
+        shell.body_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+
     # --- body: properties (left) + content (right) -----------------------------
     left = QWidget()
     left.setObjectName("sw-sdt-left")
-    left.setFixedWidth(_LEFT_WIDTH_PX)  # the column width
+    if not mobile:
+        left.setFixedWidth(_LEFT_WIDTH_PX)
     left.setPalette(palette_with(theme, {QPalette.ColorRole.Window: theme_pick(_LEFT_FILL, theme)}))
     left.setAutoFillBackground(True)  # the column ground
     left_lay = QVBoxLayout(left)
@@ -608,12 +622,18 @@ def show_sdt_inspector(
         edit_grid.setVerticalSpacing(6)
         edit_grid.setColumnStretch(1, 1)
 
+        t_tok = tokens_for(theme)
+        sb_qss = scrollbar_stylesheet(theme)
+        ctrl_h = 40 if mobile else 30
+
         alias_in = QLineEdit(props.alias or "")
         alias_in.setObjectName("sw-sdt-edit-alias")
         alias_in.setPlaceholderText("Title (alias)")
+        alias_in.setMinimumHeight(ctrl_h)
         tag_in = QLineEdit(props.tag or "")
         tag_in.setObjectName("sw-sdt-edit-tag")
         tag_in.setPlaceholderText("Tag")
+        tag_in.setMinimumHeight(ctrl_h)
         edit_grid.addWidget(_dt_label("Title", theme=theme), 0, 0)
         edit_grid.addWidget(alias_in, 0, 1)
         edit_grid.addWidget(_dt_label("Tag", theme=theme), 1, 0)
@@ -624,31 +644,160 @@ def show_sdt_inspector(
         if props.type == "date":
             date_fmt_in = QLineEdit(props.date_format or "M/d/yyyy")
             date_fmt_in.setObjectName("sw-sdt-edit-date-format")
+            date_fmt_in.setMinimumHeight(ctrl_h)
             edit_grid.addWidget(_dt_label("Format", theme=theme), row_idx, 0)
             edit_grid.addWidget(date_fmt_in, row_idx, 1)
             row_idx += 1
+            presets_row = QHBoxLayout()
+            presets_row.setContentsMargins(0, 0, 0, 0)
+            presets_row.setSpacing(4)
+            for fmt_preset in ("yyyy-MM-dd", "dd-MM-yyyy", "M/d/yyyy", "MMMM d, yyyy"):
+                pbtn = QPushButton(fmt_preset)
+                pbtn.setObjectName("sw-sdt-date-preset")
+                pbtn.setCursor(Qt.CursorShape.PointingHandCursor)
+                pbtn.setMinimumHeight(32 if mobile else 24)
+                pbtn.setStyleSheet(
+                    f"QPushButton {{ background: {t_tok.surface_subtle}; "
+                    f"color: {t_tok.ink_primary}; border: 1px solid {t_tok.border_subtle}; "
+                    "border-radius: 4px; padding: 2px 6px; font-size: 11px; }"
+                    f"QPushButton:hover {{ background: {t_tok.surface_hover}; }}"
+                )
+                pbtn.clicked.connect(
+                    lambda _c=False, f=fmt_preset, inp=date_fmt_in: inp.setText(f)
+                )
+                presets_row.addWidget(pbtn)
+            presets_row.addStretch(1)
+            edit_grid.addLayout(presets_row, row_idx, 0, 1, 2)
+            row_idx += 1
 
         list_items_in: QLineEdit | None = None
+        list_table: QTableWidget | None = None
         if props.type in ("dropDown", "comboBox"):
             list_items_in = QLineEdit(
                 ", ".join(li.display for li in (props.list_items or ()))
             )
             list_items_in.setObjectName("sw-sdt-edit-list-items")
             list_items_in.setPlaceholderText("Item 1, Item 2, ...")
+            list_items_in.setMinimumHeight(ctrl_h)
             edit_grid.addWidget(_dt_label("Items", theme=theme), row_idx, 0)
             edit_grid.addWidget(list_items_in, row_idx, 1)
             row_idx += 1
 
+            list_table = QTableWidget(0, 2)
+            list_table.setObjectName("sw-sdt-edit-list-table")
+            list_table.setHorizontalHeaderLabels(["Display", "Value"])
+            list_table.verticalHeader().setVisible(False)
+            list_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            list_table.setMinimumHeight(100)
+            list_table.setMaximumHeight(160)
+            list_table.verticalScrollBar().setStyleSheet(sb_qss)
+            for li in (props.list_items or ()):
+                r = list_table.rowCount()
+                list_table.insertRow(r)
+                list_table.setItem(r, 0, QTableWidgetItem(li.display))
+                list_table.setItem(r, 1, QTableWidgetItem(li.value))
+            edit_grid.addWidget(list_table, row_idx, 0, 1, 2)
+            row_idx += 1
+
+            list_btns = QHBoxLayout()
+            list_btns.setContentsMargins(0, 0, 0, 0)
+            list_btns.setSpacing(6)
+            add_item_btn = _mk_btn("Add Item", primary=False, theme=theme, mobile=mobile)
+            add_item_btn.setObjectName("sw-sdt-add-list-item")
+            rem_item_btn = _mk_btn("Remove Item", primary=False, theme=theme, mobile=mobile)
+            rem_item_btn.setObjectName("sw-sdt-remove-list-item")
+
+            def _sync_text_from_table() -> None:
+                if list_table is None or list_items_in is None:
+                    return
+                vals: list[str] = []
+                for r in range(list_table.rowCount()):
+                    d_it = list_table.item(r, 0)
+                    txt = d_it.text().strip() if d_it is not None else ""
+                    if txt:
+                        vals.append(txt)
+                list_items_in.blockSignals(True)
+                list_items_in.setText(", ".join(vals))
+                list_items_in.blockSignals(False)
+
+            def _add_list_row() -> None:
+                if list_table is None:
+                    return
+                r = list_table.rowCount()
+                list_table.insertRow(r)
+                label = f"Option {r + 1}"
+                list_table.setItem(r, 0, QTableWidgetItem(label))
+                list_table.setItem(r, 1, QTableWidgetItem(label))
+                _sync_text_from_table()
+
+            def _rem_list_row() -> None:
+                if list_table is None:
+                    return
+                r = list_table.currentRow()
+                if r < 0:
+                    r = list_table.rowCount() - 1
+                if r >= 0:
+                    list_table.removeRow(r)
+                    _sync_text_from_table()
+
+            add_item_btn.clicked.connect(lambda _c=False: _add_list_row())
+            rem_item_btn.clicked.connect(lambda _c=False: _rem_list_row())
+            list_table.itemChanged.connect(lambda _it: _sync_text_from_table())
+            list_btns.addWidget(add_item_btn)
+            list_btns.addWidget(rem_item_btn)
+            list_btns.addStretch(1)
+            edit_grid.addLayout(list_btns, row_idx, 0, 1, 2)
+            row_idx += 1
+
+        cb_sym_combo: QComboBox | None = None
+        if props.type == "checkbox":
+            cb_sym_combo = QComboBox()
+            cb_sym_combo.setObjectName("sw-sdt-edit-checkbox-symbols")
+            cb_sym_combo.setMinimumHeight(ctrl_h)
+            cb_sym_combo.setCursor(Qt.CursorShape.PointingHandCursor)
+            sym_choices = (
+                ("☑ / ☐ (Ballot check)", ("2611", "2610")),
+                ("☒ / ☐ (Ballot X)", ("2612", "2610")),
+                ("✓ / ○ (Check / Circle)", ("2713", "25CB")),
+            )
+            for label, pair in sym_choices:
+                cb_sym_combo.addItem(label, pair)
+            cur_chk = props.checked_symbol.val.upper() if props.checked_symbol else "2611"
+            for idx, (_lbl, pair) in enumerate(sym_choices):
+                if pair[0] == cur_chk:
+                    cb_sym_combo.setCurrentIndex(idx)
+                    break
+            edit_grid.addWidget(_dt_label("Symbols", theme=theme), row_idx, 0)
+            edit_grid.addWidget(cb_sym_combo, row_idx, 1)
+            row_idx += 1
+
+        multiline_cb: QCheckBox | None = None
+        if props.type == "plainText":
+            multiline_cb = QCheckBox("Allow carriage returns (multiple paragraphs)")
+            multiline_cb.setObjectName("sw-sdt-edit-multiline")
+            multiline_cb.setChecked(bool(props.multi_line))
+            edit_grid.addWidget(multiline_cb, row_idx, 0, 1, 2)
+            row_idx += 1
+
+        placeholder_cb = QCheckBox("Show as placeholder text")
+        placeholder_cb.setObjectName("sw-sdt-edit-placeholder")
+        placeholder_cb.setChecked(bool(props.placeholder))
+        temporary_cb = QCheckBox("Remove control when contents are edited")
+        temporary_cb.setObjectName("sw-sdt-edit-temporary")
+        temporary_cb.setChecked(bool(props.temporary))
         lock_content_cb = QCheckBox("Lock content (read-only)")
         lock_content_cb.setObjectName("sw-sdt-edit-lock-content")
         lock_content_cb.setChecked(bool(props.lock_content))
         lock_control_cb = QCheckBox("Lock control (prevent delete)")
         lock_control_cb.setObjectName("sw-sdt-edit-lock-control")
         lock_control_cb.setChecked(bool(props.lock_control))
-        edit_grid.addWidget(lock_content_cb, row_idx, 0, 1, 2)
-        edit_grid.addWidget(lock_control_cb, row_idx + 1, 0, 1, 2)
+        edit_grid.addWidget(placeholder_cb, row_idx, 0, 1, 2)
+        edit_grid.addWidget(temporary_cb, row_idx + 1, 0, 1, 2)
+        edit_grid.addWidget(lock_content_cb, row_idx + 2, 0, 1, 2)
+        edit_grid.addWidget(lock_control_cb, row_idx + 3, 0, 1, 2)
+        row_idx += 4
 
-        apply_props_btn = _mk_btn("Apply Properties", primary=False, theme=theme)
+        apply_props_btn = _mk_btn("Apply Properties", primary=False, theme=theme, mobile=mobile)
         apply_props_btn.setObjectName("sw-sdt-apply-props")
         save_props_cb = opts.on_save_props
 
@@ -662,20 +811,52 @@ def show_sdt_inspector(
             )
             new_list_items = props.list_items
             if list_items_in is not None:
-                parsed = tuple(
-                    SdtListItem(display=item.strip(), value=item.strip())
-                    for item in list_items_in.text().split(",")
-                    if item.strip()
-                )
-                new_list_items = parsed or None
+                # Prefer direct text edit if it differs from table rows (keeps
+                # quick comma-separated entry + tests working seamlessly).
+                table_items: list[SdtListItem] = []
+                if list_table is not None:
+                    for r in range(list_table.rowCount()):
+                        d_it = list_table.item(r, 0)
+                        v_it = list_table.item(r, 1)
+                        disp = d_it.text().strip() if d_it is not None else ""
+                        val = v_it.text().strip() if v_it is not None else disp
+                        if disp:
+                            table_items.append(SdtListItem(display=disp, value=val or disp))
+                table_joined = ", ".join(li.display for li in table_items)
+                raw_text = list_items_in.text().strip()
+                if raw_text != table_joined:
+                    parsed = tuple(
+                        SdtListItem(display=item.strip(), value=item.strip())
+                        for item in raw_text.split(",")
+                        if item.strip()
+                    )
+                    new_list_items = parsed or None
+                else:
+                    new_list_items = tuple(table_items) or None
+            new_checked_sym = props.checked_symbol
+            new_unchecked_sym = props.unchecked_symbol
+            if cb_sym_combo is not None:
+                sym_pair = cb_sym_combo.currentData()
+                if isinstance(sym_pair, tuple) and len(sym_pair) == 2:
+                    new_checked_sym = SdtSymbol(font="Segoe UI Symbol", val=str(sym_pair[0]))
+                    new_unchecked_sym = SdtSymbol(font="Segoe UI Symbol", val=str(sym_pair[1]))
             updated = replace(
                 props,
                 alias=new_alias,
                 tag=new_tag,
+                placeholder=placeholder_cb.isChecked() or None,
+                temporary=temporary_cb.isChecked() or None,
+                multi_line=(
+                    (multiline_cb.isChecked() or None)
+                    if multiline_cb is not None
+                    else props.multi_line
+                ),
                 lock_content=lock_content_cb.isChecked(),
                 lock_control=lock_control_cb.isChecked(),
                 date_format=new_date_fmt,
                 list_items=new_list_items,
+                checked_symbol=new_checked_sym,
+                unchecked_symbol=new_unchecked_sym,
             )
             ok = save_props_cb(updated)
             assert apply_props_btn is not None
@@ -683,7 +864,7 @@ def show_sdt_inspector(
             _later(1200, apply_props_btn, lambda: apply_props_btn.setText("Apply Properties"))
 
         apply_props_btn.clicked.connect(_apply_props)
-        edit_grid.addWidget(apply_props_btn, row_idx + 2, 0, 1, 2)
+        edit_grid.addWidget(apply_props_btn, row_idx, 0, 1, 2)
         left_lay.addWidget(edit_host)
     left_lay.addStretch(1)
     right_lay.addWidget(content_title)
@@ -692,7 +873,7 @@ def show_sdt_inspector(
     shell.body_layout.addWidget(right, 1)
 
     # --- footer -----------------------------------------------------------------
-    copy_btn = _mk_btn("Copy Text", primary=False, theme=theme)
+    copy_btn = _mk_btn("Copy Text", primary=False, theme=theme, mobile=mobile)
 
     def copy_clicked() -> None:
         """Copy, flip the label, revert after 1400ms."""
@@ -721,13 +902,13 @@ def show_sdt_inspector(
     content_close_btn: QPushButton | None = None
 
     if editable:
-        save_btn = _mk_btn("Save Changes", primary=True, theme=theme)
-        cancel_btn = _mk_btn("Cancel", primary=False, theme=theme)
+        save_btn = _mk_btn("Save Changes", primary=True, theme=theme, mobile=mobile)
+        cancel_btn = _mk_btn("Cancel", primary=False, theme=theme, mobile=mobile)
         cancel_btn.clicked.connect(lambda _c=False: shell.close())
         shell.foot_layout.addWidget(cancel_btn)
         shell.foot_layout.addWidget(save_btn)
     else:
-        content_close_btn = _mk_btn("Close", primary=True, theme=theme)
+        content_close_btn = _mk_btn("Close", primary=True, theme=theme, mobile=mobile)
         content_close_btn.clicked.connect(lambda _c=False: shell.close())
         shell.foot_layout.addWidget(content_close_btn)
 

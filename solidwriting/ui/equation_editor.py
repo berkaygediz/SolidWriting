@@ -44,12 +44,13 @@ from solidwriting.ui.dialog_shell import (
     create_dialog_shell,
     dialog_viewport_size,
 )
-from solidwriting.ui.mobile_sheet import is_mobile_viewport
+from solidwriting.ui.mobile_sheet import install_touch_scroll, is_mobile_viewport
 from solidwriting.ui.native_theme import (
     THEME_NAMES,
     ThemeName,
     colors_for,
     palette_with,
+    scrollbar_stylesheet,
     theme_pick,
 )
 from solidwriting.ui.qt_canvas import QPainterPaintSurface
@@ -599,6 +600,7 @@ def show_equation_editor(
             foot_gap=8,  # the foot gap
             surface_kind="overlay",  # the panel never evicts
             theme=theme,
+            mobile_fullscreen=True,
         )
     )
     shell.body_layout.setContentsMargins(12, 12, 12, 12)  # the body padding
@@ -628,6 +630,10 @@ def show_equation_editor(
     ta_font.setPixelSize(12)
     ta.setFont(ta_font)
     ta.setPalette(_ta_palette(theme))  # the textarea ground/ink/border
+    sb = scrollbar_stylesheet(theme)
+    ta.verticalScrollBar().setStyleSheet(sb)
+    ta.horizontalScrollBar().setStyleSheet(sb)
+    install_touch_scroll(ta)
     ta.setPlainText(seed_text)
     ta.setPlaceholderText(
         LATEX_PLACEHOLDER if input_mode == "latex" else MML_PLACEHOLDER
@@ -643,6 +649,7 @@ def show_equation_editor(
     def _palette_button(text: str) -> QPushButton:
         """One template/symbol button in the palette chrome."""
         btn = QPushButton(text)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
         rest = _palette_button_palette(theme)
         btn.setPalette(rest)
         btn.setAutoFillBackground(True)
@@ -775,6 +782,7 @@ def show_equation_editor(
     shell.foot.setPalette(foot_rest)
     shell.foot.setAutoFillBackground(True)  # the foot ground
     for btn, primary in ((cancel, False), (apply_btn, True)):
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setPalette(_button_palette(theme, primary=primary))
         btn.setAutoFillBackground(True)
         btn_font = btn.font()  # the foot-button size

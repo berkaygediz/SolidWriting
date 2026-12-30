@@ -308,10 +308,20 @@ class AndroidLifecycleBridge(QObject):
     def apply_keyboard_inset(self, height_px: int) -> int:
         """Reserve bottom padding on the viewport so the virtual keyboard keeps focus clear."""
         clamped = max(0, int(height_px))
+        if clamped == self._keyboard_inset_px:
+            return clamped
         self._keyboard_inset_px = clamped
         view = getattr(self.editor, "view", None)
         if view is not None and hasattr(view, "setViewportMargins"):
-            view.setViewportMargins(0, 0, 0, clamped)
+            prev_guard = getattr(self.editor, "_in_keyboard_inset_resize", False)
+            self.editor._in_keyboard_inset_resize = True
+            try:
+                view.setViewportMargins(0, 0, 0, clamped)
+            finally:
+                self.editor._in_keyboard_inset_resize = prev_guard
+            ensure = getattr(self.editor, "ensure_caret_visible", None)
+            if clamped > 0 and callable(ensure):
+                ensure()
         return clamped
 
     def _on_keyboard_rect_changed(self) -> None:

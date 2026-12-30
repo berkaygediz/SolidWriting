@@ -1303,15 +1303,26 @@ def _style_pane_toggle(button: QToolButton, theme: ThemeName) -> None:
 
 
 def _theme_pane_controls(root: QWidget, theme: ThemeName) -> None:
-    """Re-pin text ink and active-toggle contrast after dynamic pane rebuilds."""
+    """Re-pin text ink, scrollbars, cursors and active-toggle contrast after rebuilds."""
+    from solidwriting.ui.native_theme import scrollbar_stylesheet
+
     apply_fn = getattr(root, "apply_theme", None)
     if callable(apply_fn):
         apply_fn(theme)
     pin_text_ink_deep(root, theme=theme)
     install_hover_deep(root, theme)
+    sb_qss = scrollbar_stylesheet(theme)
+    for scroll in root.findChildren(QScrollArea):
+        scroll.verticalScrollBar().setStyleSheet(sb_qss)
+        scroll.horizontalScrollBar().setStyleSheet(sb_qss)
     for btn in root.findChildren(QToolButton):
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
         if btn.isCheckable():
             _style_pane_toggle(btn, theme)
+    for push in root.findChildren(QPushButton):
+        push.setCursor(Qt.CursorShape.PointingHandCursor)
+    for combo in root.findChildren(QComboBox):
+        combo.setCursor(Qt.CursorShape.PointingHandCursor)
 
 
 def _nav_row_qss(theme: ThemeName, *, radius: int = RADIUS_SM) -> str:
@@ -1401,8 +1412,9 @@ def _empty_label(text: str, parent: QWidget) -> QLabel:
 
 
 def _scroll_area(widget: QWidget, parent: QWidget) -> QScrollArea:
-    """Wrap a widget in a frameless, resizable scroll area with touch scroll."""
-    from solidwriting.ui.mobile_sheet import install_touch_scroll
+    """Wrap a widget in a frameless, resizable scroll area."""
+    from solidwriting.ui.mobile_sheet import install_touch_scroll, is_mobile_viewport
+    from solidwriting.ui.native_theme import scrollbar_stylesheet
 
     scroll = QScrollArea(parent)
     scroll.setWidgetResizable(True)
@@ -1410,7 +1422,11 @@ def _scroll_area(widget: QWidget, parent: QWidget) -> QScrollArea:
     scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
     scroll.setWidget(widget)
-    install_touch_scroll(scroll, horizontal=False, vertical=True)
+    sb_qss = scrollbar_stylesheet("light")
+    scroll.verticalScrollBar().setStyleSheet(sb_qss)
+    scroll.horizontalScrollBar().setStyleSheet(sb_qss)
+    if is_mobile_viewport(parent.width() or 1200, parent.height() or 800, parent):
+        install_touch_scroll(scroll, horizontal=False, vertical=True)
     return scroll
 
 
@@ -3438,11 +3454,14 @@ class InspectorPane(QWidget):
         self.title = QLabel("Inspector", head)
         _style_pane_title(self.title)
         close_btn = QToolButton(head)
-        close_btn.setText("\u00d7")
+        set_control_icon(close_btn, ICONS["close"], 14, resize=False)
+        close_btn.setFixedSize(26, 26)
+        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         close_btn.setToolTip("Close inspector")
         close_btn.setAccessibleName("Close inspector")
         close_btn.setAutoRaise(True)
         close_btn.clicked.connect(lambda _=False: self._app.set_inspector_open(False))
+        self._close_btn = close_btn
         head_layout.addWidget(self.title, 1)
         head_layout.addWidget(close_btn)
         root.addWidget(head)
@@ -3459,9 +3478,18 @@ class InspectorPane(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setWidget(self.body)
-        from solidwriting.ui.mobile_sheet import install_touch_scroll
+        from solidwriting.ui.mobile_sheet import install_touch_scroll, is_mobile_viewport
+        from solidwriting.ui.native_theme import scrollbar_stylesheet
 
-        install_touch_scroll(scroll, horizontal=False, vertical=True)
+        sb_qss = scrollbar_stylesheet(self._app.theme_name)
+        scroll.verticalScrollBar().setStyleSheet(sb_qss)
+        scroll.horizontalScrollBar().setStyleSheet(sb_qss)
+        if is_mobile_viewport(
+            self._app.window.width() or 1200,
+            self._app.window.height() or 800,
+            self,
+        ):
+            install_touch_scroll(scroll, horizontal=False, vertical=True)
         self._scroll = scroll
         root.addWidget(scroll, 1)
 

@@ -198,9 +198,13 @@ def _viewport_bounds(widget: QWidget | None) -> tuple[int, int, int, int]:
         and not bool(host.property("_sw_destroyed"))
         and host.width() > 0
         and host.height() > 0
-        and (host.width() < 760 or host.height() < 560)
     ):
-        return (host.x(), host.y(), min(gw, host.width()), min(gh, host.height()))
+        bx = max(gx, host.x())
+        by = max(gy, host.y())
+        br = min(gx + gw, host.x() + host.width())
+        bb = min(gy + gh, host.y() + host.height())
+        if br - bx >= 240 and bb - by >= 180:
+            return (bx, by, br - bx, bb - by)
     return (gx, gy, gw, gh)
 
 
@@ -516,11 +520,10 @@ def create_dialog_shell(o: DialogShellOptions) -> DialogShell:
         left, top = center_place(
             width=width, height=height, viewport_width=vw, viewport_height=vh
         )
-        if narrow:
-            bx, by, bw, bh = bounds
-            if (bw, bh) == (vw, vh):
-                left += bx
-                top += by
+        bx, by, bw, bh = bounds
+        if (bw, bh) == (vw, vh):
+            left += bx
+            top += by
         dialog.resize(width, height)
         dialog.move(left, top)
         polish_surface_buttons(dialog)

@@ -42,7 +42,9 @@ __all__ = [
 _BAR_RADIUS: Final[float] = 7.0
 _BTN_RADIUS: Final[float] = 4.0
 _BTN_PX: Final[int] = 28
+_MOBILE_BTN_PX: Final[int] = 44
 _ICON_PX: Final[int] = 15
+_MOBILE_ICON_PX: Final[int] = 18
 _SEP_W: Final[int] = 1
 _SEP_H: Final[int] = 18
 
@@ -74,7 +76,7 @@ def _btn_palette(theme: ThemeName, *, hover: bool = False, danger: bool = False)
     elif hover:
         bg, fg = t.surface_hover, t.ink_primary
     else:
-        bg, fg = t.surface_card, t.ink_primary
+        bg, fg = t.surface_subtle, t.ink_primary
     return palette_with(
         theme,
         {
@@ -82,6 +84,7 @@ def _btn_palette(theme: ThemeName, *, hover: bool = False, danger: bool = False)
             QPalette.ColorRole.Button: bg,
             QPalette.ColorRole.WindowText: fg,
             QPalette.ColorRole.ButtonText: fg,
+            QPalette.ColorRole.Mid: t.border_subtle,
         },
     )
 
@@ -119,6 +122,8 @@ class _OverlayButton(QPushButton):
             QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), _BTN_RADIUS, _BTN_RADIUS
         )
         painter.fillPath(path, self.palette().color(QPalette.ColorRole.Button))
+        painter.setPen(self.palette().color(QPalette.ColorRole.Mid))
+        painter.drawPath(path)
         opt = QStyleOptionButton()
         self.initStyleOption(opt)
         self.style().drawControl(QStyle.ControlElement.CE_PushButtonLabel, opt, painter, self)
@@ -200,6 +205,7 @@ class OverlayActionToolbar:
             )
             bar.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         bar.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        bar.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
         bar.setObjectName(f"sw-ctxbar-{bar_id}")
         bar.setProperty("role", "toolbar")
         bar.setAccessibleName(aria_label)
@@ -225,6 +231,8 @@ class OverlayActionToolbar:
                 continue
             btn = _OverlayButton(bar)
             btn.setObjectName(f"sw-ctxbtn-{spec.id}")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True)
             btn.setToolTip(spec.tooltip)
             btn.setAccessibleName(spec.tooltip)
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -285,35 +293,68 @@ class OverlayActionToolbar:
                     set_control_icon(
                         btn, ICONS[ik].replace("currentColor", t.ink_primary), _ICON_PX
                     )
+        parent = self.bar.parentWidget()
+        mobile = False
+        if parent is not None:
+            from solidwriting.ui.mobile_sheet import is_mobile_viewport
+
+            mobile = (
+                parent.width() < 600
+                or is_mobile_viewport(parent.width(), parent.height(), parent)
+            )
+        btn_px = _MOBILE_BTN_PX if mobile else _BTN_PX
+        icon_px = _MOBILE_ICON_PX if mobile else _ICON_PX
+        t_cur = tokens_for(self._theme)
+        for bid, btn in self.buttons.items():
+            ik = self._icon_keys.get(bid)
+            if ik and ik in ICONS:
+                set_control_icon(
+                    btn, ICONS[ik].replace("currentColor", t_cur.ink_primary), icon_px
+                )
+            if btn.text():
+                btn.setFixedHeight(btn_px)
+                btn.setMinimumWidth(btn_px)
+            else:
+                btn.setFixedSize(btn_px, btn_px)
         self.bar.adjustSize()
         size = self.bar.sizeHint()
-        parent = self.bar.parentWidget()
         if parent is not None:
-            # Map global anchor coordinates cleanly into viewport child coordinates.
-            origin = parent.mapFromGlobal(QPoint(int(anchor.left), int(anchor.top)))
-            local_anchor = AnchorRect(
-                left=float(origin.x()),
-                top=float(origin.y()),
-                width=anchor.width,
-                height=anchor.height,
-            )
-            local_vp = Viewport(
-                width=float(max(1, parent.width())),
-                height=float(max(1, parent.height())),
-                top=0.0,
-            )
-            placement = place_selection_bar(
-                local_anchor,
-                BarSize(width=float(size.width()), height=float(size.height())),
-                local_vp,
-                gap=8.0,
-                margin=8.0,
-                top_guard=8.0,
-                mode="above",
-            )
-            self.bar.resize(size)
-            self.bar.move(int(placement.left), int(placement.top))
-            self.bar.raise_()
+            if mobile:
+                # Mobile: dock cleanly as a non-occluding bottom strip above the
+                # keyboard inset so the active bullet/list line stays 100% tappable.
+                bar_w = min(max(1, parent.width() - 16), size.width())
+                bar_h = max(_MOBILE_BTN_PX + 6, size.height())
+                left = max(8, (parent.width() - bar_w) // 2)
+                top = max(8, parent.height() - bar_h - 10)
+                self.bar.resize(bar_w, bar_h)
+                self.bar.move(int(left), int(top))
+                self.bar.raise_()
+            else:
+                # Map global anchor coordinates cleanly into viewport child coordinates.
+                origin = parent.mapFromGlobal(QPoint(int(anchor.left), int(anchor.top)))
+                local_anchor = AnchorRect(
+                    left=float(origin.x()),
+                    top=float(origin.y()),
+                    width=anchor.width,
+                    height=anchor.height,
+                )
+                local_vp = Viewport(
+                    width=float(max(1, parent.width())),
+                    height=float(max(1, parent.height())),
+                    top=0.0,
+                )
+                placement = place_selection_bar(
+                    local_anchor,
+                    BarSize(width=float(size.width()), height=float(size.height())),
+                    local_vp,
+                    gap=8.0,
+                    margin=8.0,
+                    top_guard=8.0,
+                    mode="above",
+                )
+                self.bar.resize(size)
+                self.bar.move(int(placement.left), int(placement.top))
+                self.bar.raise_()
         else:
             placement = place_selection_bar(
                 anchor,

@@ -20,7 +20,6 @@ from solidwriting.editor.commands import (
     clear_char_formatting,
     delete_table_column_cmd,
     delete_table_row_cmd,
-    insert_page_break,
     insert_table,
     insert_table_column_cmd,
     insert_table_row_cmd,
@@ -64,7 +63,6 @@ from solidwriting.ui.context_toolbar import (
     resolve_equation,
     resolve_hyperlink,
     resolve_image,
-    resolve_insert_menu,
     resolve_list,
     resolve_note,
     resolve_review,
@@ -1132,28 +1130,6 @@ def register_context_toolbars(app: EditorApp) -> ContextToolbarManager | None:
                     lambda: app.runtime.dispatch(adjust_indent_cmd(1)),
                     "indentIncrease",
                 ),
-            ),
-            focus=app.focus_editor,
-            parent=viewport_parent,
-            theme=app.theme_name,
-            get_theme=get_theme,
-        )
-    )
-    manager.register(
-        create_overlay_action_toolbar(
-            bar_id="insert-menu",
-            priority=16,
-            aria_label="Quick Insert",
-            resolve=partial(resolve_insert_menu, caret_deps),
-            items=(
-                OverlayActionItem(
-                    "page_break",
-                    "Insert page break",
-                    lambda: app.runtime.dispatch(insert_page_break()),
-                    "pageBreak",
-                ),
-                OverlayActionItem("equation", "Insert equation", _eq_edit, "equation"),
-                OverlayActionItem("table", "Insert 3x3 table", _insert_quick_table, "table"),
             ),
             focus=app.focus_editor,
             parent=viewport_parent,
